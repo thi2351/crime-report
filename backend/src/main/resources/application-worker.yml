@@ -1,0 +1,4 @@
+# Active with: --spring.profiles.active=local,worker
+spring:
+  main:
+    web-application-type: none

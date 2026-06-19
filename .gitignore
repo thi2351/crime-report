@@ -1,0 +1,45 @@
+# Local evidence uploads (never commit)
+storage/evidence/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# Env — never commit real secrets
+.env
+.env.*
+!.env.example
+!.env.prod.example
+!infra/.env.example
+!infra/.env.prod.example
+
+# Archives
+*.zip
+
+# Backend (see backend/.gitignore for Maven)
+backend/target/
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
+
+# Documents (local only — not committed)
+docs/
+ARCHITECTURE.md
+mvp-public-report-case-architecture.md
+backend.zip
+
+#AI fake
+.agents
+.claude
+_bmad
+_bmad-output
+dvhc_2025.sql
+CASE_LIFECYCLE_IMPLEMENTATION_GUIDE.md
+MockUI_extracted/
+MockUI.zip

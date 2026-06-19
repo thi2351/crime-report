@@ -1,0 +1,519 @@
+package com.crime_report.modules.reportCase.docEntities.repository;
+
+import com.crime_report.modules.auth.domain.CurrentUser;
+import com.crime_report.modules.auth.service.JurisdictionMatcher;
+import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
+import com.crime_report.modules.reportCase.domain.InternalReportCaseListFilter;
+import com.crime_report.modules.reportCase.domain.PublicCaseStatus;
+import com.crime_report.modules.reportCase.domain.PublicStatusMapper;
+import com.crime_report.modules.reportCase.domain.ReportCaseRow;
+import com.crime_report.modules.reportCase.domain.ReportCaseWithCategoryRow;
+import com.crime_report.shared.exception.Errors;
+import com.crime_report.shared.pagination.SortDirection;
+import org.springframework.dao.DuplicateKeyException;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowMapper;
+import org.springframework.stereotype.Repository;
+
+import java.sql.SQLException;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+
+@Repository
+public class ReportCaseJdbcRepository {
+
+	private static final RowMapper<ReportCaseRow> ROW_MAPPER = (rs, rowNum) -> mapReportCaseRow(rs);
+
+	private static final RowMapper<ReportCaseWithCategoryRow> LIST_ROW_MAPPER = (rs, rowNum) ->
+			new ReportCaseWithCategoryRow(
+					mapReportCaseRow(rs),
+					rs.getString("category_code"),
+					rs.getString("category_name"));
+
+	private final JdbcTemplate jdbc;
+
+	public ReportCaseJdbcRepository(JdbcTemplate jdbcTemplate) {
+		this.jdbc = jdbcTemplate;
+	}
+
+	public void insert(NewReportCase row) {
+		if (usesH2()) {
+			insertForH2(row);
+			return;
+		}
+		jdbc.update(
+				"""
+				INSERT INTO report_cases (
+				    id, case_code, category_id, description,
+				    occurred_at, reported_at, status,
+				    has_weapon, is_happening_now, has_injured_people,
+				    urgency_score, urgency_level, urgency_status,
+				    province_code, ward_code, address_text,
+				    incident_location, reporter_identity_id, version,
+				    created_at, updated_at
+				) VALUES (
+				    ?, ?, ?, ?,
+				    ?, ?, ?,
+				    ?, ?, ?,
+				    ?, ?, ?,
+				    ?, ?, ?,
+				    ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?, ?,
+				    ?, ?
+				)
+				""",
+				row.id(),
+				row.caseCode(),
+				row.categoryId(),
+				row.description(),
+				row.occurredAt() == null ? null : Timestamp.from(row.occurredAt()),
+				Timestamp.from(row.reportedAt()),
+				row.status(),
+				row.hasWeapon(),
+				row.isHappeningNow(),
+				row.hasInjuredPeople(),
+				row.urgencyScore(),
+				row.urgencyLevel(),
+				row.urgencyStatus(),
+				row.provinceCode(),
+				row.wardCode(),
+				row.addressText(),
+				row.longitude(),
+				row.latitude(),
+				row.reporterIdentityId(),
+				row.version(),
+				Timestamp.from(row.createdAt()),
+				Timestamp.from(row.updatedAt()));
+	}
+
+	/**
+	 * Inserts a row when {@code case_code} is unused; returns the code on success.
+	 * Uses {@code ON CONFLICT (case_code) DO NOTHING} so a duplicate does not abort the transaction.
+	 */
+	public Optional<String> insertIfCaseCodeNotExists(NewReportCase row) {
+		if (usesH2()) {
+			return insertIfCaseCodeNotExistsForH2(row);
+		}
+		var codes = jdbc.query(
+				"""
+				INSERT INTO report_cases (
+				    id, case_code, category_id, description,
+				    occurred_at, reported_at, status,
+				    has_weapon, is_happening_now, has_injured_people,
+				    urgency_score, urgency_level, urgency_status,
+				    province_code, ward_code, address_text,
+				    incident_location, reporter_identity_id, version,
+				    created_at, updated_at
+				) VALUES (
+				    ?, ?, ?, ?,
+				    ?, ?, ?,
+				    ?, ?, ?,
+				    ?, ?, ?,
+				    ?, ?, ?,
+				    ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?, ?,
+				    ?, ?
+				)
+				ON CONFLICT (case_code) DO NOTHING
+				RETURNING case_code
+				""",
+				(rs, rowNum) -> rs.getString("case_code"),
+				row.id(),
+				row.caseCode(),
+				row.categoryId(),
+				row.description(),
+				row.occurredAt() == null ? null : Timestamp.from(row.occurredAt()),
+				Timestamp.from(row.reportedAt()),
+				row.status(),
+				row.hasWeapon(),
+				row.isHappeningNow(),
+				row.hasInjuredPeople(),
+				row.urgencyScore(),
+				row.urgencyLevel(),
+				row.urgencyStatus(),
+				row.provinceCode(),
+				row.wardCode(),
+				row.addressText(),
+				row.longitude(),
+				row.latitude(),
+				row.reporterIdentityId(),
+				row.version(),
+				Timestamp.from(row.createdAt()),
+				Timestamp.from(row.updatedAt()));
+		return codes.stream().findFirst();
+	}
+
+	private Optional<String> insertIfCaseCodeNotExistsForH2(NewReportCase row) {
+		try {
+			insertForH2(row);
+			return Optional.of(row.caseCode());
+		}
+		catch (DuplicateKeyException ex) {
+			if (isCaseCodeConflict(ex)) {
+				return Optional.empty();
+			}
+			throw ex;
+		}
+	}
+
+	private boolean isCaseCodeConflict(DuplicateKeyException ex) {
+		Throwable cause = ex;
+		while (cause != null) {
+			if (cause instanceof SQLException sqlEx && "23505".equals(sqlEx.getSQLState())) {
+				return true;
+			}
+			String message = cause.getMessage();
+			if (message != null && message.toLowerCase().contains("case_code")) {
+				return true;
+			}
+			cause = cause.getCause();
+		}
+		return false;
+	}
+
+	private void insertForH2(NewReportCase row) {
+		jdbc.update(
+				"""
+				INSERT INTO report_cases (
+				    id, case_code, category_id, description,
+				    occurred_at, reported_at, status,
+				    has_weapon, is_happening_now, has_injured_people,
+				    urgency_score, urgency_level, urgency_status,
+				    province_code, ward_code, address_text,
+				    reporter_identity_id, version,
+				    created_at, updated_at
+				) VALUES (
+				    ?, ?, ?, ?,
+				    ?, ?, ?,
+				    ?, ?, ?,
+				    ?, ?, ?,
+				    ?, ?, ?,
+				    ?, ?,
+				    ?, ?
+				)
+				""",
+				row.id(),
+				row.caseCode(),
+				row.categoryId(),
+				row.description(),
+				row.occurredAt() == null ? null : Timestamp.from(row.occurredAt()),
+				Timestamp.from(row.reportedAt()),
+				row.status(),
+				row.hasWeapon(),
+				row.isHappeningNow(),
+				row.hasInjuredPeople(),
+				row.urgencyScore(),
+				row.urgencyLevel(),
+				row.urgencyStatus(),
+				row.provinceCode(),
+				row.wardCode(),
+				row.addressText(),
+				row.reporterIdentityId(),
+				row.version(),
+				Timestamp.from(row.createdAt()),
+				Timestamp.from(row.updatedAt()));
+	}
+
+	private boolean usesH2() {
+		try (var connection = Objects.requireNonNull(jdbc.getDataSource()).getConnection()) {
+			return connection.getMetaData().getURL().contains(":h2:");
+		}
+		catch (SQLException ex) {
+			throw new IllegalStateException("Failed to detect database type", ex);
+		}
+	}
+
+	public Optional<ReportCaseRow> findById(UUID id) {
+		var rows = jdbc.query(
+				baseSelect() + " WHERE id = ? AND deleted_at IS NULL",
+				ROW_MAPPER,
+				id);
+		return rows.stream().findFirst();
+	}
+
+	public ReportCaseRow requireById(UUID id) {
+		return findById(id).orElseThrow(() -> Errors.notFound(Errors.REPORT_CASE_NOT_FOUND));
+	}
+
+	public ReportCaseRow requireByCaseCode(String caseCode) {
+		var rows = jdbc.query(
+				baseSelect() + " WHERE case_code = ? AND deleted_at IS NULL",
+				ROW_MAPPER,
+				caseCode);
+		return rows.stream().findFirst()
+				.orElseThrow(() -> Errors.notFound(Errors.REPORT_CASE_NOT_FOUND));
+	}
+
+	public ReportCaseWithCategoryRow requireDetailById(UUID id) {
+		return findDetailById(id).orElseThrow(() -> Errors.notFound(Errors.REPORT_CASE_NOT_FOUND));
+	}
+
+	public Optional<ReportCaseWithCategoryRow> findDetailById(UUID id) {
+		var rows = jdbc.query(
+				listSelect()
+						+ """
+						 FROM report_cases rc
+						 INNER JOIN crime_categories cc ON cc.id = rc.category_id
+						 WHERE rc.id = ? AND rc.deleted_at IS NULL
+						""",
+				LIST_ROW_MAPPER,
+				id);
+		return rows.stream().findFirst();
+	}
+
+	/** Reporter-identity linkage for an active case; empty if the case is unknown or has none. */
+	public Optional<UUID> findReporterIdentityIdByCaseId(UUID caseId) {
+		var ids = jdbc.query(
+				"SELECT reporter_identity_id FROM report_cases WHERE id = ? AND deleted_at IS NULL",
+				(rs, rowNum) -> rs.getObject("reporter_identity_id", UUID.class),
+				caseId);
+		return ids.stream().findFirst().filter(Objects::nonNull);
+	}
+
+	public void updateStatus(UUID caseId, InternalCaseStatus toStatus, int expectedVersion) {
+		Instant now = Instant.now();
+		int updated = jdbc.update(
+				"""
+				UPDATE report_cases
+				SET status = ?, version = version + 1, updated_at = ?
+				WHERE id = ? AND version = ? AND deleted_at IS NULL
+				""",
+				toStatus.name(),
+				Timestamp.from(now),
+				caseId,
+				expectedVersion);
+		if (updated == 0) {
+			throw Errors.badRequest(Errors.REPORT_CASE_VERSION_CONFLICT);
+		}
+	}
+
+	public long countBySubjectLookupKey(String subjectLookupKey, PublicCaseStatus publicStatus) {
+		CitizenListFilter filter = buildCitizenListFilter(subjectLookupKey, publicStatus);
+		Long count = jdbc.queryForObject(
+				"SELECT COUNT(*) " + filter.fromClause() + filter.whereClause(),
+				Long.class,
+				filter.params().toArray());
+		return count == null ? 0 : count;
+	}
+
+	/** Citizen list: scoped by {@code subject_lookup_key} from JWT, not client input. */
+	public List<ReportCaseWithCategoryRow> findBySubjectLookupKey(
+			String subjectLookupKey,
+			PublicCaseStatus publicStatus,
+			SortDirection sortDirection,
+			int offset,
+			int limit) {
+		CitizenListFilter filter = buildCitizenListFilter(subjectLookupKey, publicStatus);
+		List<Object> params = new ArrayList<>(filter.params());
+		params.add(limit);
+		params.add(offset);
+		return jdbc.query(
+				listSelect()
+						+ filter.fromClause()
+						+ filter.whereClause()
+						+ " ORDER BY rc.reported_at " + sortDirection.toSqlKeyword()
+						+ " LIMIT ? OFFSET ?",
+				LIST_ROW_MAPPER,
+				params.toArray());
+	}
+
+	public long countForOfficer(CurrentUser user, InternalReportCaseListFilter filter) {
+		OfficerListQuery officerListQuery = buildOfficerListQuery(user, filter);
+		Long count = jdbc.queryForObject(
+				"SELECT COUNT(*) " + officerListQuery.fromClause() + officerListQuery.whereClause(),
+				Long.class,
+				officerListQuery.params().toArray());
+		return count == null ? 0 : count;
+	}
+
+	public List<ReportCaseWithCategoryRow> findForOfficer(
+			CurrentUser user,
+			InternalReportCaseListFilter filter,
+			SortDirection sortDirection,
+			int offset,
+			int limit) {
+		OfficerListQuery officerListQuery = buildOfficerListQuery(user, filter);
+		List<Object> params = new ArrayList<>(officerListQuery.params());
+		params.add(limit);
+		params.add(offset);
+		return jdbc.query(
+				listSelect()
+						+ officerListQuery.fromClause()
+						+ officerListQuery.whereClause()
+						+ " ORDER BY rc.reported_at " + sortDirection.toSqlKeyword()
+						+ " LIMIT ? OFFSET ?",
+				LIST_ROW_MAPPER,
+				params.toArray());
+	}
+
+	private static OfficerListQuery buildOfficerListQuery(CurrentUser user, InternalReportCaseListFilter filter) {
+		List<Object> params = new ArrayList<>();
+		StringBuilder where = new StringBuilder(" WHERE rc.deleted_at IS NULL");
+
+		appendAbacJurisdiction(user, where, params);
+
+		if (filter.status() != null) {
+			where.append(" AND rc.status = ?");
+			params.add(filter.status().name());
+		}
+		if (filter.urgencyLevel() != null) {
+			where.append(" AND rc.urgency_level = ?");
+			params.add(filter.urgencyLevel().name());
+		}
+		if (filter.categoryCode() != null) {
+			where.append(" AND cc.code = ?");
+			params.add(filter.categoryCode());
+		}
+		if (filter.reportedFrom() != null) {
+			where.append(" AND rc.reported_at >= ?");
+			params.add(Timestamp.from(filter.reportedFrom()));
+		}
+		if (filter.reportedTo() != null) {
+			where.append(" AND rc.reported_at <= ?");
+			params.add(Timestamp.from(filter.reportedTo()));
+		}
+
+		return new OfficerListQuery(params, where.toString());
+	}
+
+	/**
+	 * ABAC: jurisdiction comes from JWT only — never from client filters.
+	 * National scope: {@link CurrentUser#hasScopeAll()} ({@code ADMIN} or {@code ALL} jurisdiction).
+	 */
+	private static void appendAbacJurisdiction(CurrentUser user, StringBuilder where, List<Object> params) {
+		if (user.hasScopeAll()) {
+			return;
+		}
+		if (user.jurisdictions().isEmpty()) {
+			where.append(" AND 1=0");
+			return;
+		}
+		where.append(" AND (");
+		for (int i = 0; i < user.jurisdictions().size(); i++) {
+			if (i > 0) {
+				where.append(" OR ");
+			}
+			where.append(JurisdictionMatcher.sqlPredicate("rc", user.jurisdictions().get(i), params));
+		}
+		where.append(")");
+	}
+
+	private static CitizenListFilter buildCitizenListFilter(String subjectLookupKey, PublicCaseStatus publicStatus) {
+		List<Object> params = new ArrayList<>();
+		params.add(subjectLookupKey);
+		StringBuilder where = new StringBuilder("""
+				 WHERE ccl.subject_lookup_key = ?
+				   AND rc.deleted_at IS NULL
+				""");
+		if (publicStatus != null) {
+			List<String> internalStatuses = PublicStatusMapper.internalStatusNames(publicStatus);
+			if (!internalStatuses.isEmpty()) {
+				where.append(" AND rc.status IN (");
+				where.append(String.join(", ", internalStatuses.stream().map(s -> "?").toList()));
+				where.append(")");
+				params.addAll(internalStatuses);
+			}
+		}
+		return new CitizenListFilter(params, where.toString());
+	}
+
+	private static String baseSelect() {
+		return """
+				SELECT id, case_code, category_id, description,
+				       occurred_at, reported_at, status,
+				       has_weapon, is_happening_now, has_injured_people,
+				       urgency_score, urgency_level, urgency_status,
+				       province_code, ward_code, address_text,
+				       assigned_unit_id, assigned_officer_id, version, created_at
+				FROM report_cases
+				""";
+	}
+
+	private static String listSelect() {
+		return """
+				SELECT rc.id, rc.case_code, rc.category_id, rc.description,
+				       rc.occurred_at, rc.reported_at, rc.status,
+				       rc.has_weapon, rc.is_happening_now, rc.has_injured_people,
+				       rc.urgency_score, rc.urgency_level, rc.urgency_status,
+				       rc.province_code, rc.ward_code, rc.address_text,
+				       rc.assigned_unit_id, rc.assigned_officer_id, rc.version, rc.created_at,
+				       cc.code AS category_code, cc.name AS category_name
+				""";
+	}
+
+	private static ReportCaseRow mapReportCaseRow(java.sql.ResultSet rs) throws java.sql.SQLException {
+		return new ReportCaseRow(
+				rs.getObject("id", UUID.class),
+				rs.getString("case_code"),
+				rs.getObject("category_id", UUID.class),
+				rs.getString("description"),
+				toInstant(rs.getTimestamp("occurred_at")),
+				toInstant(rs.getTimestamp("reported_at")),
+				rs.getString("status"),
+				rs.getBoolean("has_weapon"),
+				rs.getBoolean("is_happening_now"),
+				rs.getBoolean("has_injured_people"),
+				(Integer) rs.getObject("urgency_score"),
+				rs.getString("urgency_level"),
+				rs.getString("urgency_status"),
+			rs.getString("province_code"),
+			rs.getString("ward_code"),
+				rs.getString("address_text"),
+				rs.getObject("assigned_unit_id", UUID.class),
+				rs.getObject("assigned_officer_id", UUID.class),
+				rs.getInt("version"),
+				toInstant(rs.getTimestamp("created_at")));
+	}
+
+	private static Instant toInstant(Timestamp timestamp) {
+		return timestamp == null ? null : timestamp.toInstant();
+	}
+
+	private record OfficerListQuery(List<Object> params, String whereClause) {
+		String fromClause() {
+			return """
+					 FROM report_cases rc
+					 INNER JOIN crime_categories cc ON cc.id = rc.category_id
+					""";
+		}
+	}
+
+	private record CitizenListFilter(List<Object> params, String whereClause) {
+		String fromClause() {
+			return """
+					 FROM report_cases rc
+					 INNER JOIN citizen_case_links ccl ON ccl.case_id = rc.id
+					 INNER JOIN crime_categories cc ON cc.id = rc.category_id
+					""";
+		}
+	}
+
+	public record NewReportCase(
+			UUID id,
+			String caseCode,
+			UUID categoryId,
+			String description,
+			Instant occurredAt,
+			Instant reportedAt,
+			String status,
+			boolean hasWeapon,
+			boolean isHappeningNow,
+			boolean hasInjuredPeople,
+			int urgencyScore,
+			String urgencyLevel,
+			String urgencyStatus,
+			String provinceCode,
+			String wardCode,
+			String addressText,
+			double longitude,
+			double latitude,
+			UUID reporterIdentityId,
+			int version,
+			Instant createdAt,
+			Instant updatedAt) {
+	}
+}

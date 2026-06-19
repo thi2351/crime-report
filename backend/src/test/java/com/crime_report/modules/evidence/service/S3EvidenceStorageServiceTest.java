@@ -1,0 +1,77 @@
+package com.crime_report.modules.evidence.service;
+
+import com.crime_report.modules.evidence.config.S3EvidenceStorageProperties;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
+import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
+import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
+import software.amazon.awssdk.services.s3.presigner.S3Presigner;
+
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+class S3EvidenceStorageServiceTest {
+
+	@Mock
+	private S3Client s3Client;
+
+	@Mock
+	private S3Presigner presigner;
+
+	private S3EvidenceStorageService storageService;
+	private UUID caseId;
+	private UUID evidenceId;
+
+	@BeforeEach
+	void setUp() {
+		S3EvidenceStorageProperties properties = new S3EvidenceStorageProperties();
+		properties.setRegion("ap-southeast-1");
+		properties.setBucket("crime-report-evidence-test");
+
+		storageService = new S3EvidenceStorageService(properties, s3Client, presigner);
+		caseId = UUID.randomUUID();
+		evidenceId = UUID.randomUUID();
+	}
+
+	@Test
+	void locationLabel_returnsConfiguredBucket() {
+		assertThat(storageService.locationLabel()).isEqualTo("crime-report-evidence-test");
+	}
+
+	@Test
+	void objectExists_returnsTrueWhenHeadObjectSucceeds() {
+		when(s3Client.headObject(any(HeadObjectRequest.class))).thenReturn(HeadObjectResponse.builder().build());
+
+		assertThat(storageService.objectExists("cases/x/y/file.jpg")).isTrue();
+	}
+
+	@Test
+	void objectExists_returnsFalseWhenKeyMissing() {
+		when(s3Client.headObject(any(HeadObjectRequest.class)))
+				.thenThrow(NoSuchKeyException.builder().message("missing").build());
+
+		assertThat(storageService.objectExists("cases/x/y/file.jpg")).isFalse();
+	}
+
+	@Test
+	void writeObject_isNotSupported() {
+		assertThatThrownBy(() -> storageService.writeObject("key", null, 0))
+				.isInstanceOf(UnsupportedOperationException.class);
+	}
+
+	@Test
+	void buildStorageKey_usesCanonicalPath() {
+		String key = storageService.buildStorageKey(caseId, evidenceId, "video.mp4");
+		assertThat(key).isEqualTo("cases/" + caseId + "/" + evidenceId + "/video.mp4");
+	}
+}

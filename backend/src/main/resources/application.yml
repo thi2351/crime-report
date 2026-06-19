@@ -1,0 +1,30 @@
+spring:
+  application:
+    name: report-case-backend
+  profiles:
+    active: local
+
+server:
+  port: 8080
+
+app:
+  evidence:
+    upload-ttl-hours: 24
+    storage:
+      mode: local
+      local:
+        base-path: storage/evidence
+        public-base-url: http://localhost:8080
+        location-label: local
+  anonymity:
+    key-id: ${ANONYMITY_KEY_ID:dek-v1}
+    # subject-lookup-pepper: reserved for real HmacSubjectLookupKeyDeriver
+    # dek is intentionally NOT set here (base config loads in every profile, incl. test).
+    # Real DEK lives in application-local.yml (covers local + worker); test profile stays on the stub.
+  case-lock:
+    ttl-ms: 120000
+  jwt:
+    secret: ${JWT_SECRET}
+    issuer: crime-report
+    access-token-ttl: 15m
+    refresh-token-ttl: 7d

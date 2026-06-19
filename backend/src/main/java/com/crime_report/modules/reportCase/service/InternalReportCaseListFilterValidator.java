@@ -1,0 +1,103 @@
+package com.crime_report.modules.reportCase.service;
+
+import com.crime_report.modules.reportCase.business.query.GetInternalReportCasesQuery;
+import com.crime_report.modules.reportCase.docEntities.repository.CrimeCategoryJpaRepository;
+import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
+import com.crime_report.modules.reportCase.domain.InternalReportCaseListFilter;
+import com.crime_report.modules.urgencyscoring.domain.UrgencyLevel;
+import com.crime_report.shared.exception.ErrorItem;
+import com.crime_report.shared.exception.Errors;
+import com.crime_report.shared.exception.Errors;
+import com.crime_report.shared.pagination.PageRequest;
+import com.crime_report.shared.pagination.SortDirection;
+import org.springframework.stereotype.Component;
+
+import java.time.Instant;
+
+@Component
+public class InternalReportCaseListFilterValidator {
+
+	private final CrimeCategoryJpaRepository categoryRepository;
+
+	public InternalReportCaseListFilterValidator(CrimeCategoryJpaRepository categoryRepository) {
+		this.categoryRepository = categoryRepository;
+	}
+
+	public GetInternalReportCasesQuery validateAndBuild(
+			int page,
+			int size,
+			String sortDirection,
+			String status,
+			String urgencyLevel,
+			String categoryCode,
+			Instant reportedFrom,
+			Instant reportedTo) {
+		SortDirection direction = parseSortDirection(sortDirection);
+		InternalCaseStatus internalStatus = parseStatus(status);
+		UrgencyLevel level = parseUrgencyLevel(urgencyLevel);
+		String validatedCategoryCode = validateCategoryCode(categoryCode);
+		validateReportedRange(reportedFrom, reportedTo);
+
+		return new GetInternalReportCasesQuery(
+				PageRequest.of(page, size),
+				direction,
+				new InternalReportCaseListFilter(
+						internalStatus, level, validatedCategoryCode, reportedFrom, reportedTo));
+	}
+
+	private static SortDirection parseSortDirection(String sortDirection) {
+		if (sortDirection == null || sortDirection.isBlank()) {
+			return SortDirection.DESC;
+		}
+		if ("asc".equalsIgnoreCase(sortDirection)) {
+			return SortDirection.ASC;
+		}
+		if ("desc".equalsIgnoreCase(sortDirection)) {
+			return SortDirection.DESC;
+		}
+		throw Errors.badRequest(Errors.INVALID_SORT_DIRECTION);
+	}
+
+	private static InternalCaseStatus parseStatus(String status) {
+		if (status == null || status.isBlank()) {
+			return null;
+		}
+		try {
+			return InternalCaseStatus.valueOf(status.trim().toUpperCase());
+		} catch (IllegalArgumentException ex) {
+			throw Errors.badRequest(Errors.INVALID_INTERNAL_STATUS);
+		}
+	}
+
+	private static UrgencyLevel parseUrgencyLevel(String urgencyLevel) {
+		if (urgencyLevel == null || urgencyLevel.isBlank()) {
+			return null;
+		}
+		try {
+			return UrgencyLevel.valueOf(urgencyLevel.trim().toUpperCase());
+		} catch (IllegalArgumentException ex) {
+			throw Errors.badRequest(Errors.INVALID_URGENCY_LEVEL);
+		}
+	}
+
+	private String validateCategoryCode(String categoryCode) {
+		if (categoryCode == null || categoryCode.isBlank()) {
+			return null;
+		}
+		String code = categoryCode.trim();
+		boolean valid = categoryRepository.findByCode(code)
+				.filter(category -> category.isActive() && category.getDeletedAt() == null)
+				.isPresent();
+		if (!valid) {
+			throw Errors.badRequest(new ErrorItem(
+					"categoryCode", "invalid", "Unknown or inactive crime category: " + code));
+		}
+		return code;
+	}
+
+	private static void validateReportedRange(Instant reportedFrom, Instant reportedTo) {
+		if (reportedFrom != null && reportedTo != null && reportedFrom.isAfter(reportedTo)) {
+			throw Errors.badRequest(Errors.INVALID_REPORTED_RANGE);
+		}
+	}
+}

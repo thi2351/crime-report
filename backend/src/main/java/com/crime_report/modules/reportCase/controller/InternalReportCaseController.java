@@ -1,0 +1,123 @@
+package com.crime_report.modules.reportCase.controller;
+
+import com.crime_report.modules.auth.domain.CitizenContactProfile;
+import com.crime_report.modules.reportCase.business.command.AssignCaseCommand;
+import com.crime_report.modules.reportCase.business.command.AssignCaseHandler;
+import com.crime_report.modules.reportCase.business.command.ChangeCaseStatusCommand;
+import com.crime_report.modules.reportCase.business.command.ChangeCaseStatusHandler;
+import com.crime_report.modules.reportCase.business.command.DecryptReporterIdentityCommand;
+import com.crime_report.modules.reportCase.business.command.DecryptReporterIdentityHandler;
+import com.crime_report.modules.reportCase.business.query.GetInternalReportCaseDetailQueryHandler;
+import com.crime_report.modules.reportCase.business.query.GetInternalReportCasesQueryHandler;
+import com.crime_report.modules.reportCase.service.InternalReportCaseListFilterValidator;
+import com.crime_report.modules.reportCase.webModels.AssignCaseRequest;
+import com.crime_report.modules.reportCase.webModels.ChangeCaseStatusRequest;
+import com.crime_report.modules.reportCase.webModels.DecryptReporterIdentityRequest;
+import com.crime_report.modules.reportCase.webModels.InternalReportCaseDetailResponse;
+import com.crime_report.modules.reportCase.webModels.InternalReportCaseSummaryResponse;
+import com.crime_report.modules.reportCase.webModels.ReporterContactResponse;
+import com.crime_report.shared.pagination.PageResponse;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.Instant;
+import java.util.UUID;
+
+/**
+ * HTTP gate: {@code SecurityConfig} requires internal roles for {@code /api/internal/**}.
+ * Fine-grained {@code @PreAuthorize} is enforced on handlers; documented per endpoint below.
+ */
+@RestController
+@RequestMapping("/api/internal/report-cases")
+public class InternalReportCaseController {
+
+	private final InternalReportCaseListFilterValidator filterValidator;
+	private final GetInternalReportCasesQueryHandler listHandler;
+	private final GetInternalReportCaseDetailQueryHandler detailHandler;
+	private final AssignCaseHandler assignHandler;
+	private final ChangeCaseStatusHandler changeStatusHandler;
+	private final DecryptReporterIdentityHandler decryptReporterIdentityHandler;
+
+	public InternalReportCaseController(
+			InternalReportCaseListFilterValidator filterValidator,
+			GetInternalReportCasesQueryHandler listHandler,
+			GetInternalReportCaseDetailQueryHandler detailHandler,
+			AssignCaseHandler assignHandler,
+			ChangeCaseStatusHandler changeStatusHandler,
+			DecryptReporterIdentityHandler decryptReporterIdentityHandler) {
+		this.filterValidator = filterValidator;
+		this.listHandler = listHandler;
+		this.detailHandler = detailHandler;
+		this.assignHandler = assignHandler;
+		this.changeStatusHandler = changeStatusHandler;
+		this.decryptReporterIdentityHandler = decryptReporterIdentityHandler;
+	}
+
+	/** PreAuthorize (handler): {@code hasAuthority('report_case:read')} — {@link GetInternalReportCasesQueryHandler} */
+	@GetMapping
+	public PageResponse<InternalReportCaseSummaryResponse> list(
+			@RequestParam(defaultValue = "0") int page,
+			@RequestParam(defaultValue = "20") int size,
+			@RequestParam(defaultValue = "desc") String sortDirection,
+			@RequestParam(required = false) String status,
+			@RequestParam(required = false) String urgencyLevel,
+			@RequestParam(required = false) String categoryCode,
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant reportedFrom,
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant reportedTo) {
+		var query = filterValidator.validateAndBuild(
+				page, size, sortDirection, status, urgencyLevel, categoryCode, reportedFrom, reportedTo);
+		return listHandler.handle(query);
+	}
+
+	/** PreAuthorize (handler): {@code hasAuthority('report_case:read')} — {@link GetInternalReportCaseDetailQueryHandler} */
+	@GetMapping("/{caseId}")
+	public InternalReportCaseDetailResponse detail(@PathVariable UUID caseId) {
+		return detailHandler.handle(caseId);
+	}
+
+	/** PreAuthorize (handler): {@code hasAuthority('report_case:assign')} — {@link AssignCaseHandler} */
+	@PatchMapping("/{caseId}/assignment")
+	public void assign(@PathVariable UUID caseId, @RequestBody AssignCaseRequest request) {
+		assignHandler.handle(new AssignCaseCommand(caseId, request.assignedUnitId(), request.version(), request.lockToken()));
+	}
+
+	/** PreAuthorize (handler): {@code hasAuthority('report_case:change_status') or hasAuthority('report_case:mark_spam')} — {@link ChangeCaseStatusHandler} */
+	@PatchMapping("/{caseId}/status")
+	public void changeStatus(@PathVariable UUID caseId, @RequestBody ChangeCaseStatusRequest request) {
+		changeStatusHandler.handle(new ChangeCaseStatusCommand(
+				caseId, request.toStatus(), request.reason(), request.version(), request.lockToken()));
+	}
+
+	/**
+	 * Audited reporter-identity decrypt (FR-19; UI hidden in MVP). Every attempt is logged.
+	 * PreAuthorize (handler): {@code hasAuthority('reporter_identity:decrypt')} — {@link DecryptReporterIdentityHandler}
+	 */
+	@PostMapping("/{caseId}/reporter-identity/decrypt")
+	public ReporterContactResponse decryptReporterIdentity(
+			@PathVariable UUID caseId,
+			@Valid @RequestBody DecryptReporterIdentityRequest request,
+			HttpServletRequest httpRequest) {
+		CitizenContactProfile contact = decryptReporterIdentityHandler.handle(
+				new DecryptReporterIdentityCommand(caseId, request.reason(), resolveClientIp(httpRequest)));
+		return new ReporterContactResponse(
+				contact.fullName(), contact.phoneNumber(), contact.email(), contact.address());
+	}
+
+	/** First hop of {@code X-Forwarded-For} when present (proxy-aware), else the socket address. */
+	private static String resolveClientIp(HttpServletRequest request) {
+		String forwarded = request.getHeader("X-Forwarded-For");
+		if (forwarded != null && !forwarded.isBlank()) {
+			return forwarded.split(",")[0].trim();
+		}
+		return request.getRemoteAddr();
+	}
+}

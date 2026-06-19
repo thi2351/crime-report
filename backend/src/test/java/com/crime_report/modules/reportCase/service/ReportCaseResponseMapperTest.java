@@ -1,0 +1,137 @@
+package com.crime_report.modules.reportCase.service;
+
+import com.crime_report.modules.evidence.docEntities.EvidenceFileEntity;
+import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
+import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
+import com.crime_report.modules.reportCase.domain.ReportCaseWithCategoryRow;
+import com.crime_report.modules.reportCase.webModels.InternalStatusHistoryEntry;
+import com.crime_report.modules.reportCase.domain.PublicCaseStatus;
+import com.crime_report.modules.reportCase.domain.ReportCaseRow;
+import com.crime_report.modules.reportCase.webModels.EvidenceSummaryResponse;
+import com.crime_report.modules.reportCase.webModels.PublicTimelineEntry;
+import org.junit.jupiter.api.Test;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class ReportCaseResponseMapperTest {
+
+	private final ReportCaseResponseMapper mapper = new ReportCaseResponseMapper();
+
+	@Test
+	void citizenDetailMapsPublicFieldsAndFiltersDeletedEvidence() {
+		Instant now = Instant.parse("2026-01-15T10:00:00Z");
+		Instant expiresAt = Instant.now().plusSeconds(3600);
+		UUID caseId = UUID.randomUUID();
+
+		var row = new ReportCaseRow(
+				caseId,
+				"RC-2026-0001",
+				UUID.randomUUID(),
+				"A".repeat(200),
+				now.minusSeconds(7200),
+				now,
+				InternalCaseStatus.VERIFYING.name(),
+				false,
+				false,
+				false,
+				80,
+				"HIGH",
+				"Preliminary",
+			"11",
+			"267",
+			"123 Street",
+				UUID.randomUUID(),
+				UUID.randomUUID(),
+				2,
+				now);
+
+		var pending = evidence(caseId, "pending.jpg", EvidenceUploadStatus.PendingUpload, expiresAt);
+		var uploaded = evidence(caseId, "done.jpg", EvidenceUploadStatus.Uploaded, null);
+		var deleted = evidence(caseId, "removed.jpg", EvidenceUploadStatus.Deleted, null);
+
+		var summary = new EvidenceSummaryResponse(2, 1, 1, 0);
+		var timeline = List.of(new PublicTimelineEntry(
+				PublicCaseStatus.RECEIVED, "Your report has been received.", now.minusSeconds(3600)));
+
+		var response = mapper.toCitizenDetail(row, List.of(pending, uploaded, deleted), summary, timeline);
+
+		assertThat(response.publicStatus()).isEqualTo(PublicCaseStatus.UNDER_REVIEW);
+		assertThat(response.descriptionSummary()).hasSize(160).endsWith("...");
+		assertThat(response.location().provinceCode()).isEqualTo("11");
+		assertThat(response.evidenceSummary()).isEqualTo(summary);
+		assertThat(response.timeline()).isEqualTo(timeline);
+		assertThat(response.evidence()).hasSize(2);
+		assertThat(response.evidence().get(0).uploadExpiresAt()).isEqualTo(expiresAt);
+		assertThat(response.evidence().get(1).uploadExpiresAt()).isNull();
+	}
+
+	@Test
+	void internalDetailMapsCategoryLocationHistoryAndFiltersDeletedEvidence() {
+		Instant now = Instant.parse("2026-01-15T10:00:00Z");
+		Instant expiresAt = Instant.now().plusSeconds(3600);
+		UUID caseId = UUID.randomUUID();
+
+		var reportCase = new ReportCaseRow(
+				caseId,
+				"RC-2026-0001",
+				UUID.randomUUID(),
+				"Internal detail description",
+				now.minusSeconds(7200),
+				now,
+				InternalCaseStatus.VERIFYING.name(),
+				true,
+				false,
+				true,
+				80,
+				"HIGH",
+				"Preliminary",
+			"12",
+			"7948",
+			"456 Officer Street",
+				UUID.randomUUID(),
+				UUID.randomUUID(),
+				3,
+				now);
+
+		var detailRow = new ReportCaseWithCategoryRow(reportCase, "DRUGS", "Ma túy");
+		var pending = evidence(caseId, "pending.jpg", EvidenceUploadStatus.PendingUpload, expiresAt);
+		var uploaded = evidence(caseId, "done.jpg", EvidenceUploadStatus.Uploaded, null);
+		var deleted = evidence(caseId, "removed.jpg", EvidenceUploadStatus.Deleted, null);
+		var summary = new EvidenceSummaryResponse(2, 1, 1, 0);
+		var history = List.of(new InternalStatusHistoryEntry(
+				InternalCaseStatus.NEW.name(), InternalCaseStatus.VERIFYING.name(), "Start review", now));
+
+		var response = mapper.toInternalDetail(detailRow, List.of(pending, uploaded, deleted), summary, history);
+
+		assertThat(response.categoryCode()).isEqualTo("DRUGS");
+		assertThat(response.urgencyLevel()).isEqualTo("HIGH");
+		assertThat(response.location().wardCode()).isEqualTo("7948");
+		assertThat(response.version()).isEqualTo(3);
+		assertThat(response.evidenceSummary()).isEqualTo(summary);
+		assertThat(response.statusHistory()).isEqualTo(history);
+		assertThat(response.evidence()).hasSize(2);
+		assertThat(response.evidence().get(0).uploadExpiresAt()).isEqualTo(expiresAt);
+	}
+
+	private static EvidenceFileEntity evidence(
+			UUID caseId, String fileName, EvidenceUploadStatus status, Instant expiresAt) {
+		var entity = new EvidenceFileEntity();
+		entity.setId(UUID.randomUUID());
+		entity.setCaseId(caseId);
+		entity.setFileName(fileName);
+		entity.setFileType("image");
+		entity.setMimeType("image/jpeg");
+		entity.setFileSize(1024);
+		entity.setStorageBucket("evidence");
+		entity.setStorageKey("key");
+		entity.setUploadStatus(status);
+		entity.setUploadExpiresAt(expiresAt);
+		entity.setCreatedAt(Instant.now());
+		entity.setUpdatedAt(Instant.now());
+		return entity;
+	}
+}

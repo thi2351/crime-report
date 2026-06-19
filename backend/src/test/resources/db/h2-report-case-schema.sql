@@ -1,0 +1,66 @@
+CREATE TABLE IF NOT EXISTS report_cases (
+    id UUID PRIMARY KEY,
+    case_code VARCHAR(255) NOT NULL UNIQUE,
+    category_id UUID NOT NULL,
+    description VARCHAR(10000) NOT NULL,
+    occurred_at TIMESTAMP,
+    reported_at TIMESTAMP NOT NULL,
+    status VARCHAR(50) NOT NULL,
+    has_weapon BOOLEAN NOT NULL DEFAULT FALSE,
+    is_happening_now BOOLEAN NOT NULL DEFAULT FALSE,
+    has_injured_people BOOLEAN NOT NULL DEFAULT FALSE,
+    urgency_score INTEGER,
+    urgency_level VARCHAR(50),
+    urgency_status VARCHAR(50),
+    province_code VARCHAR(50),
+    district_code VARCHAR(50),
+    ward_code VARCHAR(50),
+    address_text VARCHAR(1000),
+    reporter_identity_id UUID,
+    assigned_unit_id UUID,
+    assigned_officer_id UUID,
+    version INTEGER NOT NULL DEFAULT 1,
+    created_at TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP NOT NULL,
+    deleted_at TIMESTAMP
+);
+
+CREATE TABLE IF NOT EXISTS case_status_histories (
+    id UUID PRIMARY KEY,
+    case_id UUID NOT NULL,
+    from_status VARCHAR(50),
+    to_status VARCHAR(50) NOT NULL,
+    reason VARCHAR(1000),
+    note VARCHAR(1000),
+    changed_by UUID,
+    changed_at TIMESTAMP NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_case_status_histories_case_changed_at
+    ON case_status_histories(case_id, changed_at DESC);
+
+CREATE TABLE IF NOT EXISTS citizen_case_links (
+    id UUID PRIMARY KEY,
+    subject_lookup_key VARCHAR(255) NOT NULL,
+    case_id UUID NOT NULL,
+    created_at TIMESTAMP NOT NULL,
+    UNIQUE (subject_lookup_key, case_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_citizen_case_links_lookup_key ON citizen_case_links(subject_lookup_key);
+CREATE INDEX IF NOT EXISTS idx_citizen_case_links_case_id ON citizen_case_links(case_id);
+
+CREATE TABLE IF NOT EXISTS police_units (
+    id UUID PRIMARY KEY,
+    code VARCHAR(100) NOT NULL UNIQUE,
+    name VARCHAR(255) NOT NULL,
+    unit_type VARCHAR(50) NOT NULL,
+    province_code VARCHAR(50) NOT NULL,
+    district_code VARCHAR(50),
+    ward_code VARCHAR(50),
+    latitude DOUBLE PRECISION,
+    longitude DOUBLE PRECISION,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP NOT NULL
+);

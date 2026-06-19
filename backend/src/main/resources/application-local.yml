@@ -1,0 +1,29 @@
+spring:
+  datasource:
+    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/report_case_db}
+    username: ${SPRING_DATASOURCE_USERNAME:app}
+    password: ${SPRING_DATASOURCE_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+
+app:
+  jwt:
+    access-token-ttl: 8h
+  evidence:
+    storage:
+      mode: local
+      local:
+        base-path: ${APP_EVIDENCE_STORAGE_LOCAL_BASE_PATH:../storage/evidence}
+        public-base-url: ${APP_EVIDENCE_STORAGE_LOCAL_PUBLIC_BASE_URL:http://localhost:8080}
+  anonymity:
+    key-id: ${ANONYMITY_KEY_ID:dek-v1}
+    dek: ${ANONYMITY_DEK}

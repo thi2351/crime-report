@@ -1,0 +1,17 @@
+package com.crime_report.modules.urgencyscoring.domain;
+
+import com.crime_report.modules.reportCase.business.command.SubmitReportCaseCommand;
+import org.junit.jupiter.api.Test;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class RuleBasedUrgencyScorerTest {
+
+	@Test
+	void calculatesCriticalScore() {
+		var answers = new SubmitReportCaseCommand.UrgencyAnswers(true, true, true);
+		int score = RuleBasedUrgencyScorer.calculate(answers);
+		assertThat(score).isEqualTo(100);
+		assertThat(RuleBasedUrgencyScorer.toLevel(score)).isEqualTo(UrgencyLevel.CRITICAL);
+	}
+}

@@ -1,0 +1,26 @@
+package com.crime_report.modules.reportCase.domain;
+
+import java.util.EnumSet;
+import java.util.Map;
+import java.util.Set;
+
+public final class CaseStatusTransition {
+
+	private static final Map<InternalCaseStatus, Set<InternalCaseStatus>> ALLOWED = Map.of(
+			InternalCaseStatus.NEW, EnumSet.of(InternalCaseStatus.VERIFYING, InternalCaseStatus.SPAM),
+			InternalCaseStatus.VERIFYING, EnumSet.of(InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION),
+			InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION, EnumSet.of(InternalCaseStatus.RESOLVED));
+
+	private CaseStatusTransition() {
+	}
+
+	public static void validate(InternalCaseStatus from, InternalCaseStatus to) {
+		if (from == to) {
+			return;
+		}
+		Set<InternalCaseStatus> targets = ALLOWED.get(from);
+		if (targets == null || !targets.contains(to)) {
+			throw new IllegalStateException("Invalid transition: " + from + " -> " + to);
+		}
+	}
+}

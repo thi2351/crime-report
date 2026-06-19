@@ -1,0 +1,84 @@
+package com.crime_report.modules.evidence.service;
+
+import com.crime_report.modules.evidence.docEntities.EvidenceFileEntity;
+import com.crime_report.modules.evidence.docEntities.repository.EvidenceFileJpaRepository;
+import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
+import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+public class EvidenceUploadOrchestrator {
+
+	public record EvidenceFileMetadata(String fileName, String mimeType, long fileSize) {
+	}
+
+	public record EvidenceUploadUrl(String evidenceId, String uploadUrl) {
+	}
+
+	public record PendingUploadRequest(
+			UUID caseId,
+			UUID uploadedByUserId,
+			EvidenceUploaderType uploaderType,
+			boolean visibleToCitizen,
+			List<EvidenceFileMetadata> files) {
+	}
+
+	private final EvidenceFileJpaRepository evidenceRepository;
+	private final EvidenceStorageService storageService;
+	private final int uploadTtlHours;
+
+	public EvidenceUploadOrchestrator(
+			EvidenceFileJpaRepository evidenceRepository,
+			EvidenceStorageService storageService,
+			@Value("${app.evidence.upload-ttl-hours:24}") int uploadTtlHours) {
+		this.evidenceRepository = evidenceRepository;
+		this.storageService = storageService;
+		this.uploadTtlHours = uploadTtlHours;
+	}
+
+	public List<EvidenceUploadUrl> createPendingUploads(PendingUploadRequest request) {
+		if (request.files() == null || request.files().isEmpty()) {
+			return List.of();
+		}
+
+		Instant now = Instant.now();
+		Instant expiresAt = now.plusSeconds(uploadTtlHours * 3600L);
+		int expirySeconds = uploadTtlHours * 3600;
+		List<EvidenceUploadUrl> urls = new ArrayList<>();
+
+		for (EvidenceFileMetadata file : request.files()) {
+			UUID evidenceId = UUID.randomUUID();
+			String storageKey = storageService.buildStorageKey(request.caseId(), evidenceId, file.fileName());
+			String uploadUrl = storageService.createPresignedPutUrl(
+					storageKey, expirySeconds, request.uploaderType());
+
+			EvidenceFileEntity entity = new EvidenceFileEntity();
+			entity.setId(evidenceId);
+			entity.setCaseId(request.caseId());
+			entity.setFileName(file.fileName());
+			entity.setFileType(EvidenceStorageService.resolveFileType(file.mimeType()));
+			entity.setMimeType(file.mimeType());
+			entity.setFileSize(file.fileSize());
+			entity.setStorageBucket(storageService.bucket());
+			entity.setStorageKey(storageKey);
+			entity.setUploadStatus(EvidenceUploadStatus.PendingUpload);
+			entity.setUploadExpiresAt(expiresAt);
+			entity.setVisibleToCitizen(request.visibleToCitizen());
+			entity.setUploadedByUserId(request.uploadedByUserId());
+			entity.setUploaderType(request.uploaderType());
+			entity.setCreatedAt(now);
+			entity.setUpdatedAt(now);
+			evidenceRepository.save(entity);
+
+			urls.add(new EvidenceUploadUrl(evidenceId.toString(), uploadUrl));
+		}
+
+		return urls;
+	}
+}

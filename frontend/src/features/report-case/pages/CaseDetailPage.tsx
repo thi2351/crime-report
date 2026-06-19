@@ -1,0 +1,218 @@
+import { useState, useEffect } from 'react';
+import { useParams, useNavigate, Link } from 'react-router-dom';
+import { ArrowLeft, MapPin, Calendar, Clock, Paperclip } from 'lucide-react';
+import {
+  getCaseDetail,
+  type CaseDetail,
+  type PublicCaseStatus,
+} from '@/features/report-case/api/reportCaseApi';
+
+// ── Status helpers ─────────────────────────────────────────────────────────────
+
+function statusLabel(s: PublicCaseStatus): string {
+  switch (s) {
+    case 'RECEIVED':     return 'Đã tiếp nhận';
+    case 'UNDER_REVIEW': return 'Đang xem xét';
+    case 'IN_PROGRESS':  return 'Đang điều tra';
+    case 'COMPLETED':    return 'Đã đóng';
+    case 'REJECTED':     return 'Từ chối';
+  }
+}
+
+type BadgeVariant = 'default' | 'blue' | 'amber' | 'green' | 'gray';
+
+function statusVariant(s: PublicCaseStatus): BadgeVariant {
+  switch (s) {
+    case 'RECEIVED':     return 'default';
+    case 'UNDER_REVIEW': return 'blue';
+    case 'IN_PROGRESS':  return 'amber';
+    case 'COMPLETED':    return 'green';
+    case 'REJECTED':     return 'gray';
+  }
+}
+
+const BADGE_CLASSES: Record<BadgeVariant, string> = {
+  default: 'bg-[#F4F6F9] text-[#1E3A5F] border border-[#D8DEE6]',
+  blue:    'bg-[#1E3A5F]/10 text-[#1E3A5F] border border-[#1E3A5F]/20',
+  amber:   'bg-[#9A6700]/10 text-[#9A6700] border border-[#9A6700]/30',
+  green:   'bg-[#1B6B3A]/10 text-[#1B6B3A] border border-[#1B6B3A]/30',
+  gray:    'bg-gray-100 text-gray-500 border border-gray-200',
+};
+
+function StatusBadge({ status }: { status: PublicCaseStatus }) {
+  return (
+    <span className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-medium ${BADGE_CLASSES[statusVariant(status)]}`}>
+      {statusLabel(status)}
+    </span>
+  );
+}
+
+function formatDate(iso: string | null): string {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleString('vi-VN', {
+    day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit',
+  });
+}
+
+// ── Skeleton ──────────────────────────────────────────────────────────────────
+
+function Skeleton() {
+  return (
+    <div className="space-y-4 animate-pulse">
+      <div className="h-6 w-40 rounded bg-[#D8DEE6]" />
+      <div className="h-4 w-64 rounded bg-[#D8DEE6]" />
+      <div className="rounded-lg border border-[#D8DEE6] bg-white p-4 space-y-3">
+        <div className="h-4 w-full rounded bg-[#D8DEE6]" />
+        <div className="h-4 w-3/4 rounded bg-[#D8DEE6]" />
+        <div className="h-4 w-1/2 rounded bg-[#D8DEE6]" />
+      </div>
+    </div>
+  );
+}
+
+// ── Section wrapper ────────────────────────────────────────────────────────────
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <div className="rounded-lg border border-[#D8DEE6] bg-white">
+      <div className="border-b border-[#D8DEE6] px-4 py-2.5">
+        <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-400">{title}</h2>
+      </div>
+      <div className="p-4">{children}</div>
+    </div>
+  );
+}
+
+// ── Component ─────────────────────────────────────────────────────────────────
+
+export function CaseDetailPage() {
+  const { caseCode } = useParams<{ caseCode: string }>();
+  const navigate = useNavigate();
+  const [detail, setDetail] = useState<CaseDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!caseCode) return;
+    setLoading(true);
+    setError(null);
+    getCaseDetail(caseCode)
+      .then((d) => { setDetail(d); setLoading(false); })
+      .catch(() => { setError('Không thể tải thông tin vụ việc.'); setLoading(false); });
+  }, [caseCode]);
+
+  return (
+    <div className="mx-auto max-w-lg space-y-4 px-4 py-6">
+      {/* Back */}
+      <Link
+        to="/my-reports"
+        className="inline-flex items-center gap-1.5 text-sm text-[#1E3A5F] hover:underline"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Báo cáo của tôi
+      </Link>
+
+      {loading && <Skeleton />}
+
+      {error && (
+        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+          {error}
+          <button
+            onClick={() => navigate('/my-reports')}
+            className="mt-2 block text-xs underline"
+          >
+            Quay lại danh sách
+          </button>
+        </div>
+      )}
+
+      {detail && (
+        <>
+          {/* Header */}
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <p className="font-mono text-sm font-semibold text-[#1E3A5F]">{detail.caseCode}</p>
+              <p className="mt-0.5 text-xs text-gray-400">{detail.message}</p>
+            </div>
+            <StatusBadge status={detail.publicStatus} />
+          </div>
+
+          {/* Description */}
+          <Section title="Mô tả">
+            <p className="text-sm text-gray-800 whitespace-pre-wrap">{detail.description}</p>
+          </Section>
+
+          {/* Dates */}
+          <Section title="Thời gian">
+            <div className="space-y-2 text-sm">
+              <div className="flex items-center gap-2 text-gray-700">
+                <Clock className="h-4 w-4 text-gray-400 shrink-0" />
+                <span className="text-gray-400 w-36 shrink-0">Thời điểm xảy ra</span>
+                <span>{formatDate(detail.occurredAt)}</span>
+              </div>
+              <div className="flex items-center gap-2 text-gray-700">
+                <Calendar className="h-4 w-4 text-gray-400 shrink-0" />
+                <span className="text-gray-400 w-36 shrink-0">Ngày gửi báo cáo</span>
+                <span>{formatDate(detail.reportedAt)}</span>
+              </div>
+            </div>
+          </Section>
+
+          {/* Location */}
+          <Section title="Địa điểm">
+            <div className="flex items-start gap-2 text-sm text-gray-700">
+              <MapPin className="h-4 w-4 text-gray-400 shrink-0 mt-0.5" />
+              <span>
+                {[detail.location.addressText, detail.location.wardCode, detail.location.provinceCode]
+                  .filter(Boolean)
+                  .join(', ') || '—'}
+              </span>
+            </div>
+          </Section>
+
+          {/* Timeline */}
+          {detail.timeline.length > 0 && (
+            <Section title="Tiến trình xử lý">
+              <ol className="space-y-3">
+                {detail.timeline.map((t, i) => (
+                  <li key={i} className="flex items-start gap-3">
+                    <div className="mt-1.5 h-2 w-2 rounded-full bg-[#1E3A5F] shrink-0" />
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <StatusBadge status={t.publicStatus} />
+                        <span className="text-xs text-gray-400">{formatDate(t.changedAt)}</span>
+                      </div>
+                      {t.message && (
+                        <p className="mt-0.5 text-xs text-gray-500">{t.message}</p>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </Section>
+          )}
+
+          {/* Evidence */}
+          {detail.evidenceSummary.totalFiles > 0 && (
+            <Section title={`Bằng chứng (${detail.evidenceSummary.totalFiles})`}>
+              <ul className="space-y-2">
+                {detail.evidence.map((e, i) => (
+                  <li key={i} className="flex items-center gap-2 text-sm">
+                    <Paperclip className="h-4 w-4 text-gray-400 shrink-0" />
+                    <span className="flex-1 truncate text-gray-700">{e.fileName}</span>
+                    <span className="text-xs text-gray-400">
+                      {e.uploadStatus === 'PendingUpload' ? 'Chờ tải lên' :
+                       e.uploadStatus === 'Uploaded'     ? 'Đã tải lên' :
+                       e.uploadStatus === 'Failed'       ? 'Lỗi' : e.uploadStatus}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

@@ -1,0 +1,83 @@
+package com.crime_report.modules.evidence.service;
+
+import com.crime_report.modules.evidence.config.LocalEvidenceStorageProperties;
+import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+class LocalEvidenceStorageServiceTest {
+
+	@TempDir
+	Path tempDir;
+
+	private LocalEvidenceStorageService storageService;
+	private UUID caseId;
+	private UUID evidenceId;
+
+	@BeforeEach
+	void setUp() {
+		LocalEvidenceStorageProperties properties = new LocalEvidenceStorageProperties();
+		properties.setBasePath(tempDir.toString());
+		properties.setPublicBaseUrl("http://localhost:8080");
+		properties.setLocationLabel("local");
+
+		storageService = new LocalEvidenceStorageService(properties);
+		caseId = UUID.randomUUID();
+		evidenceId = UUID.randomUUID();
+	}
+
+	@Test
+	void buildStorageKey_usesCanonicalPath() {
+		String key = storageService.buildStorageKey(caseId, evidenceId, "photo.jpg");
+		assertThat(key).isEqualTo("cases/" + caseId + "/" + evidenceId + "/photo.jpg");
+	}
+
+	@Test
+	void writeObject_persistsFile_andObjectExistsReturnsTrue() throws Exception {
+		String storageKey = storageService.buildStorageKey(caseId, evidenceId, "photo.jpg");
+		byte[] content = "image-bytes".getBytes(StandardCharsets.UTF_8);
+
+		storageService.writeObject(storageKey, new ByteArrayInputStream(content), content.length);
+
+		assertThat(storageService.objectExists(storageKey)).isTrue();
+		Path file = storageService.resolveObjectPath(storageKey);
+		assertThat(Files.readAllBytes(file)).isEqualTo(content);
+	}
+
+	@Test
+	void createPresignedPutUrl_returnsAuthenticatedCitizenPath() {
+		String storageKey = storageService.buildStorageKey(caseId, evidenceId, "photo.jpg");
+
+		String url = storageService.createPresignedPutUrl(storageKey, 3600, EvidenceUploaderType.CITIZEN);
+
+		assertThat(url).isEqualTo("http://localhost:8080/api/citizen/evidences/" + evidenceId + "/content");
+	}
+
+	@Test
+	void createPresignedPutUrl_returnsAuthenticatedInternalPath() {
+		String storageKey = storageService.buildStorageKey(caseId, evidenceId, "photo.jpg");
+
+		String url = storageService.createPresignedPutUrl(storageKey, 3600, EvidenceUploaderType.INTERNAL);
+
+		assertThat(url).isEqualTo("http://localhost:8080/api/internal/evidences/" + evidenceId + "/content");
+	}
+
+	@Test
+	void deleteObject_removesFile() throws Exception {
+		String storageKey = storageService.buildStorageKey(caseId, evidenceId, "photo.jpg");
+		storageService.writeObject(storageKey, new ByteArrayInputStream(new byte[] {1}), 1);
+
+		storageService.deleteObject(storageKey);
+
+		assertThat(storageService.objectExists(storageKey)).isFalse();
+	}
+}

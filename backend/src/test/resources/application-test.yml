@@ -1,0 +1,25 @@
+spring:
+  datasource:
+    url: jdbc:h2:mem:report_case_test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+  jpa:
+    hibernate:
+      ddl-auto: create-drop
+  flyway:
+    enabled: false
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+
+app:
+  evidence:
+    storage:
+      mode: local
+      local:
+        base-path: ${java.io.tmpdir}/crime-report-test-evidence
+  jwt:
+    secret: test-jwt-secret-key-at-least-32-chars-long
+    issuer: crime-report-test
+    access-token-ttl: 15m
+    refresh-token-ttl: 7d

@@ -1,0 +1,48 @@
+# Example production stack — build prod image, wire S3 + secrets via env file.
+# Not for local dev. Copy and adapt for your deploy target (ECS, k8s, VM).
+#
+#   cp .env.prod.example .env.prod   # fill in values
+#   docker compose -f docker-compose.prod.example.yml up --build
+#
+# Worker must use the same prod image and storage settings as the API.
+
+services:
+  backend-api:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile.prod
+    image: crime-report-backend:prod
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env.prod
+    depends_on:
+      - postgres
+      - redis
+
+  worker:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile.prod
+    image: crime-report-backend:prod
+    command: ["java", "-XX:+UseContainerSupport", "-jar", "app.jar", "--spring.profiles.active=prod,worker"]
+    env_file:
+      - .env.prod
+    depends_on:
+      - postgres
+      - redis
+
+  postgres:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-report_case_db}
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7
+
+volumes:
+  pg_data:
