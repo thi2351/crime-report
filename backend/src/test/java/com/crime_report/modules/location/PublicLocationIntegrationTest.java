@@ -53,4 +53,13 @@ class PublicLocationIntegrationTest {
 				.andExpect(jsonPath("$.length()").value(1))
 				.andExpect(jsonPath("$[0].name").value("Minh Châu"));
 	}
+
+	@Test
+	void listCategories_isPublic_andReturnsActiveOnly() throws Exception {
+		mockMvc.perform(get("/api/public/categories"))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.length()").value(4))
+				.andExpect(jsonPath("$[0].code").exists())
+				.andExpect(jsonPath("$[0].name").exists());
+	}
 }

@@ -31,14 +31,17 @@ public class EvidenceUploadOrchestrator {
 
 	private final EvidenceFileJpaRepository evidenceRepository;
 	private final EvidenceStorageService storageService;
+	private final EvidenceUploadValidationService validationService;
 	private final int uploadTtlHours;
 
 	public EvidenceUploadOrchestrator(
 			EvidenceFileJpaRepository evidenceRepository,
 			EvidenceStorageService storageService,
+			EvidenceUploadValidationService validationService,
 			@Value("${app.evidence.upload-ttl-hours:24}") int uploadTtlHours) {
 		this.evidenceRepository = evidenceRepository;
 		this.storageService = storageService;
+		this.validationService = validationService;
 		this.uploadTtlHours = uploadTtlHours;
 	}
 
@@ -46,6 +49,8 @@ public class EvidenceUploadOrchestrator {
 		if (request.files() == null || request.files().isEmpty()) {
 			return List.of();
 		}
+
+		validationService.validateFiles(request.files());
 
 		Instant now = Instant.now();
 		Instant expiresAt = now.plusSeconds(uploadTtlHours * 3600L);

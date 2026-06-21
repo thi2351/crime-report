@@ -17,9 +17,6 @@ import com.crime_report.modules.reportCase.service.ReportCaseInsertService;
 import com.crime_report.modules.urgencyscoring.domain.RuleBasedUrgencyScorer;
 import com.crime_report.modules.urgencyscoring.domain.UrgencyLevel;
 import com.crime_report.shared.exception.Errors;
-import com.crime_report.shared.job.JobPayload;
-import com.crime_report.shared.job.JobQueue;
-import com.crime_report.shared.job.JobType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -37,7 +34,6 @@ public class SubmitReportCaseHandler {
 	private final CaseStatusHistoryJdbcRepository caseStatusHistoryRepository;
 	private final EncryptReporterIdentityHandler encryptReporterIdentityHandler;
 	private final EvidenceUploadOrchestrator evidenceUploadOrchestrator;
-	private final JobQueue jobQueue;
 	private final CurrentUserService currentUserService;
 	private final CitizenProfileService citizenProfileService;
 	private final LocationReferenceValidator locationReferenceValidator;
@@ -49,7 +45,6 @@ public class SubmitReportCaseHandler {
 			CaseStatusHistoryJdbcRepository caseStatusHistoryRepository,
 			EncryptReporterIdentityHandler encryptReporterIdentityHandler,
 			EvidenceUploadOrchestrator evidenceUploadOrchestrator,
-			JobQueue jobQueue,
 			CurrentUserService currentUserService,
 			CitizenProfileService citizenProfileService,
 			LocationReferenceValidator locationReferenceValidator) {
@@ -59,7 +54,6 @@ public class SubmitReportCaseHandler {
 		this.caseStatusHistoryRepository = caseStatusHistoryRepository;
 		this.encryptReporterIdentityHandler = encryptReporterIdentityHandler;
 		this.evidenceUploadOrchestrator = evidenceUploadOrchestrator;
-		this.jobQueue = jobQueue;
 		this.currentUserService = currentUserService;
 		this.citizenProfileService = citizenProfileService;
 		this.locationReferenceValidator = locationReferenceValidator;
@@ -137,9 +131,6 @@ public class SubmitReportCaseHandler {
 						.stream()
 						.map(u -> new SubmitReportCaseResult.EvidenceUploadUrl(u.evidenceId(), u.uploadUrl()))
 						.toList();
-
-		jobQueue.enqueue(new JobPayload(JobType.PROCESS_URGENCY_SCORE, caseId.toString(), null));
-		jobQueue.enqueue(new JobPayload(JobType.DISPATCH_CASE, caseId.toString(), null));
 
 		var publicStatus = PublicStatusMapper.toPublic(InternalCaseStatus.NEW);
 		return new SubmitReportCaseResult(

@@ -7,7 +7,6 @@ import com.crime_report.modules.reportCase.domain.InternalReportCaseListFilter;
 import com.crime_report.modules.urgencyscoring.domain.UrgencyLevel;
 import com.crime_report.shared.exception.ErrorItem;
 import com.crime_report.shared.exception.Errors;
-import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.pagination.PageRequest;
 import com.crime_report.shared.pagination.SortDirection;
 import org.springframework.stereotype.Component;

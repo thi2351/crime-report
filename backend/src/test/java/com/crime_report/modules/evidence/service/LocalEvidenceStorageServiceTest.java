@@ -54,6 +54,26 @@ class LocalEvidenceStorageServiceTest {
 	}
 
 	@Test
+	void getObjectMetadata_returnsFileSizeAndNullContentType() throws Exception {
+		String storageKey = storageService.buildStorageKey(caseId, evidenceId, "photo.jpg");
+		byte[] content = "image-bytes".getBytes(StandardCharsets.UTF_8);
+		storageService.writeObject(storageKey, new ByteArrayInputStream(content), content.length);
+
+		var metadata = storageService.getObjectMetadata(storageKey);
+
+		assertThat(metadata).isPresent();
+		assertThat(metadata.get().contentLength()).isEqualTo(content.length);
+		assertThat(metadata.get().contentType()).isNull();
+	}
+
+	@Test
+	void getObjectMetadata_returnsEmptyWhenFileMissing() {
+		String storageKey = storageService.buildStorageKey(caseId, evidenceId, "missing.jpg");
+
+		assertThat(storageService.getObjectMetadata(storageKey)).isEmpty();
+	}
+
+	@Test
 	void createPresignedPutUrl_returnsAuthenticatedCitizenPath() {
 		String storageKey = storageService.buildStorageKey(caseId, evidenceId, "photo.jpg");
 

@@ -262,6 +262,79 @@ class SubmitReportCaseIntegrationTest {
 		assertThat(mimeType).isEqualTo("image/jpeg");
 	}
 
+	@Test
+	void submitWithThreeEvidenceFiles_returnsThreePresignedUrls() {
+		when(storageService.buildStorageKey(any(), any(), anyString()))
+				.thenAnswer(inv -> "cases/" + inv.getArgument(0) + "/" + inv.getArgument(1) + "/" + inv.getArgument(2));
+		when(storageService.bucket()).thenReturn("evidence");
+		when(storageService.createPresignedPutUrl(anyString(), anyInt(), any()))
+				.thenAnswer(inv -> "https://storage.test/upload/" + inv.getArgument(0));
+
+		UUID userId = registerAndAuthenticate("submit.multi", "submit.multi@test.local");
+		String subjectLookupKey = new StubSubjectLookupKeyDeriver().compute(userId);
+
+		var result = submitHandler.handle(new SubmitReportCaseCommand(
+				"SOCIAL_ORDER",
+				"Incident with three attachments",
+				null,
+				10.77,
+				106.69,
+				"12",
+				"7948",
+				"123 Test Street",
+				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				List.of(
+						new SubmitReportCaseCommand.EvidenceFileMetadata("a.jpg", "image/jpeg", 1024),
+						new SubmitReportCaseCommand.EvidenceFileMetadata("b.mp4", "video/mp4", 2048),
+						new SubmitReportCaseCommand.EvidenceFileMetadata("c.pdf", "application/pdf", 4096)),
+				subjectLookupKey));
+
+		assertThat(result.evidenceUploadUrls()).hasSize(3);
+		assertThat(result.evidenceUploadUrls())
+				.extracting(SubmitReportCaseResult.EvidenceUploadUrl::evidenceId)
+				.doesNotHaveDuplicates();
+
+		Integer evidenceCount = jdbc.queryForObject(
+				"SELECT COUNT(*) FROM evidence_files WHERE case_id = ? AND upload_status = 'PendingUpload'",
+				Integer.class,
+				result.caseId());
+		assertThat(evidenceCount).isEqualTo(3);
+
+		Integer sameUploader = jdbc.queryForObject(
+				"SELECT COUNT(DISTINCT uploaded_by_user_id) FROM evidence_files WHERE case_id = ?",
+				Integer.class,
+				result.caseId());
+		assertThat(sameUploader).isEqualTo(1);
+	}
+
+	@Test
+	void submitWithOversizedEvidenceFile_rollsBackCaseInsert() {
+		int caseCountBefore = countReportCases();
+		int evidenceCountBefore = countPendingEvidence();
+		UUID userId = registerAndAuthenticate("submit.oversize", "submit.oversize@test.local");
+		String subjectLookupKey = new StubSubjectLookupKeyDeriver().compute(userId);
+
+		assertThatThrownBy(() -> submitHandler.handle(new SubmitReportCaseCommand(
+				"SOCIAL_ORDER",
+				"Oversized attachment",
+				null,
+				10.77,
+				106.69,
+				"12",
+				"7948",
+				"123 Test Street",
+				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				List.of(new SubmitReportCaseCommand.EvidenceFileMetadata(
+						"huge.mp4", "video/mp4", 110_000_000L)),
+				subjectLookupKey)))
+				.isInstanceOf(ValidatorException.class)
+				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
+						.contains(Errors.EVIDENCE_FILE_TOO_LARGE));
+
+		assertThat(countReportCases()).isEqualTo(caseCountBefore);
+		assertThat(countPendingEvidence()).isEqualTo(evidenceCountBefore);
+	}
+
 	// ---------------------------------------------------------------------------
 	// AC3 — Unauthenticated caller is rejected before handler body executes
 	// ---------------------------------------------------------------------------

@@ -3,42 +3,77 @@ package com.crime_report.modules.evidence.business.command;
 import com.crime_report.modules.auth.service.CaseAccessPolicy;
 import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.evidence.docEntities.repository.EvidenceFileJpaRepository;
+import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
+import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
+import com.crime_report.modules.evidence.service.CaseEvidenceUploadPolicy;
+import com.crime_report.modules.evidence.service.EvidenceStoredObjectVerificationService;
+import com.crime_report.shared.exception.ErrorItem;
 import com.crime_report.shared.exception.Errors;
-import com.crime_report.shared.job.JobPayload;
-import com.crime_report.shared.job.JobQueue;
-import com.crime_report.shared.job.JobType;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
+
 @Service
 public class ConfirmEvidenceUploadHandler {
+
+	private static final ErrorItem INVALID_STATE =
+			new ErrorItem("upload", "invalid_state", "Evidence is not pending upload");
 
 	private final EvidenceFileJpaRepository evidenceRepository;
 	private final CurrentUserService currentUserService;
 	private final CaseAccessPolicy caseAccessPolicy;
-	private final JobQueue jobQueue;
+	private final CaseEvidenceUploadPolicy uploadPolicy;
+	private final EvidenceStoredObjectVerificationService storedObjectVerificationService;
 
 	public ConfirmEvidenceUploadHandler(
 			EvidenceFileJpaRepository evidenceRepository,
 			CurrentUserService currentUserService,
 			CaseAccessPolicy caseAccessPolicy,
-			JobQueue jobQueue) {
+			CaseEvidenceUploadPolicy uploadPolicy,
+			EvidenceStoredObjectVerificationService storedObjectVerificationService) {
 		this.evidenceRepository = evidenceRepository;
 		this.currentUserService = currentUserService;
 		this.caseAccessPolicy = caseAccessPolicy;
-		this.jobQueue = jobQueue;
+		this.uploadPolicy = uploadPolicy;
+		this.storedObjectVerificationService = storedObjectVerificationService;
 	}
 
 	@Transactional
 	@PreAuthorize("hasAuthority('evidence:confirm_own')")
-	public void handle(ConfirmEvidenceUploadCommand command) {
+	public ConfirmEvidenceUploadResult handle(ConfirmEvidenceUploadCommand command) {
 		var user = currentUserService.requireCurrentUser();
 		var evidence = evidenceRepository.findById(command.evidenceId())
 				.orElseThrow(() -> Errors.notFound(Errors.EVIDENCE_NOT_FOUND));
-		caseAccessPolicy.requireCaseOwner(user, evidence.getCaseId());
 
-		// TODO: validate MinIO object exists, mark Uploaded
-		jobQueue.enqueue(new JobPayload(JobType.RECONCILE_EVIDENCE_UPLOAD, command.evidenceId().toString(), null));
+		if (evidence.getUploaderType() != EvidenceUploaderType.CITIZEN) {
+			throw Errors.forbidden(Errors.EVIDENCE_UPLOAD_NOT_ALLOWED);
+		}
+
+		caseAccessPolicy.requireCaseOwner(user, evidence.getCaseId());
+		uploadPolicy.requireInitiator(user, evidence.getUploadedByUserId());
+
+		if (evidence.getUploadStatus() == EvidenceUploadStatus.Uploaded) {
+			return new ConfirmEvidenceUploadResult(
+					evidence.getId(),
+					evidence.getUploadStatus(),
+					evidence.getUploadedAt());
+		}
+
+		if (evidence.getUploadStatus() != EvidenceUploadStatus.PendingUpload) {
+			throw Errors.forbidden(INVALID_STATE);
+		}
+
+		storedObjectVerificationService.verifyForConfirm(evidence);
+
+		Instant now = Instant.now();
+		evidence.setUploadStatus(EvidenceUploadStatus.Uploaded);
+		evidence.setConfirmedAt(now);
+		evidence.setUploadedAt(now);
+		evidence.setUpdatedAt(now);
+		evidenceRepository.save(evidence);
+
+		return new ConfirmEvidenceUploadResult(evidence.getId(), evidence.getUploadStatus(), now);
 	}
 }

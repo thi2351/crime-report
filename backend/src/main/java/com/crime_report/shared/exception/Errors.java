@@ -102,6 +102,24 @@ public final class Errors {
 	public static final ErrorItem EVIDENCE_UPLOAD_USER_MISMATCH =
 			new ErrorItem("evidence", "forbidden", "Only the user who initiated the upload may upload this file.");
 
+	public static final ErrorItem EVIDENCE_TOO_MANY_FILES =
+			new ErrorItem("evidenceFiles", "too_many", "Too many evidence files in one request.");
+
+	public static final ErrorItem EVIDENCE_FILE_TOO_LARGE =
+			new ErrorItem("fileSize", "too_large", "Evidence file exceeds the maximum allowed size.");
+
+	public static final ErrorItem EVIDENCE_MIME_NOT_ALLOWED =
+			new ErrorItem("mimeType", "not_allowed", "Evidence MIME type is not allowed.");
+
+	public static final ErrorItem EVIDENCE_OBJECT_NOT_FOUND =
+			new ErrorItem("evidence", "object_missing", "Evidence file was not found in storage.");
+
+	public static final ErrorItem EVIDENCE_SIZE_MISMATCH =
+			new ErrorItem("evidence", "size_mismatch", "Uploaded file size does not match declared size.");
+
+	public static final ErrorItem EVIDENCE_MIME_MISMATCH =
+			new ErrorItem("evidence", "mime_mismatch", "Uploaded file content type does not match declared type.");
+
 	public static ValidatorException badRequest(ErrorItem error) {
 		return of(HttpStatus.BAD_REQUEST, "Bad Request", error);
 	}

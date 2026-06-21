@@ -62,6 +62,7 @@ const STATUS_TABS: Array<{ label: string; value: PublicCaseStatus | null }> = [
   { label: 'Đang xem xét', value: 'UNDER_REVIEW' },
   { label: 'Đang điều tra', value: 'IN_PROGRESS' },
   { label: 'Đã đóng', value: 'COMPLETED' },
+  { label: 'Từ chối', value: 'REJECTED' },
 ];
 
 // ── Skeleton ──────────────────────────────────────────────────────────────────
@@ -94,6 +95,7 @@ export function MyReportsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -114,7 +116,7 @@ export function MyReportsPage() {
         }
       });
     return () => { cancelled = true; };
-  }, [statusFilter]);
+  }, [statusFilter, retryKey]);
 
   const filtered = query.trim()
     ? cases.filter(
@@ -178,7 +180,7 @@ export function MyReportsPage() {
         <div className="rounded-lg border border-red-200 bg-red-50 p-6 text-center">
           <p className="text-sm text-red-600">{error}</p>
           <button
-            onClick={() => setStatusFilter(statusFilter)}
+            onClick={() => setRetryKey((k) => k + 1)}
             className="mt-3 text-sm text-red-700 underline"
           >
             Thử lại
@@ -227,6 +229,14 @@ export function MyReportsPage() {
                         <span className="flex items-center gap-0.5">
                           <Paperclip className="h-3 w-3" />
                           {c.evidenceSummary.totalFiles}
+                        </span>
+                      </>
+                    )}
+                    {c.evidenceSummary.expired > 0 && (
+                      <>
+                        <span>·</span>
+                        <span className="text-amber-600">
+                          {c.evidenceSummary.expired} hết hạn
                         </span>
                       </>
                     )}

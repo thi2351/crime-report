@@ -3,6 +3,7 @@ package com.crime_report.modules.evidence.service;
 import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
 
 import java.io.InputStream;
+import java.util.Optional;
 import java.util.UUID;
 
 /**
@@ -24,7 +25,11 @@ public interface EvidenceStorageService {
 
 	String createPresignedPutUrl(String storageKey, int expirySeconds, EvidenceUploaderType uploaderType);
 
-	boolean objectExists(String storageKey);
+	Optional<StoredObjectMetadata> getObjectMetadata(String storageKey);
+
+	default boolean objectExists(String storageKey) {
+		return getObjectMetadata(storageKey).isPresent();
+	}
 
 	void writeObject(String storageKey, InputStream inputStream, long contentLength);
 

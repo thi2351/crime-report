@@ -6,6 +6,8 @@ import {
   type CaseDetail,
   type PublicCaseStatus,
 } from '@/features/report-case/api/reportCaseApi';
+import { resolveLocationLabels } from '@/features/report-case/api/locationApi';
+import { ApiError } from '@/shared/api/types';
 
 // ── Status helpers ─────────────────────────────────────────────────────────────
 
@@ -90,16 +92,41 @@ export function CaseDetailPage() {
   const { caseCode } = useParams<{ caseCode: string }>();
   const navigate = useNavigate();
   const [detail, setDetail] = useState<CaseDetail | null>(null);
+  const [locationLabel, setLocationLabel] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notFound, setNotFound] = useState(false);
 
   useEffect(() => {
     if (!caseCode) return;
     setLoading(true);
     setError(null);
+    setNotFound(false);
+    setLocationLabel(null);
     getCaseDetail(caseCode)
-      .then((d) => { setDetail(d); setLoading(false); })
-      .catch(() => { setError('Không thể tải thông tin vụ việc.'); setLoading(false); });
+      .then((d) => {
+        setDetail(d);
+        setLoading(false);
+        void resolveLocationLabels(d.location.provinceCode, d.location.wardCode)
+          .then(({ provinceName, wardName }) => {
+            const parts = [d.location.addressText, wardName, provinceName].filter(Boolean);
+            setLocationLabel(parts.length ? parts.join(', ') : '—');
+          })
+          .catch(() => {
+            const parts = [d.location.addressText, d.location.wardCode, d.location.provinceCode]
+              .filter(Boolean);
+            setLocationLabel(parts.length ? parts.join(', ') : '—');
+          });
+      })
+      .catch((err) => {
+        if (err instanceof ApiError && err.status === 404) {
+          setNotFound(true);
+          setError('Không tìm thấy vụ việc hoặc bạn không có quyền xem.');
+        } else {
+          setError('Không thể tải thông tin vụ việc.');
+        }
+        setLoading(false);
+      });
   }, [caseCode]);
 
   return (
@@ -116,9 +143,10 @@ export function CaseDetailPage() {
       {loading && <Skeleton />}
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">
+        <div className={`rounded-lg border p-4 text-sm ${notFound ? 'border-amber-200 bg-amber-50 text-amber-800' : 'border-red-200 bg-red-50 text-red-700'}`}>
           {error}
           <button
+            type="button"
             onClick={() => navigate('/my-reports')}
             className="mt-2 block text-xs underline"
           >
@@ -164,9 +192,7 @@ export function CaseDetailPage() {
             <div className="flex items-start gap-2 text-sm text-gray-700">
               <MapPin className="h-4 w-4 text-gray-400 shrink-0 mt-0.5" />
               <span>
-                {[detail.location.addressText, detail.location.wardCode, detail.location.provinceCode]
-                  .filter(Boolean)
-                  .join(', ') || '—'}
+                {locationLabel ?? detail.location.addressText ?? '—'}
               </span>
             </div>
           </Section>
@@ -204,7 +230,8 @@ export function CaseDetailPage() {
                     <span className="text-xs text-gray-400">
                       {e.uploadStatus === 'PendingUpload' ? 'Chờ tải lên' :
                        e.uploadStatus === 'Uploaded'     ? 'Đã tải lên' :
-                       e.uploadStatus === 'Failed'       ? 'Lỗi' : e.uploadStatus}
+                       e.uploadStatus === 'Expired'      ? 'Hết hạn' :
+                       e.uploadStatus === 'Deleted'      ? 'Đã xóa' : e.uploadStatus}
                     </span>
                   </li>
                 ))}

@@ -3,6 +3,7 @@ package com.crime_report.modules.reportCase.webModels;
 import com.crime_report.modules.reportCase.business.command.SubmitReportCaseCommand;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.NotNull;
 
 import java.time.Instant;
@@ -29,7 +30,7 @@ public record SubmitReportCaseRequest(
 	public record EvidenceFileMetadata(
 			@NotBlank String fileName,
 			@NotBlank String mimeType,
-			long fileSize) {
+			@Positive long fileSize) {
 	}
 
 	public SubmitReportCaseCommand toCommand(String subjectLookupKey) {

@@ -5,8 +5,11 @@ import com.crime_report.modules.evidence.business.command.ConfirmEvidenceUploadC
 import com.crime_report.modules.evidence.business.command.ConfirmEvidenceUploadHandler;
 import com.crime_report.modules.evidence.business.command.InitiateCitizenEvidenceUploadHandler;
 import com.crime_report.modules.evidence.business.command.UploadEvidenceContentHandler;
+import com.crime_report.modules.evidence.webModels.CancelEvidenceUploadResponse;
+import com.crime_report.modules.evidence.webModels.CancelPendingUploadsByCaseCodeRequest;
 import com.crime_report.modules.evidence.webModels.CancelPendingUploadsRequest;
 import com.crime_report.modules.evidence.webModels.CancelPendingUploadsResponse;
+import com.crime_report.modules.evidence.webModels.ConfirmEvidenceUploadResponse;
 import com.crime_report.modules.evidence.webModels.InitiateEvidenceUploadRequest;
 import com.crime_report.modules.evidence.webModels.InitiateEvidenceUploadResponse;
 import jakarta.servlet.http.HttpServletRequest;
@@ -21,6 +24,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.io.IOException;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -55,10 +59,28 @@ public class CitizenEvidenceController {
 		return new CancelPendingUploadsResponse(count);
 	}
 
+	/** PreAuthorize (handler): {@code hasAuthority('evidence:cancel_pending_own')} — {@link CancelPendingUploadsHandler} */
+	@PostMapping("/by-case/{caseCode}/cancel-pending-uploads")
+	public CancelPendingUploadsResponse cancelPendingUploadsByCaseCode(
+			@PathVariable String caseCode,
+			@RequestBody(required = false) CancelPendingUploadsByCaseCodeRequest request) {
+		List<UUID> evidenceIds = request != null ? request.evidenceIds() : null;
+		int count = cancelPendingUploadsHandler.cancelByCaseCode(caseCode, evidenceIds);
+		return new CancelPendingUploadsResponse(count);
+	}
+
+	/** PreAuthorize (handler): {@code hasAuthority('evidence:cancel_pending_own')} — {@link CancelPendingUploadsHandler} */
+	@PostMapping("/{evidenceId}/cancel")
+	public CancelEvidenceUploadResponse cancelEvidence(@PathVariable UUID evidenceId) {
+		return CancelEvidenceUploadResponse.from(
+				cancelPendingUploadsHandler.cancelSingle(evidenceId));
+	}
+
 	/** PreAuthorize (handler): {@code hasAuthority('evidence:confirm_own')} — {@link ConfirmEvidenceUploadHandler} */
 	@PostMapping("/{evidenceId}/confirm-upload")
-	public void confirmUpload(@PathVariable UUID evidenceId) {
-		confirmHandler.handle(new ConfirmEvidenceUploadCommand(evidenceId));
+	public ConfirmEvidenceUploadResponse confirmUpload(@PathVariable UUID evidenceId) {
+		return ConfirmEvidenceUploadResponse.from(
+				confirmHandler.handle(new ConfirmEvidenceUploadCommand(evidenceId)));
 	}
 
 	/** PreAuthorize (handler): {@code hasAuthority('evidence:upload_own')} — {@link InitiateCitizenEvidenceUploadHandler} */

@@ -12,6 +12,7 @@ import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequ
 
 import java.io.InputStream;
 import java.time.Duration;
+import java.util.Optional;
 import java.util.UUID;
 
 public class S3EvidenceStorageService implements EvidenceStorageService {
@@ -61,17 +62,19 @@ public class S3EvidenceStorageService implements EvidenceStorageService {
 	}
 
 	@Override
-	public boolean objectExists(String storageKey) {
+	public Optional<StoredObjectMetadata> getObjectMetadata(String storageKey) {
 		try {
-			s3Client.headObject(HeadObjectRequest.builder()
+			var response = s3Client.headObject(HeadObjectRequest.builder()
 					.bucket(bucket)
 					.key(storageKey)
 					.build());
-			return true;
+			return Optional.of(new StoredObjectMetadata(
+					response.contentLength(),
+					response.contentType()));
 		} catch (NoSuchKeyException ex) {
-			return false;
+			return Optional.empty();
 		} catch (SdkException ex) {
-			throw new IllegalStateException("Failed to check S3 object existence", ex);
+			throw new IllegalStateException("Failed to read S3 object metadata", ex);
 		}
 	}
 

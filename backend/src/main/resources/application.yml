@@ -10,6 +10,13 @@ server:
 app:
   evidence:
     upload-ttl-hours: 24
+    max-files-per-request: 10
+    max-file-size-bytes: 104857600
+    allowed-mime-prefixes:
+      - image/
+      - video/
+      - audio/
+      - application/pdf
     storage:
       mode: local
       local:

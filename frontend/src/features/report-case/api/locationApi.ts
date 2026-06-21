@@ -83,6 +83,7 @@ export function fuzzyMatch<T extends { name: string }>(
 
 export function extractWardName(address: Record<string, string | undefined>): string {
   const raw =
+    address.quarter ??
     address.suburb ??
     address.city_district ??
     address.village ??
@@ -172,4 +173,25 @@ export function listProvinces(): Promise<ProvinceItem[]> {
 
 export function listWards(provinceId: number): Promise<WardItem[]> {
   return apiClient<WardItem[]>(`/api/public/wards?provinceId=${provinceId}`, { auth: false });
+}
+
+/** Resolve DVHC codes to display names for citizen case detail. */
+export async function resolveLocationLabels(
+  provinceCode: string | null,
+  wardCode: string | null,
+): Promise<{ provinceName: string | null; wardName: string | null }> {
+  if (!provinceCode) {
+    return { provinceName: null, wardName: null };
+  }
+  const provinces = await listProvinces();
+  const province = provinces.find((p) => p.code === provinceCode);
+  if (!province) {
+    return { provinceName: null, wardName: null };
+  }
+  if (!wardCode) {
+    return { provinceName: province.name, wardName: null };
+  }
+  const wards = await listWards(province.id);
+  const ward = wards.find((w) => w.code === wardCode);
+  return { provinceName: province.name, wardName: ward?.name ?? null };
 }

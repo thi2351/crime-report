@@ -6,10 +6,14 @@ import {
   Loader2,
   Navigation,
   AlertCircle,
+  Paperclip,
+  X,
 } from 'lucide-react';
 import {
   submitCase,
+  listPublicCategories,
   type PublicCaseStatus,
+  type PublicCategory,
   type SubmitCaseRequest,
   type SubmitCaseResult,
 } from '@/features/report-case/api/reportCaseApi';
@@ -23,15 +27,11 @@ import {
 } from '@/features/report-case/api/locationApi';
 import { ApiError } from '@/shared/api/types';
 
-const CATEGORIES = [
-  { code: 'SOCIAL_ORDER', name: 'Tội phạm trật tự xã hội' },
-  { code: 'DRUGS', name: 'Ma túy' },
-  { code: 'ECONOMIC', name: 'Kinh tế' },
-  { code: 'CYBER', name: 'Không gian mạng' },
-] as const;
-
 const DEFAULT_LAT = 10.762622;
 const DEFAULT_LNG = 106.660172;
+const MAX_EVIDENCE_FILE_BYTES = 100 * 1024 * 1024;
+const EVIDENCE_OVERSIZE_HINT =
+  'Đối với bằng chứng vượt 100MB, người dân vui lòng tải lên các dịch vụ lưu trữ khác (như Google Drive), sau đó gửi đường dẫn vào phần Mô tả (Description).';
 
 type FormState = {
   selectedProvinceId: number | null;
@@ -159,6 +159,10 @@ export function ReportWizardPage() {
 
   const [provinces, setProvinces] = useState<ProvinceItem[]>([]);
   const [wards, setWards] = useState<WardItem[]>([]);
+  const [categories, setCategories] = useState<PublicCategory[]>([]);
+  const [categoriesLoading, setCategoriesLoading] = useState(true);
+  const [evidenceFiles, setEvidenceFiles] = useState<File[]>([]);
+  const [evidenceFileError, setEvidenceFileError] = useState<string | null>(null);
   const [provinceSearch, setProvinceSearch] = useState('');
   const [wardSearch, setWardSearch] = useState('');
   const [provincesLoading, setProvincesLoading] = useState(true);
@@ -185,6 +189,28 @@ export function ReportWizardPage() {
   const hasErrors = Object.values(errors).some(Boolean);
   const filteredProvinces = filterBySearch(provinces, provinceSearch);
   const filteredWards = filterBySearch(wards, wardSearch);
+
+  const selectedProvinceName = provinces.find((p) => p.code === form.provinceCode)?.name;
+  const selectedWardName = wards.find((w) => w.code === form.wardCode)?.name;
+  const selectedCategoryName = categories.find((c) => c.code === form.categoryCode)?.name;
+
+  useEffect(() => {
+    let cancelled = false;
+    setCategoriesLoading(true);
+    listPublicCategories()
+      .then((data) => {
+        if (!cancelled) setCategories(data);
+      })
+      .catch(() => {
+        if (!cancelled) setCategories([]);
+      })
+      .finally(() => {
+        if (!cancelled) setCategoriesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -282,6 +308,7 @@ export function ReportWizardPage() {
           const geo = await reverseGeocode(latitude, longitude);
           const province = fuzzyMatch(provinces, geo.provinceName);
           if (!province) {
+            setSubmitError('Không thể khớp tỉnh/thành phố từ GPS. Vui lòng chọn thủ công.');
             setGeoLoading(false);
             return;
           }
@@ -360,10 +387,24 @@ export function ReportWizardPage() {
           isHappeningNow: form.isHappeningNow,
           hasInjuredPeople: form.hasInjuredPeople,
         },
-        evidenceFiles: [],
+        evidenceFiles: evidenceFiles.map((f) => ({
+          fileName: f.name,
+          mimeType: f.type || 'application/octet-stream',
+          fileSize: f.size,
+        })),
       };
 
       const result = await submitCase(body);
+      if (evidenceFiles.length > 0 && result.evidenceUploadUrls.length > 0) {
+        navigate(`/report/${encodeURIComponent(result.caseCode)}/upload`, {
+          state: {
+            caseCode: result.caseCode,
+            files: evidenceFiles,
+            evidenceUploadUrls: result.evidenceUploadUrls,
+          },
+        });
+        return;
+      }
       setSubmitResult(result);
     } catch (err) {
       if (err instanceof ApiError) {
@@ -413,6 +454,34 @@ export function ReportWizardPage() {
     void navigator.clipboard.writeText(submitResult.caseCode);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
+  }
+
+  function handleFileAdd(e: React.ChangeEvent<HTMLInputElement>) {
+    const picked = e.target.files;
+    if (!picked?.length) return;
+    const accepted: File[] = [];
+    let rejectedOversize = false;
+    for (const file of Array.from(picked)) {
+      if (file.size > MAX_EVIDENCE_FILE_BYTES) {
+        rejectedOversize = true;
+      } else {
+        accepted.push(file);
+      }
+    }
+    if (rejectedOversize) {
+      setEvidenceFileError(EVIDENCE_OVERSIZE_HINT);
+    } else {
+      setEvidenceFileError(null);
+    }
+    if (accepted.length > 0) {
+      setEvidenceFiles((prev) => [...prev, ...accepted]);
+    }
+    e.target.value = '';
+  }
+
+  function handleRemoveFile(index: number) {
+    setEvidenceFiles((prev) => prev.filter((_, i) => i !== index));
+    setEvidenceFileError(null);
   }
 
   if (submitResult) {
@@ -659,12 +728,13 @@ export function ReportWizardPage() {
           value={form.categoryCode}
           onChange={(e) => setForm((f) => ({ ...f, categoryCode: e.target.value }))}
           onBlur={() => touch('categoryCode')}
+          disabled={categoriesLoading}
           className={`${selectClass} ${
             fieldError('categoryCode') ? 'border-red-400' : ''
           }`}
         >
           <option value="">— Chọn tính chất vụ việc —</option>
-          {CATEGORIES.map((cat) => (
+          {categories.map((cat) => (
             <option key={cat.code} value={cat.code}>
               {cat.name}
             </option>
@@ -720,6 +790,85 @@ export function ReportWizardPage() {
           </div>
         </div>
       </section>
+
+      {/* Section: Bằng chứng (optional) */}
+      <section className="rounded-lg border border-[#D8DEE6] bg-white p-5 space-y-3">
+        <h2 className="text-base font-semibold text-[#1E3A5F]">
+          Bằng chứng{' '}
+          <span className="text-sm font-normal text-gray-400">(tùy chọn)</span>
+        </h2>
+        <p className="text-xs text-gray-500">{EVIDENCE_OVERSIZE_HINT}</p>
+        <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-[#D8DEE6] bg-[#f8fafc] px-4 py-6 text-center hover:border-[#1E3A5F]/40">
+          <Paperclip className="mb-2 h-6 w-6 text-gray-400" />
+          <span className="text-sm text-gray-600">Chọn ảnh hoặc video đính kèm (tối đa 100MB/tệp)</span>
+          <input
+            type="file"
+            multiple
+            accept="image/*,video/*"
+            className="hidden"
+            onChange={handleFileAdd}
+          />
+        </label>
+        {evidenceFiles.length > 0 && (
+          <ul className="space-y-2">
+            {evidenceFiles.map((file, index) => (
+              <li
+                key={`${file.name}-${index}`}
+                className="flex items-center gap-2 rounded border border-[#D8DEE6] bg-white px-3 py-2 text-sm"
+              >
+                <Paperclip className="h-4 w-4 shrink-0 text-gray-400" />
+                <span className="flex-1 truncate text-gray-700">{file.name}</span>
+                <button
+                  type="button"
+                  onClick={() => handleRemoveFile(index)}
+                  className="rounded p-1 text-gray-400 hover:text-red-500"
+                  aria-label="Xóa tệp"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+        {evidenceFileError && (
+          <p className="text-xs text-amber-700">{evidenceFileError}</p>
+        )}
+      </section>
+
+      {/* Summary review */}
+      <div className="rounded-lg border border-[#D8DEE6] bg-[#F4F6F9] p-4 space-y-3">
+        <h3 className="text-sm font-semibold text-[#1E3A5F]">Xem lại thông tin</h3>
+        <dl className="space-y-2 text-sm">
+          <div className="flex gap-2">
+            <dt className="w-24 shrink-0 text-gray-500">Địa điểm</dt>
+            <dd className="text-gray-800">
+              {[form.addressText, selectedWardName, selectedProvinceName].filter(Boolean).join(', ') || '—'}
+            </dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="w-24 shrink-0 text-gray-500">Thời gian</dt>
+            <dd className="text-gray-800">
+              {form.incidentDate && form.incidentTime
+                ? `${form.incidentDate.split('-').reverse().join('/')} ${form.incidentTime}`
+                : '—'}
+            </dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="w-24 shrink-0 text-gray-500">Loại</dt>
+            <dd className="text-gray-800">{selectedCategoryName || '—'}</dd>
+          </div>
+          <div className="flex gap-2">
+            <dt className="w-24 shrink-0 text-gray-500">Mô tả</dt>
+            <dd className="line-clamp-2 text-gray-800">{form.description.trim() || '—'}</dd>
+          </div>
+          {evidenceFiles.length > 0 && (
+            <div className="flex gap-2">
+              <dt className="w-24 shrink-0 text-gray-500">Bằng chứng</dt>
+              <dd className="text-gray-800">{evidenceFiles.length} tệp</dd>
+            </div>
+          )}
+        </dl>
+      </div>
 
       {submitError && (
         <div className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-700">

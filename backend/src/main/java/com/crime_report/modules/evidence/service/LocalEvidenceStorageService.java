@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Optional;
 import java.util.UUID;
 
 public class LocalEvidenceStorageService implements EvidenceStorageService {
@@ -46,8 +47,16 @@ public class LocalEvidenceStorageService implements EvidenceStorageService {
 	}
 
 	@Override
-	public boolean objectExists(String storageKey) {
-		return Files.exists(resolveObjectPath(storageKey));
+	public Optional<StoredObjectMetadata> getObjectMetadata(String storageKey) {
+		Path target = resolveObjectPath(storageKey);
+		if (!Files.exists(target)) {
+			return Optional.empty();
+		}
+		try {
+			return Optional.of(new StoredObjectMetadata(Files.size(target), null));
+		} catch (IOException ex) {
+			throw new IllegalStateException("Failed to read local evidence file metadata", ex);
+		}
 	}
 
 	@Override

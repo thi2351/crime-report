@@ -13,7 +13,6 @@ export type EvidenceSummary = {
   totalFiles: number;
   pendingUpload: number;
   uploaded: number;
-  failed: number;
   expired: number;
 };
 
@@ -132,4 +131,13 @@ export function listMyCases(
   });
   if (statusFilter) params.set('status', statusFilter);
   return apiClient<PageResponse<CitizenCaseSummary>>(`${BASE}?${params}`);
+}
+
+export type PublicCategory = {
+  code: string;
+  name: string;
+};
+
+export function listPublicCategories(): Promise<PublicCategory[]> {
+  return apiClient<PublicCategory[]>('/api/public/categories', { auth: false });
 }

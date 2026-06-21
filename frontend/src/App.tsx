@@ -9,6 +9,7 @@ import {
   InternalCasesPlaceholderPage,
 } from '@/features/internal/pages/PlaceholderPages';
 import { CaseDetailPage } from '@/features/report-case/pages/CaseDetailPage';
+import { EvidenceUploadPage } from '@/features/report-case/pages/EvidenceUploadPage';
 import { MyReportsPage } from '@/features/report-case/pages/MyReportsPage';
 import { ReportWizardPage } from '@/features/report-case/pages/ReportWizardPage';
 import { RequireAuth } from '@/shared/components/RequireAuth';
@@ -37,6 +38,14 @@ export default function App() {
           element={
             <RequirePermission permission="report_case:submit_own">
               <ReportWizardPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="/report/:caseCode/upload"
+          element={
+            <RequirePermission permission="report_case:submit_own">
+              <EvidenceUploadPage />
             </RequirePermission>
           }
         />

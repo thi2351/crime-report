@@ -12,11 +12,15 @@ import org.springframework.context.annotation.Configuration;
 import software.amazon.awssdk.auth.credentials.DefaultCredentialsProvider;
 import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.S3ClientBuilder;
+import software.amazon.awssdk.services.s3.S3Configuration;
 import software.amazon.awssdk.services.s3.model.HeadBucketRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 
+import java.net.URI;
+
 @Configuration
-@EnableConfigurationProperties(EvidenceStorageModeProperties.class)
+@EnableConfigurationProperties({EvidenceStorageModeProperties.class, EvidenceUploadLimitsProperties.class})
 public class EvidenceStorageConfig {
 
 	@Configuration
@@ -42,11 +46,7 @@ public class EvidenceStorageConfig {
 			var builder = S3Client.builder()
 					.region(Region.of(properties.getRegion()))
 					.credentialsProvider(DefaultCredentialsProvider.create());
-			String endpointOverride = properties.getEndpointOverride();
-			if (endpointOverride != null && !endpointOverride.isBlank()) {
-				builder.endpointOverride(java.net.URI.create(endpointOverride));
-				builder.forcePathStyle(true);
-			}
+			applyS3EndpointOverride(builder, properties.getEndpointOverride());
 			return builder.build();
 		}
 
@@ -57,7 +57,10 @@ public class EvidenceStorageConfig {
 					.credentialsProvider(DefaultCredentialsProvider.create());
 			String endpointOverride = properties.getEndpointOverride();
 			if (endpointOverride != null && !endpointOverride.isBlank()) {
-				builder.endpointOverride(java.net.URI.create(endpointOverride));
+				builder.endpointOverride(URI.create(endpointOverride));
+				builder.serviceConfiguration(S3Configuration.builder()
+						.pathStyleAccessEnabled(true)
+						.build());
 			}
 			return builder.build();
 		}
@@ -78,6 +81,13 @@ public class EvidenceStorageConfig {
 				log.info("Verified S3 bucket is reachable: {}", bucket);
 			} catch (Exception ex) {
 				throw new IllegalStateException("S3 bucket is not reachable: " + bucket, ex);
+			}
+		}
+
+		private static void applyS3EndpointOverride(S3ClientBuilder builder, String endpointOverride) {
+			if (endpointOverride != null && !endpointOverride.isBlank()) {
+				builder.endpointOverride(URI.create(endpointOverride));
+				builder.forcePathStyle(true);
 			}
 		}
 	}

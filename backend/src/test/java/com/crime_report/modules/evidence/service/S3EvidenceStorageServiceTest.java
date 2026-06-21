@@ -50,9 +50,33 @@ class S3EvidenceStorageServiceTest {
 
 	@Test
 	void objectExists_returnsTrueWhenHeadObjectSucceeds() {
-		when(s3Client.headObject(any(HeadObjectRequest.class))).thenReturn(HeadObjectResponse.builder().build());
+		when(s3Client.headObject(any(HeadObjectRequest.class)))
+				.thenReturn(HeadObjectResponse.builder().contentLength(1024L).build());
 
 		assertThat(storageService.objectExists("cases/x/y/file.jpg")).isTrue();
+	}
+
+	@Test
+	void getObjectMetadata_returnsContentLengthAndType() {
+		when(s3Client.headObject(any(HeadObjectRequest.class)))
+				.thenReturn(HeadObjectResponse.builder()
+						.contentLength(2048L)
+						.contentType("image/jpeg")
+						.build());
+
+		var metadata = storageService.getObjectMetadata("cases/x/y/file.jpg");
+
+		assertThat(metadata).isPresent();
+		assertThat(metadata.get().contentLength()).isEqualTo(2048L);
+		assertThat(metadata.get().contentType()).isEqualTo("image/jpeg");
+	}
+
+	@Test
+	void getObjectMetadata_returnsEmptyWhenKeyMissing() {
+		when(s3Client.headObject(any(HeadObjectRequest.class)))
+				.thenThrow(NoSuchKeyException.builder().message("missing").build());
+
+		assertThat(storageService.getObjectMetadata("cases/x/y/file.jpg")).isEmpty();
 	}
 
 	@Test

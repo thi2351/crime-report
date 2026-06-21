@@ -4,7 +4,6 @@ import com.crime_report.modules.auth.domain.AccountType;
 import com.crime_report.modules.auth.domain.CurrentUser;
 import com.crime_report.modules.auth.domain.Jurisdiction;
 import com.crime_report.modules.auth.domain.RoleCode;
-import com.crime_report.modules.auth.docEntities.OfficerJurisdictionEntity;
 import com.crime_report.modules.auth.docEntities.RoleEntity;
 import com.crime_report.modules.auth.docEntities.UserEntity;
 import com.crime_report.modules.auth.docEntities.repository.OfficerJurisdictionJpaRepository;
@@ -221,7 +220,6 @@ public class JwtTokenService {
 		return claim;
 	}
 
-	@SuppressWarnings("unchecked")
 	private List<Jurisdiction> parseJurisdictions(Jwt jwt) {
 		List<Map<String, Object>> raw = jwt.getClaim(CLAIM_JURISDICTIONS);
 		if (raw == null) {
