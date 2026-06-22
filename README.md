@@ -47,15 +47,16 @@ Each CQRS module: `command/`, `query/`, `model/`, `persistence/`, `web/`, `job/`
 ```powershell
 # Windows — from repo root
 .\infra\scripts\generate-local-env.ps1
-cd infra
-docker compose up --build
+.\infra\scripts\dev-up.ps1 -Build   # first time; later use dev-up.ps1 without -Build
 ```
 
 ```bash
 # Unix
 ./infra/scripts/generate-local-env.sh
-cd infra && docker compose up --build
+./infra/scripts/dev-up.sh --build
 ```
+
+See [LOCAL-DEV.md](LOCAL-DEV.md) for faster daily workflow (Vite on host, skip Docker rebuild).
 
 - API: http://localhost:8080  
 - Frontend: http://localhost:3000  

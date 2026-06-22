@@ -1,5 +1,4 @@
-import { apiClient } from '@/shared/api/apiClient';
-import { getAccessToken } from '@/features/auth/authStorage';
+import { apiClient, authorizedFetch } from '@/shared/api/apiClient';
 
 export type ConfirmEvidenceUploadResponse = {
   evidenceId: string;
@@ -16,21 +15,35 @@ export type CancelPendingUploadsResponse = {
   cancelledCount: number;
 };
 
-function isSameOriginUploadUrl(uploadUrl: string): boolean {
-  return uploadUrl.startsWith('/') || uploadUrl.startsWith(window.location.origin);
+const LOCAL_EVIDENCE_PUT_PATH =
+  /^\/api\/(citizen|internal)\/evidences\/[^/]+\/content$/;
+
+/** Local storage PUT goes through the app origin (/api proxy); S3 presigned stays absolute. */
+function resolveEvidencePutTarget(uploadUrl: string): { url: string; attachJwt: boolean } {
+  if (uploadUrl.startsWith('/')) {
+    return { url: uploadUrl, attachJwt: LOCAL_EVIDENCE_PUT_PATH.test(uploadUrl) };
+  }
+
+  try {
+    const parsed = new URL(uploadUrl);
+    if (LOCAL_EVIDENCE_PUT_PATH.test(parsed.pathname)) {
+      return { url: parsed.pathname, attachJwt: true };
+    }
+  } catch {
+    // use uploadUrl as-is below
+  }
+
+  return { url: uploadUrl, attachJwt: false };
 }
 
-function buildPutHeaders(file: File, uploadUrl: string): HeadersInit {
-  const headers: HeadersInit = {
-    'Content-Type': file.type || 'application/octet-stream',
-  };
-  if (isSameOriginUploadUrl(uploadUrl)) {
-    const token = getAccessToken();
-    if (token) {
-      headers['Authorization'] = `Bearer ${token}`;
-    }
+export class EvidencePutError extends Error {
+  constructor(
+    readonly status: number,
+    message: string,
+  ) {
+    super(message);
+    this.name = 'EvidencePutError';
   }
-  return headers;
 }
 
 export async function putEvidenceContent(
@@ -38,19 +51,24 @@ export async function putEvidenceContent(
   file: File,
   signal?: AbortSignal,
 ): Promise<void> {
-  const url = isSameOriginUploadUrl(uploadUrl) && uploadUrl.startsWith('/')
-    ? uploadUrl
-    : uploadUrl;
+  const { url, attachJwt } = resolveEvidencePutTarget(uploadUrl);
 
-  const response = await fetch(url, {
-    method: 'PUT',
-    headers: buildPutHeaders(file, uploadUrl),
-    body: file,
-    signal,
-  });
+  const response = attachJwt
+    ? await authorizedFetch(url, {
+        method: 'PUT',
+        headers: { 'Content-Type': file.type || 'application/octet-stream' },
+        body: file,
+        signal,
+      })
+    : await fetch(url, {
+        method: 'PUT',
+        headers: { 'Content-Type': file.type || 'application/octet-stream' },
+        body: file,
+        signal,
+      });
 
   if (!response.ok) {
-    throw new Error(`PUT failed (${response.status})`);
+    throw new EvidencePutError(response.status, `PUT failed (${response.status})`);
   }
 }
 
@@ -93,4 +111,19 @@ export async function uploadEvidenceContent(
 ): Promise<ConfirmEvidenceUploadResponse> {
   await putEvidenceContent(uploadUrl, file, signal);
   return confirmEvidenceUpload(evidenceId);
+}
+
+export function evidenceContentPath(evidenceId: string): string {
+  return `/api/citizen/evidences/${encodeURIComponent(evidenceId)}/content`;
+}
+
+export async function fetchEvidenceBlob(
+  evidenceId: string,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  const response = await authorizedFetch(evidenceContentPath(evidenceId), { signal });
+  if (!response.ok) {
+    throw new EvidencePutError(response.status, `GET failed (${response.status})`);
+  }
+  return response.blob();
 }

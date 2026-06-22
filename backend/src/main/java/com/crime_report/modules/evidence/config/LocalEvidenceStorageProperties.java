@@ -11,8 +11,8 @@ public class LocalEvidenceStorageProperties {
 	@NotBlank
 	private String basePath = "storage/evidence";
 
-	@NotBlank
-	private String publicBaseUrl = "http://localhost:8080";
+	/** Empty = return app-relative PUT path (e.g. /api/citizen/evidences/{id}/content). */
+	private String publicBaseUrl = "";
 
 	@NotBlank
 	private String locationLabel = "local";

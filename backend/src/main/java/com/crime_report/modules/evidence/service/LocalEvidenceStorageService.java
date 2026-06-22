@@ -43,7 +43,11 @@ public class LocalEvidenceStorageService implements EvidenceStorageService {
 		String pathPrefix = uploaderType == EvidenceUploaderType.INTERNAL
 				? "/api/internal/evidences/"
 				: "/api/citizen/evidences/";
-		return publicBaseUrl + pathPrefix + evidenceId + "/content";
+		String path = pathPrefix + evidenceId + "/content";
+		if (publicBaseUrl == null || publicBaseUrl.isBlank()) {
+			return path;
+		}
+		return publicBaseUrl + path;
 	}
 
 	@Override
@@ -56,6 +60,23 @@ public class LocalEvidenceStorageService implements EvidenceStorageService {
 			return Optional.of(new StoredObjectMetadata(Files.size(target), null));
 		} catch (IOException ex) {
 			throw new IllegalStateException("Failed to read local evidence file metadata", ex);
+		}
+	}
+
+	@Override
+	public Optional<StoredObjectContent> openObject(String storageKey) {
+		Path target = resolveObjectPath(storageKey);
+		if (!Files.exists(target)) {
+			return Optional.empty();
+		}
+		try {
+			String contentType = Files.probeContentType(target);
+			return Optional.of(new StoredObjectContent(
+					Files.newInputStream(target),
+					Files.size(target),
+					contentType));
+		} catch (IOException ex) {
+			throw new IllegalStateException("Failed to open local evidence file", ex);
 		}
 	}
 
@@ -102,7 +123,7 @@ public class LocalEvidenceStorageService implements EvidenceStorageService {
 
 	private static String stripTrailingSlash(String url) {
 		if (url == null || url.isBlank()) {
-			return "http://localhost:8080";
+			return "";
 		}
 		return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
 	}

@@ -5,6 +5,7 @@ import {
   cancelEvidenceUpload,
   cancelPendingUploadsByCaseCode,
   confirmEvidenceUpload,
+  EvidencePutError,
   putEvidenceContent,
 } from '@/features/evidence/api/evidenceApi';
 import type { EvidenceUploadUrl } from '@/features/report-case/api/reportCaseApi';
@@ -27,6 +28,16 @@ type UploadSlot = {
 
 const CONFIRM_ERROR = 'Xác nhận tải lên thất bại. Nhấn Thử lại để xác nhận lại.';
 const PUT_ERROR = 'Tải tệp lên thất bại. Nhấn Thử lại.';
+
+function putErrorMessage(err: unknown): string {
+  if (err instanceof EvidencePutError) {
+    if (err.status === 401) return 'Phiên đăng nhập hết hạn. Vui lòng đăng nhập lại.';
+    if (err.status === 403) return 'Không có quyền tải tệp này.';
+    if (err.status === 502 || err.status === 503) return 'Máy chủ chưa sẵn sàng. Đợi vài giây rồi thử lại.';
+    return `${PUT_ERROR} (mã ${err.status})`;
+  }
+  return PUT_ERROR;
+}
 
 function buildInitialSlots(
   files: File[],
@@ -141,7 +152,7 @@ export function EvidenceUploadPage() {
         if (err instanceof Error && err.name === 'AbortError') {
           return false;
         }
-        patchSlot(index, { phase: 'error', errorMessage: PUT_ERROR });
+        patchSlot(index, { phase: 'error', errorMessage: putErrorMessage(err) });
         return false;
       }
 

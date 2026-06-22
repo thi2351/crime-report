@@ -89,7 +89,9 @@ export type TimelineEntry = {
 };
 
 export type EvidenceItem = {
+  evidenceId: string;
   fileName: string;
+  mimeType: string | null;
   uploadStatus: string;
   uploadExpiresAt: string | null;
 };

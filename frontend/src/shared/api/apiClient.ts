@@ -80,6 +80,40 @@ function buildHeaders(
   return h;
 }
 
+/** Authenticated fetch with one 401 → refresh → retry (for non-JSON bodies such as evidence PUT). */
+export async function authorizedFetch(
+  path: string,
+  options: Omit<RequestInit, 'headers'> & { headers?: HeadersInit; auth?: boolean } = {},
+): Promise<Response> {
+  const { auth = true, headers, ...rest } = options;
+  const hasJsonBody =
+    rest.body !== undefined &&
+    typeof rest.body === 'string' &&
+    !(headers instanceof Headers
+      ? headers.has('Content-Type')
+      : Array.isArray(headers)
+        ? headers.some(([k]) => k.toLowerCase() === 'content-type')
+        : headers && 'Content-Type' in headers);
+
+  let token = auth ? getAccessToken() : null;
+  let response = await fetch(path, {
+    ...rest,
+    headers: buildHeaders(token, hasJsonBody, headers),
+  });
+
+  if (response.status === 401 && auth) {
+    token = await getOrRefreshToken();
+    if (token) {
+      response = await fetch(path, {
+        ...rest,
+        headers: buildHeaders(token, hasJsonBody, headers),
+      });
+    }
+  }
+
+  return response;
+}
+
 export async function apiClient<T>(
   path: string,
   options: RequestOptions = {},

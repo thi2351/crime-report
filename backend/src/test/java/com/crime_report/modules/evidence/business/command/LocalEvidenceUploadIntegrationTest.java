@@ -26,7 +26,10 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @IntegrationTest
@@ -112,5 +115,47 @@ class LocalEvidenceUploadIntegrationTest {
 				String.class,
 				UUID.fromString(evidenceId));
 		assertThat(uploadStatus).isEqualTo("PendingUpload");
+	}
+
+	@Test
+	void uploadConfirmThenGetContent_returnsFileBytes() throws Exception {
+		var registered = registerHandler.handle(CitizenTestFixtures.registerCommand(
+				"local.view", "local.view@test.local"));
+		TestSecurityContext.setJwt(jwtDecoder.decode(registered.accessToken()), jwtAuthenticationConverter);
+		UUID userId = UUID.fromString(jwtDecoder.decode(registered.accessToken()).getSubject());
+		String subjectLookupKey = new StubSubjectLookupKeyDeriver().compute(userId);
+
+		byte[] content = "jpeg-image-bytes".getBytes(StandardCharsets.UTF_8);
+		var result = submitHandler.handle(new SubmitReportCaseCommand(
+				"SOCIAL_ORDER",
+				"Local storage view smoke test",
+				null,
+				10.77,
+				106.69,
+				"12",
+				"7948",
+				"123 Test Street",
+				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				List.of(new SubmitReportCaseCommand.EvidenceFileMetadata(
+						"photo.jpg", "image/jpeg", content.length)),
+				subjectLookupKey));
+
+		String evidenceId = result.evidenceUploadUrls().get(0).evidenceId();
+
+		mockMvc.perform(put("/api/citizen/evidences/" + evidenceId + "/content")
+						.header("Authorization", "Bearer " + registered.accessToken())
+						.contentType(MediaType.IMAGE_JPEG)
+						.content(content))
+				.andExpect(status().isNoContent());
+
+		mockMvc.perform(post("/api/citizen/evidences/" + evidenceId + "/confirm-upload")
+						.header("Authorization", "Bearer " + registered.accessToken()))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(get("/api/citizen/evidences/" + evidenceId + "/content")
+						.header("Authorization", "Bearer " + registered.accessToken()))
+				.andExpect(status().isOk())
+				.andExpect(content().contentTypeCompatibleWith(MediaType.IMAGE_JPEG))
+				.andExpect(content().bytes(content));
 	}
 }

@@ -1,11 +1,13 @@
 import { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, MapPin, Calendar, Clock, Paperclip } from 'lucide-react';
+import { ArrowLeft, MapPin, Calendar, Clock, Paperclip, ExternalLink } from 'lucide-react';
 import {
   getCaseDetail,
   type CaseDetail,
+  type EvidenceItem,
   type PublicCaseStatus,
 } from '@/features/report-case/api/reportCaseApi';
+import { fetchEvidenceBlob } from '@/features/evidence/api/evidenceApi';
 import { resolveLocationLabels } from '@/features/report-case/api/locationApi';
 import { ApiError } from '@/shared/api/types';
 
@@ -55,6 +57,107 @@ function formatDate(iso: string | null): string {
     day: '2-digit', month: '2-digit', year: 'numeric',
     hour: '2-digit', minute: '2-digit',
   });
+}
+
+function uploadStatusLabel(status: string): string {
+  switch (status) {
+    case 'PendingUpload': return 'Chờ tải lên';
+    case 'Uploaded':      return 'Đã tải lên';
+    case 'Expired':       return 'Hết hạn';
+    case 'Deleted':       return 'Đã xóa';
+    default:              return status;
+  }
+}
+
+function isImageMime(mime: string | null | undefined): boolean {
+  return mime?.startsWith('image/') ?? false;
+}
+
+function EvidenceViewRow({ item }: { item: EvidenceItem }) {
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [loadingPreview, setLoadingPreview] = useState(false);
+  const [viewError, setViewError] = useState<string | null>(null);
+  const canView = item.uploadStatus === 'Uploaded' && Boolean(item.evidenceId);
+
+  useEffect(() => {
+    if (!canView || !isImageMime(item.mimeType)) return undefined;
+
+    let revoked = false;
+    setLoadingPreview(true);
+    setViewError(null);
+
+    fetchEvidenceBlob(item.evidenceId)
+      .then((blob) => {
+        if (revoked) return;
+        setPreviewUrl(URL.createObjectURL(blob));
+      })
+      .catch(() => {
+        if (!revoked) setViewError('Không thể tải ảnh');
+      })
+      .finally(() => {
+        if (!revoked) setLoadingPreview(false);
+      });
+
+    return () => {
+      revoked = true;
+      setPreviewUrl((url) => {
+        if (url) URL.revokeObjectURL(url);
+        return null;
+      });
+    };
+  }, [canView, item.evidenceId, item.mimeType]);
+
+  async function openEvidence() {
+    if (!canView) return;
+    setViewError(null);
+    try {
+      const blob = await fetchEvidenceBlob(item.evidenceId);
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank', 'noopener,noreferrer');
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch {
+      setViewError('Không thể mở tệp');
+    }
+  }
+
+  return (
+    <li className="rounded border border-[#E8ECF1] p-3 space-y-2">
+      <div className="flex items-center gap-2 text-sm">
+        <Paperclip className="h-4 w-4 text-gray-400 shrink-0" />
+        <span className="flex-1 truncate text-gray-700">{item.fileName}</span>
+        <span className="text-xs text-gray-400 shrink-0">{uploadStatusLabel(item.uploadStatus)}</span>
+        {canView && (
+          <button
+            type="button"
+            onClick={() => void openEvidence()}
+            className="inline-flex items-center gap-1 text-xs text-[#1E3A5F] hover:underline shrink-0"
+          >
+            <ExternalLink className="h-3 w-3" />
+            Xem
+          </button>
+        )}
+      </div>
+      {loadingPreview && (
+        <div className="h-40 animate-pulse rounded bg-[#F4F6F9]" />
+      )}
+      {previewUrl && (
+        <button
+          type="button"
+          onClick={() => void openEvidence()}
+          className="block w-full overflow-hidden rounded border border-[#D8DEE6] bg-[#F4F6F9]"
+        >
+          <img
+            src={previewUrl}
+            alt={item.fileName}
+            className="max-h-64 w-full object-contain"
+          />
+        </button>
+      )}
+      {viewError && (
+        <p className="text-xs text-red-600">{viewError}</p>
+      )}
+    </li>
+  );
 }
 
 // ── Skeleton ──────────────────────────────────────────────────────────────────
@@ -223,17 +326,8 @@ export function CaseDetailPage() {
           {detail.evidenceSummary.totalFiles > 0 && (
             <Section title={`Bằng chứng (${detail.evidenceSummary.totalFiles})`}>
               <ul className="space-y-2">
-                {detail.evidence.map((e, i) => (
-                  <li key={i} className="flex items-center gap-2 text-sm">
-                    <Paperclip className="h-4 w-4 text-gray-400 shrink-0" />
-                    <span className="flex-1 truncate text-gray-700">{e.fileName}</span>
-                    <span className="text-xs text-gray-400">
-                      {e.uploadStatus === 'PendingUpload' ? 'Chờ tải lên' :
-                       e.uploadStatus === 'Uploaded'     ? 'Đã tải lên' :
-                       e.uploadStatus === 'Expired'      ? 'Hết hạn' :
-                       e.uploadStatus === 'Deleted'      ? 'Đã xóa' : e.uploadStatus}
-                    </span>
-                  </li>
+                {detail.evidence.map((e) => (
+                  <EvidenceViewRow key={e.evidenceId ?? e.fileName} item={e} />
                 ))}
               </ul>
             </Section>

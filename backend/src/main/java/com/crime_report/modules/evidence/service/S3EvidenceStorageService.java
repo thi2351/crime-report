@@ -4,6 +4,7 @@ import com.crime_report.modules.evidence.config.S3EvidenceStorageProperties;
 import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.services.s3.S3Client;
+import software.amazon.awssdk.services.s3.model.GetObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
@@ -75,6 +76,25 @@ public class S3EvidenceStorageService implements EvidenceStorageService {
 			return Optional.empty();
 		} catch (SdkException ex) {
 			throw new IllegalStateException("Failed to read S3 object metadata", ex);
+		}
+	}
+
+	@Override
+	public Optional<StoredObjectContent> openObject(String storageKey) {
+		try {
+			var response = s3Client.getObject(GetObjectRequest.builder()
+					.bucket(bucket)
+					.key(storageKey)
+					.build());
+			Long length = response.response().contentLength();
+			return Optional.of(new StoredObjectContent(
+					response,
+					length != null ? length : -1L,
+					response.response().contentType()));
+		} catch (NoSuchKeyException ex) {
+			return Optional.empty();
+		} catch (SdkException ex) {
+			throw new IllegalStateException("Failed to open S3 object", ex);
 		}
 	}
 

@@ -27,6 +27,8 @@ public interface EvidenceStorageService {
 
 	Optional<StoredObjectMetadata> getObjectMetadata(String storageKey);
 
+	Optional<StoredObjectContent> openObject(String storageKey);
+
 	default boolean objectExists(String storageKey) {
 		return getObjectMetadata(storageKey).isPresent();
 	}

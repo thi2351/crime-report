@@ -21,7 +21,7 @@ app:
       mode: local
       local:
         base-path: storage/evidence
-        public-base-url: http://localhost:8080
+        public-base-url: ""
         location-label: local
   anonymity:
     key-id: ${ANONYMITY_KEY_ID:dek-v1}

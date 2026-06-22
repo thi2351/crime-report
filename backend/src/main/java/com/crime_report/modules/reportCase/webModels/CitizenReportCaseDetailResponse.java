@@ -4,6 +4,7 @@ import com.crime_report.modules.reportCase.domain.PublicCaseStatus;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.UUID;
 
 public record CitizenReportCaseDetailResponse(
 		String caseCode,
@@ -19,7 +20,9 @@ public record CitizenReportCaseDetailResponse(
 		List<EvidenceItem> evidence) {
 
 	public record EvidenceItem(
+			UUID evidenceId,
 			String fileName,
+			String mimeType,
 			String uploadStatus,
 			Instant uploadExpiresAt) {
 	}

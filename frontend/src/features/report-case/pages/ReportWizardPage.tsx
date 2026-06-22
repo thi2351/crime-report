@@ -129,12 +129,6 @@ function mapServerFieldErrors(
   return { fieldErrors, banner };
 }
 
-function filterBySearch<T extends { name: string }>(items: T[], query: string): T[] {
-  const q = query.trim().toLowerCase();
-  if (!q) return items;
-  return items.filter((item) => item.name.toLowerCase().includes(q));
-}
-
 const selectClass =
   'w-full rounded border border-[#D8DEE6] bg-[#f8fafc] px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F] disabled:opacity-50';
 
@@ -163,8 +157,6 @@ export function ReportWizardPage() {
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [evidenceFiles, setEvidenceFiles] = useState<File[]>([]);
   const [evidenceFileError, setEvidenceFileError] = useState<string | null>(null);
-  const [provinceSearch, setProvinceSearch] = useState('');
-  const [wardSearch, setWardSearch] = useState('');
   const [provincesLoading, setProvincesLoading] = useState(true);
   const [wardsLoading, setWardsLoading] = useState(false);
   const [locationLoadError, setLocationLoadError] = useState<string | null>(null);
@@ -187,8 +179,6 @@ export function ReportWizardPage() {
 
   const errors = getErrors(form);
   const hasErrors = Object.values(errors).some(Boolean);
-  const filteredProvinces = filterBySearch(provinces, provinceSearch);
-  const filteredWards = filterBySearch(wards, wardSearch);
 
   const selectedProvinceName = provinces.find((p) => p.code === form.provinceCode)?.name;
   const selectedWardName = wards.find((w) => w.code === form.wardCode)?.name;
@@ -274,7 +264,6 @@ export function ReportWizardPage() {
         provinceCode: '',
         wardCode: '',
       }));
-      setWardSearch('');
       return;
     }
 
@@ -285,7 +274,6 @@ export function ReportWizardPage() {
       provinceCode: province?.code ?? String(provinceId),
       wardCode: '',
     }));
-    setWardSearch('');
     touch('provinceCode');
   }
 
@@ -565,14 +553,6 @@ export function ReportWizardPage() {
           <label className="block text-xs font-medium text-gray-600">
             Tỉnh/Thành phố <span className="text-red-500">*</span>
           </label>
-          <input
-            type="search"
-            value={provinceSearch}
-            onChange={(e) => setProvinceSearch(e.target.value)}
-            placeholder="Tìm tỉnh/thành phố..."
-            disabled={provincesLoading}
-            className="w-full rounded border border-[#D8DEE6] bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F]"
-          />
           <select
             value={form.selectedProvinceId ?? ''}
             onChange={(e) => {
@@ -583,7 +563,7 @@ export function ReportWizardPage() {
             className={`${selectClass} ${fieldError('provinceCode') ? 'border-red-400' : ''}`}
           >
             <option value="">— Chọn tỉnh/thành phố —</option>
-            {filteredProvinces.map((province) => (
+            {provinces.map((province) => (
               <option key={province.id} value={province.id}>
                 {province.name}
               </option>
@@ -598,22 +578,16 @@ export function ReportWizardPage() {
           <label className="block text-xs font-medium text-gray-600">
             Phường/Xã <span className="text-red-500">*</span>
           </label>
-          <input
-            type="search"
-            value={wardSearch}
-            onChange={(e) => setWardSearch(e.target.value)}
-            placeholder="Tìm phường/xã..."
-            disabled={form.selectedProvinceId == null || wardsLoading}
-            className="w-full rounded border border-[#D8DEE6] bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F] disabled:opacity-50"
-          />
           <select
             value={form.wardCode}
             onChange={(e) => handleWardChange(e.target.value)}
             disabled={form.selectedProvinceId == null || wardsLoading}
             className={`${selectClass} ${fieldError('wardCode') ? 'border-red-400' : ''}`}
           >
-            <option value="">— Chọn phường/xã —</option>
-            {filteredWards.map((ward) => (
+            <option value="">
+              {wardsLoading ? 'Đang tải...' : '— Chọn phường/xã —'}
+            </option>
+            {wards.map((ward) => (
               <option key={ward.id} value={ward.code}>
                 {ward.name}
               </option>

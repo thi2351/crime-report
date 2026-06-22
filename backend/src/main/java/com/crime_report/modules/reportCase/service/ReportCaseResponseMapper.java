@@ -133,7 +133,9 @@ public class ReportCaseResponseMapper {
 
 	private static CitizenReportCaseDetailResponse.EvidenceItem toCitizenEvidenceItem(EvidenceFileEntity evidence) {
 		return new CitizenReportCaseDetailResponse.EvidenceItem(
+				evidence.getId(),
 				evidence.getFileName(),
+				evidence.getMimeType(),
 				evidence.getUploadStatus().name(),
 				pendingUploadExpiresAt(evidence));
 	}

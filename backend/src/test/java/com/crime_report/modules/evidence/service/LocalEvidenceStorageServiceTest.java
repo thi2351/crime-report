@@ -67,10 +67,45 @@ class LocalEvidenceStorageServiceTest {
 	}
 
 	@Test
+	void openObject_returnsStreamWhenFileExists() throws Exception {
+		String storageKey = storageService.buildStorageKey(caseId, evidenceId, "photo.jpg");
+		byte[] content = "image-bytes".getBytes(StandardCharsets.UTF_8);
+		storageService.writeObject(storageKey, new ByteArrayInputStream(content), content.length);
+
+		var opened = storageService.openObject(storageKey);
+
+		assertThat(opened).isPresent();
+		try (var in = opened.get().inputStream()) {
+			assertThat(in.readAllBytes()).isEqualTo(content);
+		}
+		assertThat(opened.get().contentLength()).isEqualTo(content.length);
+	}
+
+	@Test
+	void openObject_returnsEmptyWhenFileMissing() {
+		String storageKey = storageService.buildStorageKey(caseId, evidenceId, "missing.jpg");
+
+		assertThat(storageService.openObject(storageKey)).isEmpty();
+	}
+
+	@Test
 	void getObjectMetadata_returnsEmptyWhenFileMissing() {
 		String storageKey = storageService.buildStorageKey(caseId, evidenceId, "missing.jpg");
 
 		assertThat(storageService.getObjectMetadata(storageKey)).isEmpty();
+	}
+
+	@Test
+	void createPresignedPutUrl_returnsRelativeCitizenPathWhenPublicBaseUrlBlank() {
+		LocalEvidenceStorageProperties relative = new LocalEvidenceStorageProperties();
+		relative.setBasePath(tempDir.toString());
+		relative.setPublicBaseUrl("");
+		var relativeService = new LocalEvidenceStorageService(relative);
+
+		String storageKey = relativeService.buildStorageKey(caseId, evidenceId, "photo.jpg");
+		String url = relativeService.createPresignedPutUrl(storageKey, 3600, EvidenceUploaderType.CITIZEN);
+
+		assertThat(url).isEqualTo("/api/citizen/evidences/" + evidenceId + "/content");
 	}
 
 	@Test

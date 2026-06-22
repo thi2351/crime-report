@@ -23,7 +23,7 @@ app:
       mode: local
       local:
         base-path: ${APP_EVIDENCE_STORAGE_LOCAL_BASE_PATH:../storage/evidence}
-        public-base-url: ${APP_EVIDENCE_STORAGE_LOCAL_PUBLIC_BASE_URL:http://localhost:8080}
+        public-base-url: ${APP_EVIDENCE_STORAGE_LOCAL_PUBLIC_BASE_URL:}
   anonymity:
     key-id: ${ANONYMITY_KEY_ID:dek-v1}
     dek: ${ANONYMITY_DEK}
