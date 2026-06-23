@@ -1,4 +1,4 @@
-# Local dev: Docker = postgres + redis only; backend + frontend on host.
+# Local dev: Docker = postgres + redis only; backend + worker + frontend on host.
 # Evidence uploads land in repo storage/evidence/ (visible in Explorer).
 #
 # Usage (from repo root):
@@ -80,6 +80,19 @@ Write-Host 'Evidence → $storagePath' -ForegroundColor Green
 .\mvnw spring-boot:run '-Dspring-boot.run.profiles=local'
 "@
 
+$workerCmd = @"
+Set-Location '$backendDir'
+`$env:SPRING_DATASOURCE_URL = 'jdbc:postgresql://localhost:5432/report_case_db'
+`$env:SPRING_DATASOURCE_USERNAME = 'app'
+`$env:SPRING_DATASOURCE_PASSWORD = '$dbPass'
+`$env:SPRING_DATA_REDIS_HOST = 'localhost'
+`$env:JWT_SECRET = '$jwt'
+`$env:ANONYMITY_DEK = '$dek'
+`$env:APP_EVIDENCE_STORAGE_LOCAL_BASE_PATH = '$storagePath'
+Write-Host 'Worker → DISPATCH_CASE jobs (Redis queue, no HTTP port)' -ForegroundColor Green
+.\mvnw spring-boot:run '-Dspring-boot.run.profiles=local,worker'
+"@
+
 $frontendCmd = @"
 Set-Location '$frontendDir'
 Write-Host 'Frontend → http://localhost:3000' -ForegroundColor Green
@@ -87,15 +100,18 @@ npm run dev
 "@
 
 Write-Host ""
-Write-Host "Opening backend and frontend in new terminals..." -ForegroundColor Cyan
+Write-Host "Opening backend, worker, and frontend in new terminals..." -ForegroundColor Cyan
 Start-Process pwsh -ArgumentList "-NoExit", "-Command", $backendCmd
 Start-Sleep -Seconds 2
+Start-Process pwsh -ArgumentList "-NoExit", "-Command", $workerCmd
+Start-Sleep -Seconds 1
 Start-Process pwsh -ArgumentList "-NoExit", "-Command", $frontendCmd
 
 Write-Host ""
-Write-Host "Infra:  postgres :5432, redis :6379 (Docker)" -ForegroundColor Green
-Write-Host "API:    http://localhost:8080  (~20s first boot)" -ForegroundColor Green
-Write-Host "UI:     http://localhost:3000" -ForegroundColor Green
+Write-Host "Infra:   postgres :5432, redis :6379 (Docker)" -ForegroundColor Green
+Write-Host "API:     http://localhost:8080  (~20s first boot)" -ForegroundColor Green
+Write-Host "Worker:  auto-dispatch after citizen submit (profile local,worker)" -ForegroundColor Green
+Write-Host "UI:      http://localhost:3000" -ForegroundColor Green
 Write-Host "Files:  $evidenceDir" -ForegroundColor Green
 Write-Host ""
 Write-Host "Stop infra: cd infra; docker compose down" -ForegroundColor DarkGray

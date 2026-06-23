@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Local dev: Docker = postgres + redis only; backend + frontend on host.
+# Local dev: Docker = postgres + redis only; backend + worker + frontend on host.
 # Evidence uploads land in repo storage/evidence/
 #
 # Usage (from repo root):
@@ -48,16 +48,21 @@ echo "Starting backend (background)..."
 (cd "$BACKEND" && ./mvnw spring-boot:run -Dspring-boot.run.profiles=local) &
 BACKEND_PID=$!
 
+echo "Starting worker (background, DISPATCH_CASE jobs)..."
+(cd "$BACKEND" && ./mvnw spring-boot:run -Dspring-boot.run.profiles=local,worker) &
+WORKER_PID=$!
+
 echo "Starting frontend (background)..."
 (cd "$FRONTEND" && npm run dev) &
 FRONTEND_PID=$!
 
 echo ""
-echo "Infra:  postgres :5432, redis :6379 (Docker)"
-echo "API:    http://localhost:8080"
-echo "UI:     http://localhost:3000"
+echo "Infra:   postgres :5432, redis :6379 (Docker)"
+echo "API:     http://localhost:8080"
+echo "Worker:  auto-dispatch after citizen submit (profile local,worker)"
+echo "UI:      http://localhost:3000"
 echo "Files:  $EVIDENCE_DIR"
 echo ""
-echo "Press Ctrl+C to stop backend/frontend; then: cd infra && docker compose down"
-trap 'kill $BACKEND_PID $FRONTEND_PID 2>/dev/null || true' INT TERM
+echo "Press Ctrl+C to stop backend/worker/frontend; then: cd infra && docker compose down"
+trap 'kill $BACKEND_PID $WORKER_PID $FRONTEND_PID 2>/dev/null || true' INT TERM
 wait
