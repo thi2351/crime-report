@@ -53,7 +53,7 @@ public class GetInternalReportCaseDetailQueryHandler {
 		var user = currentUserService.requireCurrentUser();
 		var detailRow = reportCaseRepository.requireDetailById(caseId);
 		var caseRow = detailRow.reportCase();
-		caseAccessPolicy.requireJurisdiction(user, caseRow);
+		caseAccessPolicy.requireCanViewInternalCase(user, caseRow);
 
 		var evidence = evidenceLoader.loadForCase(caseId);
 		var evidenceSummary = evidenceSummaryLoader.loadForCaseId(caseId);

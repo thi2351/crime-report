@@ -71,10 +71,15 @@ public class InternalReportCaseController {
 			@RequestParam(required = false) String status,
 			@RequestParam(required = false) String urgencyLevel,
 			@RequestParam(required = false) String categoryCode,
+			@RequestParam(required = false) String provinceCode,
+			@RequestParam(required = false) String wardCode,
 			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant reportedFrom,
-			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant reportedTo) {
+			@RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant reportedTo,
+			@RequestParam(required = false) Boolean assignedToMe,
+			@RequestParam(required = false) String search) {
 		var query = filterValidator.validateAndBuild(
-				page, size, sortDirection, status, urgencyLevel, categoryCode, reportedFrom, reportedTo);
+				page, size, sortDirection, status, urgencyLevel, categoryCode, provinceCode, wardCode,
+				reportedFrom, reportedTo, assignedToMe, search);
 		return listHandler.handle(query);
 	}
 

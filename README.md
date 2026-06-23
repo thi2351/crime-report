@@ -3,7 +3,8 @@
 Monorepo template based on [mvp-public-report-case-architecture.md](mvp-public-report-case-architecture.md).
 
 **How to implement:** [docs/IMPLEMENTATION-GUIDE.md](docs/IMPLEMENTATION-GUIDE.md)  
-**Report Case module (start here):** [docs/GUIDE-REPORT-CASE.md](docs/GUIDE-REPORT-CASE.md)
+**Report Case module (start here):** [docs/GUIDE-REPORT-CASE.md](docs/GUIDE-REPORT-CASE.md)  
+**Technical deep dive:** [docs/TECHNICAL-DEEP-DIVE.md](docs/TECHNICAL-DEEP-DIVE.md)
 
 ## Stack
 

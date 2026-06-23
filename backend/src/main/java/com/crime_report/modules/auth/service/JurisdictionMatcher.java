@@ -45,6 +45,6 @@ public final class JurisdictionMatcher {
 	}
 
 	private static boolean matchesCode(String expected, String actual) {
-		return expected == null || expected.equals(actual);
+		return expected != null && expected.equals(actual);
 	}
 }

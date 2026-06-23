@@ -20,4 +20,14 @@ public class CaseAccessAuditLogger {
 				user.id(),
 				user.username());
 	}
+
+	public void logInternalEvidenceContentAccess(CurrentUser user, UUID caseId, UUID evidenceId, String caseCode) {
+		log.info(
+				"case_access_audit action=internal_evidence_content_view caseId={} caseCode={} evidenceId={} userId={} username={}",
+				caseId,
+				caseCode,
+				evidenceId,
+				user.id(),
+				user.username());
+	}
 }

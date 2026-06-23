@@ -113,15 +113,25 @@ export async function uploadEvidenceContent(
   return confirmEvidenceUpload(evidenceId);
 }
 
-export function evidenceContentPath(evidenceId: string): string {
-  return `/api/citizen/evidences/${encodeURIComponent(evidenceId)}/content`;
+export type EvidenceAudience = 'citizen' | 'internal';
+
+export function evidenceContentPath(
+  evidenceId: string,
+  audience: EvidenceAudience = 'citizen',
+): string {
+  const base =
+    audience === 'internal' ? '/api/internal/evidences' : '/api/citizen/evidences';
+  return `${base}/${encodeURIComponent(evidenceId)}/content`;
 }
 
 export async function fetchEvidenceBlob(
   evidenceId: string,
-  signal?: AbortSignal,
+  options?: { signal?: AbortSignal; audience?: EvidenceAudience },
 ): Promise<Blob> {
-  const response = await authorizedFetch(evidenceContentPath(evidenceId), { signal });
+  const response = await authorizedFetch(
+    evidenceContentPath(evidenceId, options?.audience ?? 'citizen'),
+    { signal: options?.signal },
+  );
   if (!response.ok) {
     throw new EvidencePutError(response.status, `GET failed (${response.status})`);
   }

@@ -50,6 +50,13 @@ public class CaseAccessPolicy {
 	}
 
 	/**
+	 * Gate for internal case detail and evidence download — same jurisdiction rule as {@link #requireJurisdiction}.
+	 */
+	public void requireCanViewInternalCase(CurrentUser user, ReportCaseRow caseRow) {
+		requireJurisdiction(user, caseRow);
+	}
+
+	/**
 	 * Case is assigned to this officer directly, or to a police unit linked on the officer's jurisdiction.
 	 */
 	public void requireAssignedCase(CurrentUser user, ReportCaseRow caseRow) {

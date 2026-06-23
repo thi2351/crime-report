@@ -12,15 +12,6 @@ export function PlaceholderPage({ title, description }: PlaceholderPageProps) {
   );
 }
 
-export function InternalCasesPlaceholderPage() {
-  return (
-    <PlaceholderPage
-      title="Hàng đợi vụ việc"
-      description="Giao diện xử lý vụ việc sẽ được triển khai trong Story 8.9."
-    />
-  );
-}
-
 export function CommanderDashboardPlaceholderPage() {
   return (
     <PlaceholderPage

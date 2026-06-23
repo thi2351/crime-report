@@ -28,6 +28,8 @@ import com.crime_report.testsupport.TestSecurityContext;
 class GetInternalReportCaseDetailIntegrationTest {
 
 	private static final UUID CATEGORY_ID = UUID.fromString("e0000001-0000-4000-8000-000000000001");
+	private static final UUID OFFICER_DEMO_ID = UUID.fromString("b0000001-0000-4000-8000-000000000002");
+	private static final UUID WARD_UNIT_ID = UUID.fromString("f0000001-0000-4000-8000-000000000001");
 
 	@Autowired
 	private LoginHandler loginHandler;
@@ -55,11 +57,13 @@ class GetInternalReportCaseDetailIntegrationTest {
 		authenticateOfficer();
 
 		UUID caseId = UUID.randomUUID();
-		UUID assignedUnitId = UUID.randomUUID();
+		UUID assignedUnitId = WARD_UNIT_ID;
 		Instant reportedAt = Instant.parse("2026-04-01T10:00:00Z");
 		Instant reviewAt = Instant.parse("2026-04-02T11:00:00Z");
 
-		insertReportCase(caseId, "RC-CM06-001", "12", "7948", InternalCaseStatus.VERIFYING, assignedUnitId, reportedAt);
+		insertReportCase(
+				caseId, "RC-CM06-001", "12", "7948", InternalCaseStatus.VERIFYING,
+				assignedUnitId, OFFICER_DEMO_ID, reportedAt);
 		caseStatusHistoryRepository.insert(
 				UUID.randomUUID(), caseId, null, InternalCaseStatus.NEW.name(), null, null, reportedAt);
 		caseStatusHistoryRepository.insert(
@@ -83,6 +87,9 @@ class GetInternalReportCaseDetailIntegrationTest {
 		assertThat(detail.urgencyLevel()).isEqualTo("MEDIUM");
 		assertThat(detail.location().wardCode()).isEqualTo("7948");
 		assertThat(detail.assignedUnitId()).isEqualTo(assignedUnitId);
+		assertThat(detail.assignedOfficerId()).isEqualTo(OFFICER_DEMO_ID);
+		assertThat(detail.assignedOfficerUsername()).isEqualTo("officer.demo");
+		assertThat(detail.assignedUnitName()).isEqualTo("CAP Phường Bến Thành");
 		assertThat(detail.version()).isEqualTo(1);
 		assertThat(detail.statusHistory()).hasSize(2);
 		assertThat(detail.statusHistory().get(1).toStatus()).isEqualTo(InternalCaseStatus.VERIFYING.name());
@@ -97,7 +104,7 @@ class GetInternalReportCaseDetailIntegrationTest {
 
 		UUID caseId = UUID.randomUUID();
 		Instant now = Instant.parse("2026-04-01T10:00:00Z");
-		insertReportCase(caseId, "RC-CM06-OUT", "11", "267", InternalCaseStatus.NEW, null, now);
+		insertReportCase(caseId, "RC-CM06-OUT", "11", "267", InternalCaseStatus.NEW, null, null, now);
 
 		assertThatThrownBy(() -> detailHandler.handle(caseId))
 				.isInstanceOf(ValidatorException.class)
@@ -121,7 +128,7 @@ class GetInternalReportCaseDetailIntegrationTest {
 
 		UUID caseId = UUID.randomUUID();
 		Instant now = Instant.parse("2026-04-01T10:00:00Z");
-		insertReportCase(caseId, "RC-PROV-IN", "12", "2572", InternalCaseStatus.NEW, null, now);
+		insertReportCase(caseId, "RC-PROV-IN", "12", "2572", InternalCaseStatus.NEW, null, null, now);
 
 		var detail = detailHandler.handle(caseId);
 
@@ -135,7 +142,7 @@ class GetInternalReportCaseDetailIntegrationTest {
 
 		UUID caseId = UUID.randomUUID();
 		Instant now = Instant.parse("2026-04-01T10:00:00Z");
-		insertReportCase(caseId, "RC-PROV-OUT", "11", "267", InternalCaseStatus.NEW, null, now);
+		insertReportCase(caseId, "RC-PROV-OUT", "11", "267", InternalCaseStatus.NEW, null, null, now);
 
 		assertThatThrownBy(() -> detailHandler.handle(caseId))
 				.isInstanceOf(ValidatorException.class)
@@ -159,6 +166,7 @@ class GetInternalReportCaseDetailIntegrationTest {
 			String wardCode,
 			InternalCaseStatus status,
 			UUID assignedUnitId,
+			UUID assignedOfficerId,
 			Instant reportedAt) {
 		jdbc.update(
 				"""
@@ -167,8 +175,8 @@ class GetInternalReportCaseDetailIntegrationTest {
 				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
 				    province_code, ward_code, address_text,
-				    assigned_unit_id, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				    assigned_unit_id, assigned_officer_id, version, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
@@ -187,6 +195,7 @@ class GetInternalReportCaseDetailIntegrationTest {
 				wardCode,
 				"Test address",
 				assignedUnitId,
+				assignedOfficerId,
 				1,
 				Timestamp.from(reportedAt),
 				Timestamp.from(reportedAt));

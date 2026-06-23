@@ -97,7 +97,8 @@ class ReportCaseResponseMapperTest {
 				3,
 				now);
 
-		var detailRow = new ReportCaseWithCategoryRow(reportCase, "DRUGS", "Ma túy");
+		var detailRow = new ReportCaseWithCategoryRow(
+				reportCase, "DRUGS", "Ma túy", "officer.demo", "CAP Phường Bến Thành");
 		var pending = evidence(caseId, "pending.jpg", EvidenceUploadStatus.PendingUpload, expiresAt);
 		var uploaded = evidence(caseId, "done.jpg", EvidenceUploadStatus.Uploaded, null);
 		var deleted = evidence(caseId, "removed.jpg", EvidenceUploadStatus.Deleted, null);
@@ -111,6 +112,8 @@ class ReportCaseResponseMapperTest {
 		assertThat(response.urgencyLevel()).isEqualTo("HIGH");
 		assertThat(response.location().wardCode()).isEqualTo("7948");
 		assertThat(response.version()).isEqualTo(3);
+		assertThat(response.assignedOfficerUsername()).isEqualTo("officer.demo");
+		assertThat(response.assignedUnitName()).isEqualTo("CAP Phường Bến Thành");
 		assertThat(response.evidenceSummary()).isEqualTo(summary);
 		assertThat(response.statusHistory()).isEqualTo(history);
 		assertThat(response.evidence()).hasSize(2);

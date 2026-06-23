@@ -1,9 +1,8 @@
 package com.crime_report.modules.evidence.docEntities.repository;
 
-import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
-
-import java.util.Collection;
 import java.util.UUID;
+
+import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
 
 public interface EvidenceStatusCount {
 	UUID getCaseId();

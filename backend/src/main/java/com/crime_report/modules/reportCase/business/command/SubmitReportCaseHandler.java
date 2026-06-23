@@ -13,6 +13,7 @@ import com.crime_report.modules.reportCase.docEntities.repository.CrimeCategoryJ
 import com.crime_report.modules.reportCase.docEntities.repository.ReportCaseJdbcRepository;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.modules.reportCase.domain.PublicStatusMapper;
+import com.crime_report.modules.reportCase.service.PostSubmitDispatchEnqueuer;
 import com.crime_report.modules.reportCase.service.ReportCaseInsertService;
 import com.crime_report.modules.urgencyscoring.domain.RuleBasedUrgencyScorer;
 import com.crime_report.modules.urgencyscoring.domain.UrgencyLevel;
@@ -37,6 +38,7 @@ public class SubmitReportCaseHandler {
 	private final CurrentUserService currentUserService;
 	private final CitizenProfileService citizenProfileService;
 	private final LocationReferenceValidator locationReferenceValidator;
+	private final PostSubmitDispatchEnqueuer postSubmitDispatchEnqueuer;
 
 	public SubmitReportCaseHandler(
 			CrimeCategoryJpaRepository categoryRepository,
@@ -47,7 +49,8 @@ public class SubmitReportCaseHandler {
 			EvidenceUploadOrchestrator evidenceUploadOrchestrator,
 			CurrentUserService currentUserService,
 			CitizenProfileService citizenProfileService,
-			LocationReferenceValidator locationReferenceValidator) {
+			LocationReferenceValidator locationReferenceValidator,
+			PostSubmitDispatchEnqueuer postSubmitDispatchEnqueuer) {
 		this.categoryRepository = categoryRepository;
 		this.reportCaseInsertService = reportCaseInsertService;
 		this.citizenCaseLinkRepository = citizenCaseLinkRepository;
@@ -57,6 +60,7 @@ public class SubmitReportCaseHandler {
 		this.currentUserService = currentUserService;
 		this.citizenProfileService = citizenProfileService;
 		this.locationReferenceValidator = locationReferenceValidator;
+		this.postSubmitDispatchEnqueuer = postSubmitDispatchEnqueuer;
 	}
 
 	@Transactional
@@ -133,6 +137,7 @@ public class SubmitReportCaseHandler {
 						.toList();
 
 		var publicStatus = PublicStatusMapper.toPublic(InternalCaseStatus.NEW);
+		postSubmitDispatchEnqueuer.enqueueAfterCommit(caseId);
 		return new SubmitReportCaseResult(
 				caseId,
 				caseCode,

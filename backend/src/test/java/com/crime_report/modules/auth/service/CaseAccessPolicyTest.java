@@ -107,6 +107,24 @@ class CaseAccessPolicyTest {
 	}
 
 	@Test
+	void requireCanViewInternalCaseUsesSameJurisdictionRuleAsDetail() {
+		var user = provinceCommander();
+		var caseRow = caseRow("12", "2572");
+
+		assertThatCode(() -> caseAccessPolicy.requireCanViewInternalCase(user, caseRow))
+				.doesNotThrowAnyException();
+	}
+
+	@Test
+	void requireCanViewInternalCaseDeniesOutOfJurisdiction() {
+		var user = provinceCommander();
+		var caseRow = caseRow("11", "267");
+
+		assertThatThrownBy(() -> caseAccessPolicy.requireCanViewInternalCase(user, caseRow))
+				.isInstanceOf(ValidatorException.class);
+	}
+
+	@Test
 	void requireAssignedCase_allowsDirectOfficerAssignment() {
 		UUID officerId = UUID.randomUUID();
 		var user = new CurrentUser(

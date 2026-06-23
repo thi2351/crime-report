@@ -1,5 +1,6 @@
 package com.crime_report.modules.reportCase.service;
 
+import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.reportCase.business.query.GetInternalReportCasesQuery;
 import com.crime_report.modules.reportCase.docEntities.repository.CrimeCategoryJpaRepository;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
@@ -12,14 +13,24 @@ import com.crime_report.shared.pagination.SortDirection;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.util.UUID;
 
 @Component
 public class InternalReportCaseListFilterValidator {
 
-	private final CrimeCategoryJpaRepository categoryRepository;
+	private static final int MAX_SEARCH_LENGTH = 100;
 
-	public InternalReportCaseListFilterValidator(CrimeCategoryJpaRepository categoryRepository) {
+	private final CrimeCategoryJpaRepository categoryRepository;
+	private final CurrentUserService currentUserService;
+	private final InternalReportCaseLocationFilterPolicy locationFilterPolicy;
+
+	public InternalReportCaseListFilterValidator(
+			CrimeCategoryJpaRepository categoryRepository,
+			CurrentUserService currentUserService,
+			InternalReportCaseLocationFilterPolicy locationFilterPolicy) {
 		this.categoryRepository = categoryRepository;
+		this.currentUserService = currentUserService;
+		this.locationFilterPolicy = locationFilterPolicy;
 	}
 
 	public GetInternalReportCasesQuery validateAndBuild(
@@ -29,19 +40,47 @@ public class InternalReportCaseListFilterValidator {
 			String status,
 			String urgencyLevel,
 			String categoryCode,
+			String provinceCode,
+			String wardCode,
 			Instant reportedFrom,
-			Instant reportedTo) {
+			Instant reportedTo,
+			Boolean assignedToMe,
+			String search) {
 		SortDirection direction = parseSortDirection(sortDirection);
 		InternalCaseStatus internalStatus = parseStatus(status);
 		UrgencyLevel level = parseUrgencyLevel(urgencyLevel);
 		String validatedCategoryCode = validateCategoryCode(categoryCode);
+		var user = currentUserService.requireCurrentUser();
+		var locationFilter = locationFilterPolicy.validateAndNormalize(user, provinceCode, wardCode);
 		validateReportedRange(reportedFrom, reportedTo);
+		UUID assignedOfficerId = Boolean.TRUE.equals(assignedToMe) ? user.id() : null;
+		String searchText = normalizeSearch(search);
 
 		return new GetInternalReportCasesQuery(
 				PageRequest.of(page, size),
 				direction,
 				new InternalReportCaseListFilter(
-						internalStatus, level, validatedCategoryCode, reportedFrom, reportedTo));
+						internalStatus,
+						level,
+						validatedCategoryCode,
+						locationFilter.provinceCode(),
+						locationFilter.wardCode(),
+						reportedFrom,
+						reportedTo,
+						assignedOfficerId,
+						searchText));
+	}
+
+	private static String normalizeSearch(String search) {
+		if (search == null || search.isBlank()) {
+			return null;
+		}
+		String trimmed = search.trim();
+		if (trimmed.length() > MAX_SEARCH_LENGTH) {
+			throw Errors.badRequest(new ErrorItem(
+					"search", "too_long", "Search text must be at most " + MAX_SEARCH_LENGTH + " characters"));
+		}
+		return trimmed;
 	}
 
 	private static SortDirection parseSortDirection(String sortDirection) {

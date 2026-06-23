@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS report_cases (
     reporter_identity_id UUID,
     assigned_unit_id UUID,
     assigned_officer_id UUID,
+    auto_assigned BOOLEAN NOT NULL DEFAULT FALSE,
     version INTEGER NOT NULL DEFAULT 1,
     created_at TIMESTAMP NOT NULL,
     updated_at TIMESTAMP NOT NULL,
@@ -64,3 +65,34 @@ CREATE TABLE IF NOT EXISTS police_units (
     created_at TIMESTAMP NOT NULL,
     updated_at TIMESTAMP NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS duty_shifts (
+    id UUID PRIMARY KEY,
+    user_id UUID NOT NULL,
+    unit_id UUID NOT NULL,
+    role_on_duty VARCHAR(50) NOT NULL,
+    province_code VARCHAR(50) NOT NULL,
+    ward_code VARCHAR(50),
+    starts_at TIMESTAMP NOT NULL,
+    ends_at TIMESTAMP NOT NULL,
+    desk_type VARCHAR(50),
+    created_at TIMESTAMP NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_duty_shifts_ward_active
+    ON duty_shifts (province_code, ward_code, starts_at, ends_at);
+CREATE INDEX IF NOT EXISTS idx_duty_shifts_user_id ON duty_shifts (user_id);
+CREATE INDEX IF NOT EXISTS idx_duty_shifts_unit_id ON duty_shifts (unit_id);
+
+CREATE TABLE IF NOT EXISTS case_dispatch_audits (
+    id UUID PRIMARY KEY,
+    case_id UUID NOT NULL,
+    duty_shift_id UUID,
+    assigned_officer_id UUID,
+    assigned_unit_id UUID,
+    reason VARCHAR(100) NOT NULL,
+    open_case_count INTEGER,
+    created_at TIMESTAMP NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_case_dispatch_audits_case_id ON case_dispatch_audits(case_id);

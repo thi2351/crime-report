@@ -22,6 +22,8 @@ public record InternalReportCaseDetailResponse(
 		NormalizedLocationResponse location,
 		UUID assignedUnitId,
 		UUID assignedOfficerId,
+		String assignedOfficerUsername,
+		String assignedUnitName,
 		int version,
 		EvidenceSummaryResponse evidenceSummary,
 		List<InternalStatusHistoryEntry> statusHistory,

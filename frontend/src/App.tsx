@@ -6,8 +6,9 @@ import { AdminCategoriesPage } from '@/features/admin/pages/AdminCategoriesPage'
 import { CitizenHomePage } from '@/features/home/pages/CitizenHomePage';
 import {
   CommanderDashboardPlaceholderPage,
-  InternalCasesPlaceholderPage,
 } from '@/features/internal/pages/PlaceholderPages';
+import { InternalCaseDetailPage } from '@/features/internal/pages/InternalCaseDetailPage';
+import { OfficerCasesPage } from '@/features/internal/pages/OfficerCasesPage';
 import { CaseDetailPage } from '@/features/report-case/pages/CaseDetailPage';
 import { EvidenceUploadPage } from '@/features/report-case/pages/EvidenceUploadPage';
 import { MyReportsPage } from '@/features/report-case/pages/MyReportsPage';
@@ -74,7 +75,8 @@ export default function App() {
           </RequireAuth>
         }
       >
-        <Route path="/internal/cases" element={<InternalCasesPlaceholderPage />} />
+        <Route path="/internal/cases" element={<OfficerCasesPage />} />
+        <Route path="/internal/cases/:caseId" element={<InternalCaseDetailPage />} />
         <Route
           path="/internal/dashboard"
           element={<CommanderDashboardPlaceholderPage />}

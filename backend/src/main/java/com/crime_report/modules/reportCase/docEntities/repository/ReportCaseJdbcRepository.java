@@ -33,7 +33,17 @@ public class ReportCaseJdbcRepository {
 			new ReportCaseWithCategoryRow(
 					mapReportCaseRow(rs),
 					rs.getString("category_code"),
-					rs.getString("category_name"));
+					rs.getString("category_name"),
+					rs.getString("assigned_officer_username"),
+					rs.getString("assigned_unit_name"));
+
+	private static final RowMapper<ReportCaseWithCategoryRow> CITIZEN_LIST_ROW_MAPPER = (rs, rowNum) ->
+			new ReportCaseWithCategoryRow(
+					mapReportCaseRow(rs),
+					rs.getString("category_code"),
+					rs.getString("category_name"),
+					null,
+					null);
 
 	private final JdbcTemplate jdbc;
 
@@ -228,7 +238,16 @@ public class ReportCaseJdbcRepository {
 
 	public Optional<ReportCaseRow> findById(UUID id) {
 		var rows = jdbc.query(
-				baseSelect() + " WHERE id = ? AND deleted_at IS NULL",
+				"""
+				SELECT id, case_code, category_id, description,
+				       occurred_at, reported_at, status,
+				       has_weapon, is_happening_now, has_injured_people,
+				       urgency_score, urgency_level, urgency_status,
+				       province_code, ward_code, address_text,
+				       assigned_unit_id, assigned_officer_id, version, created_at
+				FROM report_cases
+				WHERE id = ? AND deleted_at IS NULL
+				""",
 				ROW_MAPPER,
 				id);
 		return rows.stream().findFirst();
@@ -240,7 +259,16 @@ public class ReportCaseJdbcRepository {
 
 	public ReportCaseRow requireByCaseCode(String caseCode) {
 		var rows = jdbc.query(
-				baseSelect() + " WHERE case_code = ? AND deleted_at IS NULL",
+				"""
+				SELECT id, case_code, category_id, description,
+				       occurred_at, reported_at, status,
+				       has_weapon, is_happening_now, has_injured_people,
+				       urgency_score, urgency_level, urgency_status,
+				       province_code, ward_code, address_text,
+				       assigned_unit_id, assigned_officer_id, version, created_at
+				FROM report_cases
+				WHERE case_code = ? AND deleted_at IS NULL
+				""",
 				ROW_MAPPER,
 				caseCode);
 		return rows.stream().findFirst()
@@ -253,12 +281,9 @@ public class ReportCaseJdbcRepository {
 
 	public Optional<ReportCaseWithCategoryRow> findDetailById(UUID id) {
 		var rows = jdbc.query(
-				listSelect()
-						+ """
-						 FROM report_cases rc
-						 INNER JOIN crime_categories cc ON cc.id = rc.category_id
-						 WHERE rc.id = ? AND rc.deleted_at IS NULL
-						""",
+				listSelectSql()
+						+ listFromWithAssignmentSql()
+						+ " WHERE rc.id = ? AND rc.deleted_at IS NULL",
 				LIST_ROW_MAPPER,
 				id);
 		return rows.stream().findFirst();
@@ -267,7 +292,10 @@ public class ReportCaseJdbcRepository {
 	/** Reporter-identity linkage for an active case; empty if the case is unknown or has none. */
 	public Optional<UUID> findReporterIdentityIdByCaseId(UUID caseId) {
 		var ids = jdbc.query(
-				"SELECT reporter_identity_id FROM report_cases WHERE id = ? AND deleted_at IS NULL",
+				"""
+				SELECT reporter_identity_id FROM report_cases
+				WHERE id = ? AND deleted_at IS NULL
+				""",
 				(rs, rowNum) -> rs.getObject("reporter_identity_id", UUID.class),
 				caseId);
 		return ids.stream().findFirst().filter(Objects::nonNull);
@@ -288,6 +316,33 @@ public class ReportCaseJdbcRepository {
 		if (updated == 0) {
 			throw Errors.badRequest(Errors.REPORT_CASE_VERSION_CONFLICT);
 		}
+	}
+
+	public int assignAutoDispatch(UUID caseId, UUID officerId, UUID unitId) {
+		return jdbc.update(
+				"""
+				UPDATE report_cases
+				SET assigned_officer_id = ?, assigned_unit_id = ?, auto_assigned = TRUE, updated_at = ?
+				WHERE id = ? AND assigned_officer_id IS NULL AND deleted_at IS NULL
+				""",
+				officerId,
+				unitId,
+				Timestamp.from(Instant.now()),
+				caseId);
+	}
+
+	/** Reassigns to a province on-duty officer when a ward escalates the case upward. */
+	public int assignProvinceEscalation(UUID caseId, UUID officerId, UUID unitId) {
+		return jdbc.update(
+				"""
+				UPDATE report_cases
+				SET assigned_officer_id = ?, assigned_unit_id = ?, auto_assigned = TRUE, updated_at = ?
+				WHERE id = ? AND deleted_at IS NULL
+				""",
+				officerId,
+				unitId,
+				Timestamp.from(Instant.now()),
+				caseId);
 	}
 
 	public long countBySubjectLookupKey(String subjectLookupKey, PublicCaseStatus publicStatus) {
@@ -311,12 +366,12 @@ public class ReportCaseJdbcRepository {
 		params.add(limit);
 		params.add(offset);
 		return jdbc.query(
-				listSelect()
+				citizenListSelectSql()
 						+ filter.fromClause()
 						+ filter.whereClause()
 						+ " ORDER BY rc.reported_at " + sortDirection.toSqlKeyword()
 						+ " LIMIT ? OFFSET ?",
-				LIST_ROW_MAPPER,
+				CITIZEN_LIST_ROW_MAPPER,
 				params.toArray());
 	}
 
@@ -340,7 +395,7 @@ public class ReportCaseJdbcRepository {
 		params.add(limit);
 		params.add(offset);
 		return jdbc.query(
-				listSelect()
+				listSelectSql()
 						+ officerListQuery.fromClause()
 						+ officerListQuery.whereClause()
 						+ " ORDER BY rc.reported_at " + sortDirection.toSqlKeyword()
@@ -354,7 +409,15 @@ public class ReportCaseJdbcRepository {
 		StringBuilder where = new StringBuilder(" WHERE rc.deleted_at IS NULL");
 
 		appendAbacJurisdiction(user, where, params);
+		appendOfficerListFilters(filter, where, params);
 
+		return new OfficerListQuery(params, where.toString());
+	}
+
+	private static void appendOfficerListFilters(
+			InternalReportCaseListFilter filter,
+			StringBuilder where,
+			List<Object> params) {
 		if (filter.status() != null) {
 			where.append(" AND rc.status = ?");
 			params.add(filter.status().name());
@@ -367,6 +430,14 @@ public class ReportCaseJdbcRepository {
 			where.append(" AND cc.code = ?");
 			params.add(filter.categoryCode());
 		}
+		if (filter.provinceCode() != null) {
+			where.append(" AND rc.province_code = ?");
+			params.add(filter.provinceCode());
+		}
+		if (filter.wardCode() != null) {
+			where.append(" AND rc.ward_code = ?");
+			params.add(filter.wardCode());
+		}
 		if (filter.reportedFrom() != null) {
 			where.append(" AND rc.reported_at >= ?");
 			params.add(Timestamp.from(filter.reportedFrom()));
@@ -375,8 +446,17 @@ public class ReportCaseJdbcRepository {
 			where.append(" AND rc.reported_at <= ?");
 			params.add(Timestamp.from(filter.reportedTo()));
 		}
-
-		return new OfficerListQuery(params, where.toString());
+		if (filter.assignedOfficerId() != null) {
+			where.append(" AND rc.assigned_officer_id = ?");
+			params.add(filter.assignedOfficerId());
+		}
+		if (filter.searchText() != null) {
+			String pattern = "%" + filter.searchText() + "%";
+			where.append(" AND (LOWER(rc.case_code) LIKE LOWER(?) OR LOWER(rc.description) LIKE LOWER(?) OR LOWER(cc.name) LIKE LOWER(?))");
+			params.add(pattern);
+			params.add(pattern);
+			params.add(pattern);
+		}
 	}
 
 	/**
@@ -398,7 +478,7 @@ public class ReportCaseJdbcRepository {
 			}
 			where.append(JurisdictionMatcher.sqlPredicate("rc", user.jurisdictions().get(i), params));
 		}
-		where.append(")");
+		where.append(')');
 	}
 
 	private static CitizenListFilter buildCitizenListFilter(String subjectLookupKey, PublicCaseStatus publicStatus) {
@@ -413,26 +493,14 @@ public class ReportCaseJdbcRepository {
 			if (!internalStatuses.isEmpty()) {
 				where.append(" AND rc.status IN (");
 				where.append(String.join(", ", internalStatuses.stream().map(s -> "?").toList()));
-				where.append(")");
+				where.append(')');
 				params.addAll(internalStatuses);
 			}
 		}
 		return new CitizenListFilter(params, where.toString());
 	}
 
-	private static String baseSelect() {
-		return """
-				SELECT id, case_code, category_id, description,
-				       occurred_at, reported_at, status,
-				       has_weapon, is_happening_now, has_injured_people,
-				       urgency_score, urgency_level, urgency_status,
-				       province_code, ward_code, address_text,
-				       assigned_unit_id, assigned_officer_id, version, created_at
-				FROM report_cases
-				""";
-	}
-
-	private static String listSelect() {
+	private static String citizenListSelectSql() {
 		return """
 				SELECT rc.id, rc.case_code, rc.category_id, rc.description,
 				       rc.occurred_at, rc.reported_at, rc.status,
@@ -441,6 +509,37 @@ public class ReportCaseJdbcRepository {
 				       rc.province_code, rc.ward_code, rc.address_text,
 				       rc.assigned_unit_id, rc.assigned_officer_id, rc.version, rc.created_at,
 				       cc.code AS category_code, cc.name AS category_name
+				""";
+	}
+
+	private static String listSelectSql() {
+		return """
+				SELECT rc.id, rc.case_code, rc.category_id, rc.description,
+				       rc.occurred_at, rc.reported_at, rc.status,
+				       rc.has_weapon, rc.is_happening_now, rc.has_injured_people,
+				       rc.urgency_score, rc.urgency_level, rc.urgency_status,
+				       rc.province_code, rc.ward_code, rc.address_text,
+				       rc.assigned_unit_id, rc.assigned_officer_id, rc.version, rc.created_at,
+				       cc.code AS category_code, cc.name AS category_name,
+				       au.username AS assigned_officer_username,
+				       pu.name AS assigned_unit_name
+				""";
+	}
+
+	private static String listFromWithAssignmentSql() {
+		return """
+				 FROM report_cases rc
+				 INNER JOIN crime_categories cc ON cc.id = rc.category_id
+				 LEFT JOIN users au ON au.id = rc.assigned_officer_id
+				 LEFT JOIN police_units pu ON pu.id = rc.assigned_unit_id
+				""";
+	}
+
+	private static String citizenListFromSql() {
+		return """
+				 FROM report_cases rc
+				 INNER JOIN citizen_case_links ccl ON ccl.case_id = rc.id
+				 INNER JOIN crime_categories cc ON cc.id = rc.category_id
 				""";
 	}
 
@@ -459,8 +558,8 @@ public class ReportCaseJdbcRepository {
 				(Integer) rs.getObject("urgency_score"),
 				rs.getString("urgency_level"),
 				rs.getString("urgency_status"),
-			rs.getString("province_code"),
-			rs.getString("ward_code"),
+				rs.getString("province_code"),
+				rs.getString("ward_code"),
 				rs.getString("address_text"),
 				rs.getObject("assigned_unit_id", UUID.class),
 				rs.getObject("assigned_officer_id", UUID.class),
@@ -474,20 +573,13 @@ public class ReportCaseJdbcRepository {
 
 	private record OfficerListQuery(List<Object> params, String whereClause) {
 		String fromClause() {
-			return """
-					 FROM report_cases rc
-					 INNER JOIN crime_categories cc ON cc.id = rc.category_id
-					""";
+			return listFromWithAssignmentSql();
 		}
 	}
 
 	private record CitizenListFilter(List<Object> params, String whereClause) {
 		String fromClause() {
-			return """
-					 FROM report_cases rc
-					 INNER JOIN citizen_case_links ccl ON ccl.case_id = rc.id
-					 INNER JOIN crime_categories cc ON cc.id = rc.category_id
-					""";
+			return citizenListFromSql();
 		}
 	}
 

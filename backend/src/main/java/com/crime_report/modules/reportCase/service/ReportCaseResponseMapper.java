@@ -80,7 +80,9 @@ public class ReportCaseResponseMapper {
 				reportCase.isHappeningNow(),
 				reportCase.hasInjuredPeople(),
 				reportCase.assignedUnitId(),
-				reportCase.assignedOfficerId());
+				reportCase.assignedOfficerId(),
+				row.assignedOfficerUsername(),
+				row.assignedUnitName());
 	}
 
 	public InternalReportCaseDetailResponse toInternalDetail(
@@ -107,6 +109,8 @@ public class ReportCaseResponseMapper {
 				toLocation(reportCase),
 				reportCase.assignedUnitId(),
 				reportCase.assignedOfficerId(),
+				row.assignedOfficerUsername(),
+				row.assignedUnitName(),
 				reportCase.version(),
 				evidenceSummary,
 				statusHistory,
