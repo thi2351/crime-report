@@ -1,0 +1,54 @@
+# Crime Report — What the app does
+
+## Core purpose
+
+**Crime Report** is a digital channel for reporting crimes and public-order incidents to the police. Citizens submit structured reports online—crime type, description, time, location, urgency indicators, and optional photo/video evidence—then track progress through a simplified public status.
+
+On the police side, the system manages the **full internal lifecycle** of each case: intake, verification, assignment to units and officers, investigation handoff, and resolution. It scores urgency, routes cases by geography (PostGIS), protects reporter identity through encryption, and keeps an audit trail of status changes.
+
+The app is built as a modular monolith: a React web frontend and a Spring Boot API backed by PostgreSQL, with async jobs for dispatch, evidence reconciliation, and dashboard updates.
+
+---
+
+## Who uses it
+
+| User | Role | What they do |
+|------|------|----------------|
+| **Citizen** | `CITIZEN` | Register, submit reports, upload evidence, view **their own** cases and public status (Received → Under review → In progress → Completed / Rejected). Reporter details can be encrypted; citizens see only what they entered. |
+| **Duty officer** | `DUTY_OFFICER` | Work the **officer queue** for their jurisdiction: list assigned cases, open case detail, update status, upload internal evidence. First line of verification after auto-dispatch. |
+| **Investigator** | `INVESTIGATOR` | Take cases transferred to investigation (`TRANSFERRED_TO_INVESTIGATION`), verify facts, use case locking while working, add evidence with visibility controls. |
+| **Dispatcher** | `DISPATCHER` | Run assignment logic—match cases to on-duty officers/units using the dispatch matrix and ward geography. |
+| **Commander** | `COMMANDER` | Oversight across the force: dashboards, heatmaps, and system-wide visibility (planned / partial). |
+| **Administrator** | `ADMIN` | Manage master data (e.g. crime categories), users, and configuration. |
+| **System workers** | `SYSTEM` (internal) | Background jobs: urgency scoring refinement, auto-dispatch, evidence upload reconciliation, notifications. |
+
+Citizen and officer accounts are separate: a logged-in citizen cannot access internal tools; officers access cases only within their **jurisdiction** (province / district / ward), unless they hold a broader role such as commander or admin.
+
+---
+
+## End-to-end flow (simplified)
+
+```text
+Citizen submits report (+ evidence)
+        ↓
+Case created (internal: NEW) → urgency scored → auto-dispatched to duty officer
+        ↓
+Officer verifies (VERIFYING) → may transfer to investigation unit (TRANSFERRED_TO_INVESTIGATION)
+        ↓
+Investigator works case → resolved (RESOLVED) or marked spam (SPAM)
+        ↓
+Citizen sees mapped public status at each stage
+```
+
+---
+
+## What is in scope today (MVP)
+
+- Citizen report wizard, evidence upload, and “my reports”
+- Internal officer case list and read-only detail (Epic 9)
+- Officer evidence upload with visibility (Epic 9)
+- Auth, roles, permissions, and jurisdiction-based access
+- Auto-dispatch to duty officers; investigator seed data for demo
+- Case status transitions toward investigation (in progress)
+
+Out of scope or later: full commander dashboard, identity-decrypt for privileged roles, mobile apps, and integration with external police case systems.

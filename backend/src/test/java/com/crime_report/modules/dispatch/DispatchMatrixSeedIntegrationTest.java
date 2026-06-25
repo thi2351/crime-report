@@ -39,6 +39,20 @@ class DispatchMatrixSeedIntegrationTest {
 	}
 
 	@Test
+	void ward7948HasFourActiveInvestigatorsByDesk() {
+		Long count = jdbc.queryForObject(
+				"""
+				SELECT COUNT(*) FROM duty_shifts
+				WHERE role_on_duty = 'INVESTIGATOR'
+				  AND ward_code = '7948'
+				  AND starts_at <= CURRENT_TIMESTAMP
+				  AND CURRENT_TIMESTAMP < ends_at
+				""",
+				Long.class);
+		assertThat(count).isGreaterThanOrEqualTo(4L);
+	}
+
+	@Test
 	void ward7948HasAtLeastTwoActiveDutyOfficers() {
 		Long count = jdbc.queryForObject(
 				"""

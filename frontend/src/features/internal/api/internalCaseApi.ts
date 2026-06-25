@@ -50,6 +50,8 @@ export type InternalEvidenceItem = {
   uploadStatus: string;
   fileSize: number;
   uploadExpiresAt: string | null;
+  visibleToCitizen: boolean;
+  uploaderType: string;
 };
 
 export type InternalCaseDetail = {
@@ -117,4 +119,44 @@ export function listInternalCases(
 
 export function getInternalCaseDetail(caseId: string): Promise<InternalCaseDetail> {
   return apiClient<InternalCaseDetail>(`${BASE}/${encodeURIComponent(caseId)}`);
+}
+
+export type PoliceUnitSummary = {
+  id: string;
+  code: string;
+  name: string;
+  unitType: string;
+  provinceCode: string | null;
+  wardCode: string | null;
+};
+
+export type ChangeInternalCaseStatusParams = {
+  toStatus: InternalCaseStatus;
+  assignedUnitId?: string | null;
+  reason?: string | null;
+  version: number;
+  lockToken?: string | null;
+};
+
+export function listInvestigationUnits(params: {
+  provinceCode?: string | null;
+  wardCode?: string | null;
+} = {}): Promise<PoliceUnitSummary[]> {
+  const search = new URLSearchParams();
+  if (params.provinceCode) search.set('provinceCode', params.provinceCode);
+  if (params.wardCode) search.set('wardCode', params.wardCode);
+  const query = search.toString();
+  return apiClient<PoliceUnitSummary[]>(
+    `/api/internal/police-units${query ? `?${query}` : ''}`,
+  );
+}
+
+export function changeInternalCaseStatus(
+  caseId: string,
+  body: ChangeInternalCaseStatusParams,
+): Promise<void> {
+  return apiClient<void>(`${BASE}/${encodeURIComponent(caseId)}/status`, {
+    method: 'PATCH',
+    body,
+  });
 }

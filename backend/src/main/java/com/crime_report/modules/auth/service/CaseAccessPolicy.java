@@ -50,10 +50,30 @@ public class CaseAccessPolicy {
 	}
 
 	/**
+	 * Gate for streaming evidence file content — citizen owner (visible files only) or internal jurisdiction.
+	 */
+	public void requireCanViewEvidenceContent(CurrentUser user, ReportCaseRow caseRow, boolean visibleToCitizen) {
+		if (user.hasRole(RoleCode.CITIZEN)) {
+			if (!visibleToCitizen) {
+				throw Errors.notFound(Errors.EVIDENCE_NOT_FOUND);
+			}
+			requireCaseOwner(user, caseRow.id());
+			return;
+		}
+		requireCanViewInternalCase(user, caseRow);
+	}
+
+	/**
 	 * Gate for internal case detail and evidence download — same jurisdiction rule as {@link #requireJurisdiction}.
 	 */
 	public void requireCanViewInternalCase(CurrentUser user, ReportCaseRow caseRow) {
 		requireJurisdiction(user, caseRow);
+	}
+
+	public void requireAssignedOfficerForTransfer(CurrentUser user, ReportCaseRow caseRow) {
+		if (caseRow.assignedOfficerId() == null || !caseRow.assignedOfficerId().equals(user.id())) {
+			throw Errors.forbidden(Errors.TRANSFER_NOT_ASSIGNED_OFFICER);
+		}
 	}
 
 	/**

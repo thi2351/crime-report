@@ -23,6 +23,9 @@ public final class JurisdictionMatcher {
 			return true;
 		}
 		if ("WARD".equalsIgnoreCase(jurisdiction.scopeLevel())) {
+			if (jurisdiction.wardCode() == null || jurisdiction.wardCode().isBlank()) {
+				return true;
+			}
 			return matchesCode(jurisdiction.wardCode(), wardCode);
 		}
 		return false;
@@ -39,8 +42,12 @@ public final class JurisdictionMatcher {
 			predicate.append(")");
 			return predicate.toString();
 		}
-		predicate.append(" AND ").append(prefix).append("ward_code = ?)");
-		params.add(jurisdiction.wardCode());
+		if (jurisdiction.wardCode() != null && !jurisdiction.wardCode().isBlank()) {
+			predicate.append(" AND ").append(prefix).append("ward_code = ?)");
+			params.add(jurisdiction.wardCode());
+		} else {
+			predicate.append(")");
+		}
 		return predicate.toString();
 	}
 

@@ -70,6 +70,18 @@ public final class Errors {
 	public static final ErrorItem INVALID_INTERNAL_STATUS =
 			new ErrorItem("status", "invalid", "Invalid internal case status.");
 
+	public static final ErrorItem INVALID_STATUS_TRANSITION =
+			new ErrorItem("status", "invalid_transition", "Invalid case status transition.");
+
+	public static final ErrorItem ASSIGNED_UNIT_REQUIRED =
+			new ErrorItem("assignedUnitId", "required", "Investigation unit is required for transfer.");
+
+	public static final ErrorItem POLICE_UNIT_NOT_FOUND =
+			new ErrorItem("assignedUnitId", "not_found", "Police unit not found or inactive.");
+
+	public static final ErrorItem TRANSFER_NOT_ASSIGNED_OFFICER =
+			new ErrorItem("reportCase", "forbidden", "Only the assigned officer may transfer this case.");
+
 	public static final ErrorItem INVALID_URGENCY_LEVEL =
 			new ErrorItem("urgencyLevel", "invalid", "Invalid urgency level.");
 

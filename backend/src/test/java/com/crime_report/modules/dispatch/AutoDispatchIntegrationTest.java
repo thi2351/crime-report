@@ -12,6 +12,7 @@ import com.crime_report.modules.reportCase.business.command.SubmitReportCaseHand
 import com.crime_report.testsupport.CitizenTestFixtures;
 import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -66,6 +67,21 @@ class AutoDispatchIntegrationTest {
 	@Autowired
 	private JdbcTemplate jdbc;
 
+	@BeforeEach
+	void resetDispatchIntegrationCases() {
+		jdbc.update("DELETE FROM case_dispatch_audits");
+		jdbc.update("""
+				DELETE FROM citizen_case_links WHERE case_id IN (
+				    SELECT id FROM report_cases
+				    WHERE description IN ('Auto-dispatch integration test case', 'seed case')
+				)
+				""");
+		jdbc.update("""
+				DELETE FROM report_cases
+				WHERE description IN ('Auto-dispatch integration test case', 'seed case')
+				""");
+	}
+
 	@Test
 	void dispatchAssignsWard7948CaseToOnDutyDutyOfficer() {
 		UUID caseId = submitCase("dispatch.happy", "SOCIAL_ORDER", "12", "7948");
@@ -98,6 +114,7 @@ class AutoDispatchIntegrationTest {
 
 	@Test
 	void wardWithoutOnDutyShiftRemainsUnassigned() {
+		// Ward 524 exists in H2 DVHC (V10); no duty_shifts seeded — equivalent to AC5 ward-without-roster scenario.
 		UUID caseId = submitCase("dispatch.noward", "SOCIAL_ORDER", "12", "524");
 
 		dispatchCaseAssigner.assign(caseId);

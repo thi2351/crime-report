@@ -318,6 +318,25 @@ public class ReportCaseJdbcRepository {
 		}
 	}
 
+	public void transferToInvestigation(UUID caseId, UUID unitId, int expectedVersion) {
+		Instant now = Instant.now();
+		int updated = jdbc.update(
+				"""
+				UPDATE report_cases
+				SET status = ?, assigned_unit_id = ?, assigned_officer_id = NULL, auto_assigned = FALSE,
+				    version = version + 1, updated_at = ?
+				WHERE id = ? AND version = ? AND deleted_at IS NULL
+				""",
+				InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION.name(),
+				unitId,
+				Timestamp.from(now),
+				caseId,
+				expectedVersion);
+		if (updated == 0) {
+			throw Errors.badRequest(Errors.REPORT_CASE_VERSION_CONFLICT);
+		}
+	}
+
 	public int assignAutoDispatch(UUID caseId, UUID officerId, UUID unitId) {
 		return jdbc.update(
 				"""
@@ -343,6 +362,37 @@ public class ReportCaseJdbcRepository {
 				unitId,
 				Timestamp.from(Instant.now()),
 				caseId);
+	}
+
+	public int assignUnitStaff(UUID caseId, UUID officerId, UUID unitId) {
+		return jdbc.update(
+				"""
+				UPDATE report_cases
+				SET assigned_officer_id = ?, assigned_unit_id = ?, auto_assigned = TRUE, updated_at = ?
+				WHERE id = ?
+				  AND status = ?
+				  AND assigned_officer_id IS NULL
+				  AND assigned_unit_id = ?
+				  AND deleted_at IS NULL
+				""",
+				officerId,
+				unitId,
+				Timestamp.from(Instant.now()),
+				caseId,
+				InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION.name(),
+				unitId);
+	}
+
+	public java.util.Optional<String> findCategoryCodeByCaseId(UUID caseId) {
+		var codes = jdbc.query(
+				"""
+				SELECT cc.code FROM report_cases rc
+				INNER JOIN crime_categories cc ON cc.id = rc.category_id
+				WHERE rc.id = ? AND rc.deleted_at IS NULL
+				""",
+				(rs, rowNum) -> rs.getString("code"),
+				caseId);
+		return codes.stream().findFirst();
 	}
 
 	public long countBySubjectLookupKey(String subjectLookupKey, PublicCaseStatus publicStatus) {

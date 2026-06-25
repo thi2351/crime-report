@@ -1,0 +1,306 @@
+package com.crime_report.modules.evidence.business.command;
+
+import com.crime_report.modules.auth.business.command.LoginCommand;
+import com.crime_report.modules.auth.business.command.LoginHandler;
+import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
+import com.crime_report.modules.evidence.business.query.GetEvidenceContentHandler;
+import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
+import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
+import com.crime_report.modules.evidence.service.EvidenceStorageService;
+import com.crime_report.modules.evidence.service.StoredObjectMetadata;
+import com.crime_report.modules.evidence.webModels.EvidenceFileMetadataRequest;
+import com.crime_report.modules.evidence.webModels.InitiateInternalEvidenceUploadRequest;
+import com.crime_report.modules.anonymity.service.StubSubjectLookupKeyDeriver;
+import com.crime_report.modules.auth.business.command.RegisterCitizenHandler;
+import com.crime_report.modules.reportCase.business.command.SubmitReportCaseCommand;
+import com.crime_report.modules.reportCase.business.command.SubmitReportCaseHandler;
+import com.crime_report.modules.reportCase.business.query.GetCitizenReportCaseDetailQueryHandler;
+import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
+import com.crime_report.shared.exception.ValidatorException;
+import com.crime_report.testsupport.CitizenTestFixtures;
+import com.crime_report.testsupport.IntegrationTest;
+import com.crime_report.testsupport.TestSecurityContext;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+
+import java.io.ByteArrayInputStream;
+import java.nio.charset.StandardCharsets;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.when;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@IntegrationTest
+@TestPropertySource(properties = {
+		"spring.datasource.url=jdbc:h2:mem:report_case_test_confirm_internal_evidence;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
+		"app.evidence.storage.mode=local",
+		"app.evidence.storage.local.public-base-url=http://localhost:8080"
+})
+class ConfirmInternalEvidenceUploadIntegrationTest {
+
+	private static final UUID CATEGORY_ID = UUID.fromString("e0000001-0000-4000-8000-000000000001");
+	private static final UUID WARD_UNIT_ID = UUID.fromString("f0000001-0000-4000-8000-000000000001");
+	private static final byte[] TWELVE_BYTE_PDF = "012345678901".getBytes(StandardCharsets.UTF_8);
+
+	@MockitoBean
+	EvidenceStorageService storageService;
+
+	@Autowired
+	private LoginHandler loginHandler;
+
+	@Autowired
+	private InitiateInternalEvidenceUploadHandler initiateHandler;
+
+	@Autowired
+	private ConfirmInternalEvidenceUploadHandler confirmHandler;
+
+	@Autowired
+	private UploadEvidenceContentHandler uploadContentHandler;
+
+	@Autowired
+	private GetEvidenceContentHandler citizenContentHandler;
+
+	@Autowired
+	private RegisterCitizenHandler registerHandler;
+
+	@Autowired
+	private SubmitReportCaseHandler submitHandler;
+
+	@Autowired
+	private GetCitizenReportCaseDetailQueryHandler citizenDetailHandler;
+
+	@Autowired
+	private JwtDecoder jwtDecoder;
+
+	@Autowired
+	private JwtAuthenticationConverter jwtAuthenticationConverter;
+
+	@Autowired
+	private JdbcTemplate jdbc;
+
+	@Autowired
+	private WebApplicationContext webApplicationContext;
+
+	private MockMvc mockMvc;
+	private String officerToken;
+
+	@BeforeEach
+	void setUp() {
+		mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext)
+				.apply(springSecurity())
+				.build();
+
+		when(storageService.buildStorageKey(any(), any(), anyString()))
+				.thenAnswer(inv -> "cases/" + inv.getArgument(0) + "/" + inv.getArgument(1) + "/" + inv.getArgument(2));
+		when(storageService.bucket()).thenReturn("evidence");
+		when(storageService.createPresignedPutUrl(anyString(), anyInt(), any()))
+				.thenAnswer(inv -> "/api/internal/evidences/" + parseEvidenceIdFromKey(inv.getArgument(0)) + "/content");
+		when(storageService.getObjectMetadata(anyString()))
+				.thenAnswer(inv -> Optional.of(new StoredObjectMetadata(TWELVE_BYTE_PDF.length, "application/pdf")));
+		doAnswer(inv -> Optional.of(new com.crime_report.modules.evidence.service.StoredObjectContent(
+				new ByteArrayInputStream(TWELVE_BYTE_PDF),
+				TWELVE_BYTE_PDF.length,
+				"application/pdf"))).when(storageService).openObject(anyString());
+
+		var login = loginHandler.handle(new LoginCommand("officer.demo", "Password123!"));
+		officerToken = login.accessToken();
+		TestSecurityContext.setJwt(jwtDecoder.decode(officerToken), jwtAuthenticationConverter);
+	}
+
+	@Test
+	void initiatePutConfirm_marksInternalEvidenceUploaded() throws Exception {
+		UUID caseId = insertAssignedCase("RC-INT-CONF-001", InternalCaseStatus.VERIFYING);
+
+		var initiate = initiateHandler.handle(caseId, new InitiateInternalEvidenceUploadRequest(
+				false,
+				new EvidenceFileMetadataRequest[] {
+						new EvidenceFileMetadataRequest("report.pdf", "application/pdf", TWELVE_BYTE_PDF.length),
+				}));
+		UUID evidenceId = UUID.fromString(initiate.uploadUrls().get(0).evidenceId());
+
+		mockMvc.perform(put("/api/internal/evidences/" + evidenceId + "/content")
+						.header("Authorization", "Bearer " + officerToken)
+						.contentType(MediaType.APPLICATION_PDF)
+						.content(TWELVE_BYTE_PDF))
+				.andExpect(status().isNoContent());
+
+		TestSecurityContext.setJwt(jwtDecoder.decode(officerToken), jwtAuthenticationConverter);
+		var result = confirmHandler.handle(new ConfirmEvidenceUploadCommand(evidenceId));
+		assertThat(result.uploadStatus()).isEqualTo(EvidenceUploadStatus.Uploaded);
+
+		String status = jdbc.queryForObject(
+				"SELECT upload_status FROM evidence_files WHERE id = ?",
+				String.class,
+				evidenceId);
+		assertThat(status).isEqualTo(EvidenceUploadStatus.Uploaded.name());
+	}
+
+	@Test
+	void initiateRejectedWhenCaseTransferred() {
+		UUID caseId = insertAssignedCase("RC-INT-CONF-002", InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION);
+
+		assertThatThrownBy(() -> initiateHandler.handle(caseId, new InitiateInternalEvidenceUploadRequest(
+				false,
+				new EvidenceFileMetadataRequest[] {
+						new EvidenceFileMetadataRequest("report.pdf", "application/pdf", 4096),
+				})))
+				.isInstanceOf(ValidatorException.class);
+	}
+
+	@Test
+	void confirmEndpoint_returnsJsonBody() throws Exception {
+		UUID caseId = insertAssignedCase("RC-INT-CONF-003", InternalCaseStatus.NEW);
+
+		var initiate = initiateHandler.handle(caseId, new InitiateInternalEvidenceUploadRequest(
+				true,
+				new EvidenceFileMetadataRequest[] {
+						new EvidenceFileMetadataRequest("shared.pdf", "application/pdf", TWELVE_BYTE_PDF.length),
+				}));
+		UUID evidenceId = UUID.fromString(initiate.uploadUrls().get(0).evidenceId());
+
+		TestSecurityContext.setJwt(jwtDecoder.decode(officerToken), jwtAuthenticationConverter);
+		uploadContentHandler.handleInternal(evidenceId, new ByteArrayInputStream(TWELVE_BYTE_PDF), TWELVE_BYTE_PDF.length);
+
+		mockMvc.perform(post("/api/internal/evidences/" + evidenceId + "/confirm-upload")
+						.header("Authorization", "Bearer " + officerToken))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.evidenceId").value(evidenceId.toString()))
+				.andExpect(jsonPath("$.uploadStatus").value("Uploaded"))
+				.andExpect(jsonPath("$.uploadedAt").exists());
+	}
+
+	@Test
+	void citizenVisibility_respectsOfficerUploadFlag() throws Exception {
+		var registered = registerHandler.handle(CitizenTestFixtures.registerCommand(
+				"vis.citizen", "vis.citizen@test.local"));
+		String citizenToken = registered.accessToken();
+		TestSecurityContext.setJwt(jwtDecoder.decode(citizenToken), jwtAuthenticationConverter);
+		UUID citizenId = UUID.fromString(jwtDecoder.decode(citizenToken).getSubject());
+		String lookupKey = new StubSubjectLookupKeyDeriver().compute(citizenId);
+
+		var submitted = submitHandler.handle(new SubmitReportCaseCommand(
+				"SOCIAL_ORDER",
+				"Officer evidence visibility test",
+				null,
+				10.77,
+				106.69,
+				"12",
+				"7948",
+				"123 Test Street",
+				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				List.of(),
+				lookupKey));
+
+		UUID caseId = jdbc.queryForObject(
+				"SELECT id FROM report_cases WHERE case_code = ?",
+				UUID.class,
+				submitted.caseCode());
+		UUID officerId = UUID.fromString(jwtDecoder.decode(officerToken).getSubject());
+		jdbc.update(
+				"""
+				UPDATE report_cases
+				SET status = ?, assigned_officer_id = ?, assigned_unit_id = ?
+				WHERE id = ?
+				""",
+				InternalCaseStatus.VERIFYING.name(),
+				officerId,
+				WARD_UNIT_ID,
+				caseId);
+
+		TestSecurityContext.setJwt(jwtDecoder.decode(officerToken), jwtAuthenticationConverter);
+		var hiddenInitiate = initiateHandler.handle(caseId, new InitiateInternalEvidenceUploadRequest(
+				false,
+				new EvidenceFileMetadataRequest[] {
+						new EvidenceFileMetadataRequest("hidden.pdf", "application/pdf", TWELVE_BYTE_PDF.length),
+				}));
+		UUID hiddenId = UUID.fromString(hiddenInitiate.uploadUrls().get(0).evidenceId());
+		uploadContentHandler.handleInternal(hiddenId, new ByteArrayInputStream(TWELVE_BYTE_PDF), TWELVE_BYTE_PDF.length);
+		confirmHandler.handle(new ConfirmEvidenceUploadCommand(hiddenId));
+
+		TestSecurityContext.setJwt(jwtDecoder.decode(citizenToken), jwtAuthenticationConverter);
+		var detailAfterHidden = citizenDetailHandler.handle(submitted.caseCode());
+		assertThat(detailAfterHidden.evidence()).isEmpty();
+		assertThatThrownBy(() -> citizenContentHandler.handle(hiddenId))
+				.isInstanceOf(ValidatorException.class);
+
+		TestSecurityContext.setJwt(jwtDecoder.decode(officerToken), jwtAuthenticationConverter);
+		var sharedInitiate = initiateHandler.handle(caseId, new InitiateInternalEvidenceUploadRequest(
+				true,
+				new EvidenceFileMetadataRequest[] {
+						new EvidenceFileMetadataRequest("shared.pdf", "application/pdf", TWELVE_BYTE_PDF.length),
+				}));
+		UUID sharedId = UUID.fromString(sharedInitiate.uploadUrls().get(0).evidenceId());
+		uploadContentHandler.handleInternal(sharedId, new ByteArrayInputStream(TWELVE_BYTE_PDF), TWELVE_BYTE_PDF.length);
+		confirmHandler.handle(new ConfirmEvidenceUploadCommand(sharedId));
+
+		TestSecurityContext.setJwt(jwtDecoder.decode(citizenToken), jwtAuthenticationConverter);
+		var detailAfterShared = citizenDetailHandler.handle(submitted.caseCode());
+		assertThat(detailAfterShared.evidence()).hasSize(1);
+		var content = citizenContentHandler.handle(sharedId);
+		assertThat(content.fileName()).isEqualTo("shared.pdf");
+	}
+
+	private static UUID parseEvidenceIdFromKey(String storageKey) {
+		String[] parts = storageKey.split("/");
+		return UUID.fromString(parts[2]);
+	}
+
+	private UUID insertAssignedCase(String caseCode, InternalCaseStatus status) {
+		UUID caseId = UUID.randomUUID();
+		Instant now = Instant.now();
+		jdbc.update(
+				"""
+				INSERT INTO report_cases (
+				    id, case_code, category_id, description, occurred_at, reported_at, status,
+				    has_weapon, is_happening_now, has_injured_people,
+				    urgency_score, urgency_level, urgency_status,
+				    province_code, ward_code, address_text,
+				    assigned_unit_id, version, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				""",
+				caseId,
+				caseCode,
+				CATEGORY_ID,
+				"Internal evidence confirm test",
+				Timestamp.from(now),
+				Timestamp.from(now),
+				status.name(),
+				false,
+				false,
+				false,
+				50,
+				"MEDIUM",
+				"Preliminary",
+				"12",
+				"7948",
+				"123 Demo Street",
+				WARD_UNIT_ID,
+				1,
+				Timestamp.from(now),
+				Timestamp.from(now));
+		return caseId;
+	}
+}

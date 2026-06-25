@@ -309,7 +309,7 @@ export function EvidenceUploadPage() {
               <button
                 type="button"
                 onClick={() => handleRetry(i)}
-                disabled={uploading || skipping}
+                disabled={skipping}
                 className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-[#1E3A5F] hover:underline disabled:opacity-50"
               >
                 <RotateCcw className="h-3 w-3" />
@@ -321,7 +321,7 @@ export function EvidenceUploadPage() {
               <button
                 type="button"
                 onClick={() => handleCancelSlot(i)}
-                disabled={uploading || skipping}
+                disabled={slot.phase === 'uploading' || skipping}
                 className="mt-2 ml-3 inline-flex items-center gap-1 text-xs font-medium text-gray-500 hover:text-red-600 disabled:opacity-50"
               >
                 <X className="h-3 w-3" />
@@ -356,7 +356,7 @@ export function EvidenceUploadPage() {
         <button
           type="button"
           onClick={handleUploadLater}
-          disabled={uploading || skipping}
+          disabled={skipping}
           className="h-12 w-full rounded-md border border-[#D8DEE6] bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
         >
           {skipping ? 'Đang xử lý...' : 'Tải lên sau'}

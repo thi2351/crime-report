@@ -49,4 +49,16 @@ public class CaseDispatchAuditJdbcRepository {
 				caseId);
 		return count == null ? 0 : count;
 	}
+
+	public boolean existsByCaseIdAndReason(UUID caseId, String reason) {
+		Long count = jdbc.queryForObject(
+				"""
+				SELECT COUNT(*) FROM case_dispatch_audits
+				WHERE case_id = ? AND reason = ?
+				""",
+				Long.class,
+				caseId,
+				reason);
+		return count != null && count > 0;
+	}
 }

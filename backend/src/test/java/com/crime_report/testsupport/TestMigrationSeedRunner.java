@@ -25,6 +25,7 @@ public class TestMigrationSeedRunner implements ApplicationRunner {
 	private static final String V8_SEED_SCRIPT = "db/V8__reporter_identity_decrypt_audit_h2.sql";
 	private static final String V11_SEED_SCRIPT = "db/V11__evidence_upload_governance_h2.sql";
 	private static final String V12_SEED_SCRIPT = "db/V12__dispatch_matrix_h2.sql";
+	private static final String V14_SEED_SCRIPT = "db/V14__demo_investigator_shifts_h2.sql";
 
 	private final DataSource dataSource;
 	private final RoleJpaRepository roleRepository;
@@ -47,6 +48,7 @@ public class TestMigrationSeedRunner implements ApplicationRunner {
 		populator.addScript(new ClassPathResource(V8_SEED_SCRIPT));
 		populator.addScript(new ClassPathResource(V11_SEED_SCRIPT));
 		populator.addScript(new ClassPathResource(V12_SEED_SCRIPT));
+		populator.addScript(new ClassPathResource(V14_SEED_SCRIPT));
 		populator.setContinueOnError(false);
 		DatabasePopulatorUtils.execute(populator, dataSource);
 	}

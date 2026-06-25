@@ -102,7 +102,11 @@ public class LocalEvidenceStorageService implements EvidenceStorageService {
 	}
 
 	Path resolveObjectPath(String storageKey) {
-		return basePath.resolve(storageKey.replace('/', java.io.File.separatorChar)).normalize();
+		Path target = basePath.resolve(storageKey.replace('/', java.io.File.separatorChar)).normalize();
+		if (!target.startsWith(basePath)) {
+			throw new IllegalArgumentException("Storage key escapes evidence base path: " + storageKey);
+		}
+		return target;
 	}
 
 	private void ensureBaseDirectory() {

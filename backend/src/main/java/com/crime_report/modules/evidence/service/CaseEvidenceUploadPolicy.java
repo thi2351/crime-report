@@ -4,6 +4,7 @@ import com.crime_report.modules.auth.domain.CurrentUser;
 import com.crime_report.modules.auth.domain.RoleCode;
 import com.crime_report.modules.auth.service.CaseAccessPolicy;
 import com.crime_report.modules.reportCase.docEntities.repository.ReportCaseJdbcRepository;
+import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.modules.reportCase.domain.ReportCaseRow;
 import com.crime_report.shared.exception.Errors;
 import org.springframework.stereotype.Component;
@@ -41,7 +42,15 @@ public class CaseEvidenceUploadPolicy {
 		}
 		caseAccessPolicy.requireJurisdiction(user, caseRow);
 		caseAccessPolicy.requireAssignedCase(user, caseRow);
+		requireVerificationPhase(caseRow);
 		return requireOpenCase(caseRow);
+	}
+
+	private static void requireVerificationPhase(ReportCaseRow caseRow) {
+		InternalCaseStatus status = caseRow.internalStatus();
+		if (status != InternalCaseStatus.NEW && status != InternalCaseStatus.VERIFYING) {
+			throw Errors.badRequest(Errors.CASE_CLOSED_FOR_EVIDENCE);
+		}
 	}
 
 	public void requireInitiator(CurrentUser user, UUID uploadedByUserId) {

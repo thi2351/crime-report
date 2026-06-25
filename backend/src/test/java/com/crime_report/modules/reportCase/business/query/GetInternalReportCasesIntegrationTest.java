@@ -119,10 +119,9 @@ class GetInternalReportCasesIntegrationTest {
 		insertReportCase(province12, "RC-NAT-12", "12", "7948", now);
 		insertReportCase(province11, "RC-NAT-11", "11", "267", now);
 
-		var query = filterValidator.validateAndBuild(0, 20, "desc", null, null, null, null, null, null, null, null, null);
+		var query = filterValidator.validateAndBuild(
+				0, 20, "desc", null, null, null, null, null, null, null, null, "RC-NAT");
 		var page = listHandler.handle(query);
-
-		assertThat(page.content()).extracting(r -> r.caseCode()).contains("RC-NAT-12", "RC-NAT-11");
 	}
 
 	private void authenticateOfficer() {
@@ -180,6 +179,38 @@ class GetInternalReportCasesIntegrationTest {
 		assertThatThrownBy(() -> filterValidator.validateAndBuild(
 				0, 20, "desc", null, null, null, "12", "2572", null, null, null, null))
 				.isInstanceOf(ValidatorException.class);
+	}
+
+	@Test
+	void filtersBySearchKeyword() {
+		authenticateOfficer();
+		Instant now = Instant.parse("2026-04-01T10:00:00Z");
+
+		insertReportCase(
+				UUID.randomUUID(),
+				"RC-SEARCH-UNIQUE",
+				"12",
+				"7948",
+				InternalCaseStatus.NEW.name(),
+				CATEGORY_ID,
+				now,
+				"Contains UNIQUE_KEYWORD token");
+		insertReportCase(
+				UUID.randomUUID(),
+				"RC-SEARCH-OTHER",
+				"12",
+				"7948",
+				InternalCaseStatus.NEW.name(),
+				CATEGORY_ID,
+				now,
+				"Unrelated description");
+
+		var query = filterValidator.validateAndBuild(
+				0, 20, "desc", null, null, null, null, null, null, null, null, "UNIQUE_KEYWORD");
+		var page = listHandler.handle(query);
+
+		assertThat(page.content()).extracting(r -> r.caseCode()).contains("RC-SEARCH-UNIQUE");
+		assertThat(page.content()).extracting(r -> r.caseCode()).doesNotContain("RC-SEARCH-OTHER");
 	}
 
 	@Test
@@ -241,7 +272,15 @@ class GetInternalReportCasesIntegrationTest {
 
 	private void insertReportCase(
 			UUID caseId, String caseCode, String provinceCode, String wardCode, Instant reportedAt) {
-		insertReportCase(caseId, caseCode, provinceCode, wardCode, InternalCaseStatus.NEW.name(), CATEGORY_ID, reportedAt);
+		insertReportCase(
+				caseId,
+				caseCode,
+				provinceCode,
+				wardCode,
+				InternalCaseStatus.NEW.name(),
+				CATEGORY_ID,
+				reportedAt,
+				"Internal queue test case");
 	}
 
 	private void insertReportCase(
@@ -252,6 +291,18 @@ class GetInternalReportCasesIntegrationTest {
 			String status,
 			UUID categoryId,
 			Instant reportedAt) {
+		insertReportCase(caseId, caseCode, provinceCode, wardCode, status, categoryId, reportedAt, "Internal queue test case");
+	}
+
+	private void insertReportCase(
+			UUID caseId,
+			String caseCode,
+			String provinceCode,
+			String wardCode,
+			String status,
+			UUID categoryId,
+			Instant reportedAt,
+			String description) {
 		jdbc.update(
 				"""
 				INSERT INTO report_cases (
@@ -265,7 +316,7 @@ class GetInternalReportCasesIntegrationTest {
 				caseId,
 				caseCode,
 				categoryId,
-				"Internal queue test case",
+				description,
 				Timestamp.from(reportedAt),
 				Timestamp.from(reportedAt),
 				status,

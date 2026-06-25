@@ -9,5 +9,6 @@ public record ChangeCaseStatusCommand(
 		InternalCaseStatus toStatus,
 		String reason,
 		int version,
-		String lockToken) {
+		String lockToken,
+		UUID assignedUnitId) {
 }

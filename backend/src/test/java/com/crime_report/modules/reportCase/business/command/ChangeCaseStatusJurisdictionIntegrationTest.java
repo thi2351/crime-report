@@ -49,7 +49,7 @@ class ChangeCaseStatusJurisdictionIntegrationTest {
 		insertReportCase(caseId, "RC-STATUS-OUT", "11", "267", now);
 
 		var command = new ChangeCaseStatusCommand(
-				caseId, InternalCaseStatus.VERIFYING, "Start verification", 1, null);
+				caseId, InternalCaseStatus.VERIFYING, "Start verification", 1, null, null);
 
 		assertThatThrownBy(() -> changeCaseStatusHandler.handle(command))
 				.isInstanceOf(ValidatorException.class)

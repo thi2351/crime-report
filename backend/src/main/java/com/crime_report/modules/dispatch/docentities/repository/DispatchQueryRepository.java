@@ -50,6 +50,28 @@ public class DispatchQueryRepository {
 		  AND CURRENT_TIMESTAMP < ds.ends_at
 		""";
 
+	private static final String INVESTIGATION_OPEN_CASE_LOAD_PREDICATE = """
+		    WHERE rc.assigned_officer_id = ds.user_id
+		      AND rc.assigned_unit_id = ds.unit_id
+		      AND rc.status = 'TRANSFERRED_TO_INVESTIGATION'
+		      AND rc.deleted_at IS NULL
+		""";
+
+	private static final String ELIGIBLE_INVESTIGATOR_SHIFT_PREDICATE = """
+		WHERE ds.unit_id = ?
+		  AND ds.role_on_duty = 'INVESTIGATOR'
+		  AND ds.starts_at <= CURRENT_TIMESTAMP
+		  AND CURRENT_TIMESTAMP < ds.ends_at
+		""";
+
+	private static final String ELIGIBLE_INVESTIGATOR_SHIFT_DESK_PREDICATE = """
+		WHERE ds.unit_id = ?
+		  AND ds.role_on_duty = 'INVESTIGATOR'
+		  AND ds.desk_type = ?
+		  AND ds.starts_at <= CURRENT_TIMESTAMP
+		  AND CURRENT_TIMESTAMP < ds.ends_at
+		""";
+
 	private final JdbcTemplate jdbc;
 
 	public DispatchQueryRepository(JdbcTemplate jdbcTemplate) {
@@ -69,6 +91,60 @@ public class DispatchQueryRepository {
 			return findEligibleProvinceDutyShiftsH2(provinceCode);
 		}
 		return findEligibleProvinceDutyShiftsPostgres(provinceCode);
+	}
+
+	/**
+	 * On-duty investigators in unit {@code unitId}, with investigation-phase open-case load.
+	 * When {@code deskType} is non-null, filters by desk; caller may retry without desk if empty.
+	 */
+	public List<EligibleDutyShift> findEligibleInvestigatorShifts(UUID unitId, String deskType) {
+		if (usesH2()) {
+			return deskType == null || deskType.isBlank()
+					? findEligibleInvestigatorShiftsH2(unitId, ELIGIBLE_INVESTIGATOR_SHIFT_PREDICATE, unitId)
+					: findEligibleInvestigatorShiftsH2(unitId, ELIGIBLE_INVESTIGATOR_SHIFT_DESK_PREDICATE, unitId, deskType);
+		}
+		return deskType == null || deskType.isBlank()
+				? findEligibleInvestigatorShiftsPostgres(unitId, ELIGIBLE_INVESTIGATOR_SHIFT_PREDICATE, unitId)
+				: findEligibleInvestigatorShiftsPostgres(unitId, ELIGIBLE_INVESTIGATOR_SHIFT_DESK_PREDICATE, unitId, deskType);
+	}
+
+	private List<EligibleDutyShift> findEligibleInvestigatorShiftsPostgres(
+			UUID unitId, String shiftPredicate, Object... shiftParams) {
+		return jdbc.query(
+				"""
+				SELECT ds.id, ds.user_id, ds.unit_id,
+				       COALESCE(load.open_count, 0) AS open_count
+				FROM duty_shifts ds
+				LEFT JOIN LATERAL (
+				    SELECT COUNT(*) AS open_count
+				    FROM report_cases rc
+				"""
+						+ INVESTIGATION_OPEN_CASE_LOAD_PREDICATE
+						+ """
+				) load ON TRUE
+				"""
+						+ shiftPredicate,
+				ROW_MAPPER,
+				shiftParams);
+	}
+
+	private List<EligibleDutyShift> findEligibleInvestigatorShiftsH2(
+			UUID unitId, String shiftPredicate, Object... shiftParams) {
+		return jdbc.query(
+				"""
+				SELECT ds.id, ds.user_id, ds.unit_id,
+				       COALESCE((
+				           SELECT COUNT(*)
+				           FROM report_cases rc
+				"""
+						+ INVESTIGATION_OPEN_CASE_LOAD_PREDICATE
+						+ """
+				       ), 0) AS open_count
+				FROM duty_shifts ds
+				"""
+						+ shiftPredicate,
+				ROW_MAPPER,
+				shiftParams);
 	}
 
 	/** PostgreSQL: LATERAL — count open cases per eligible shift, scoped to shift ward. */

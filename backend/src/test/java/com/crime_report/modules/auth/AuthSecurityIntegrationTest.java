@@ -12,6 +12,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
 
+import java.util.UUID;
+
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -61,6 +63,22 @@ class AuthSecurityIntegrationTest {
 		mockMvc.perform(get("/api/internal/report-cases")
 						.header("Authorization", "Bearer " + login.accessToken()))
 				.andExpect(status().isOk());
+	}
+
+	@Test
+	void unauthenticatedInternalDetailRequestReturns401() throws Exception {
+		mockMvc.perform(get("/api/internal/report-cases/" + UUID.randomUUID()))
+				.andExpect(status().isUnauthorized());
+	}
+
+	@Test
+	void citizenTokenOnInternalDetailRouteReturns403() throws Exception {
+		var registered = registerHandler.handle(CitizenTestFixtures.registerCommand(
+				"security.citizen.detail", "security.citizen.detail@test.local"));
+
+		mockMvc.perform(get("/api/internal/report-cases/" + UUID.randomUUID())
+						.header("Authorization", "Bearer " + registered.accessToken()))
+				.andExpect(status().isForbidden());
 	}
 
 	@Test

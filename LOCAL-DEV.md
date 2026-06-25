@@ -29,6 +29,26 @@ Export the same variables before starting Spring Boot with profile `local`:
 - `JWT_SECRET` (min 32 characters)
 - `ANONYMITY_DEK` (base64, 32 bytes decoded)
 
+**Windows (recommended):** load `infra/.env` automatically:
+
+```powershell
+cd backend
+.\run-local.ps1
+```
+
+Or manually:
+
+```powershell
+Get-Content ..\infra\.env | ForEach-Object {
+  if ($_ -match '^\s*([^#=]+)=(.*)$') { Set-Item -Path "env:$($matches[1].Trim())" -Value $matches[2].Trim() }
+}
+.\mvnw spring-boot:run
+```
+
+Postgres must be listening on `localhost:5432` (start with `cd infra && docker compose up -d postgres redis`).
+
+If you see `Could not resolve placeholder 'ANONYMITY_DEK'`, the env file was not loaded. If you see `Connection to localhost:5432 refused`, start Postgres first.
+
 ## Demo database users
 
 Flyway seeds **bcrypt password hashes** for local/demo accounts. Plaintext passwords are **not** stored in git. Integration tests reference a shared test password in test sources only.

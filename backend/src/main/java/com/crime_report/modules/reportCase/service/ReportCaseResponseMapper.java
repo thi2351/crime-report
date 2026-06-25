@@ -132,7 +132,9 @@ public class ReportCaseResponseMapper {
 				evidence.getMimeType(),
 				evidence.getUploadStatus().name(),
 				evidence.getFileSize(),
-				pendingUploadExpiresAt(evidence));
+				pendingUploadExpiresAt(evidence),
+				evidence.isVisibleToCitizen(),
+				evidence.getUploaderType().name());
 	}
 
 	private static CitizenReportCaseDetailResponse.EvidenceItem toCitizenEvidenceItem(EvidenceFileEntity evidence) {

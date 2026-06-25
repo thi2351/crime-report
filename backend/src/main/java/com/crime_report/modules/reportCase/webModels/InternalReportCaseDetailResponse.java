@@ -35,6 +35,8 @@ public record InternalReportCaseDetailResponse(
 			String mimeType,
 			String uploadStatus,
 			long fileSize,
-			Instant uploadExpiresAt) {
+			Instant uploadExpiresAt,
+			boolean visibleToCitizen,
+			String uploaderType) {
 	}
 }

@@ -13,6 +13,7 @@ import java.nio.file.Path;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class LocalEvidenceStorageServiceTest {
 
@@ -124,6 +125,13 @@ class LocalEvidenceStorageServiceTest {
 		String url = storageService.createPresignedPutUrl(storageKey, 3600, EvidenceUploaderType.INTERNAL);
 
 		assertThat(url).isEqualTo("http://localhost:8080/api/internal/evidences/" + evidenceId + "/content");
+	}
+
+	@Test
+	void resolveObjectPath_rejectsPathTraversal() {
+		assertThatThrownBy(() -> storageService.resolveObjectPath("../../../escape.txt"))
+				.isInstanceOf(IllegalArgumentException.class)
+				.hasMessageContaining("escapes evidence base path");
 	}
 
 	@Test

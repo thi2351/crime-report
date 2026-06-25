@@ -5,7 +5,7 @@ import com.crime_report.modules.evidence.business.command.ConfirmEvidenceUploadC
 import com.crime_report.modules.evidence.business.command.ConfirmEvidenceUploadHandler;
 import com.crime_report.modules.evidence.business.command.InitiateCitizenEvidenceUploadHandler;
 import com.crime_report.modules.evidence.business.command.UploadEvidenceContentHandler;
-import com.crime_report.modules.evidence.business.query.GetCitizenEvidenceContentHandler;
+import com.crime_report.modules.evidence.business.query.GetEvidenceContentHandler;
 import com.crime_report.modules.evidence.webModels.CancelEvidenceUploadResponse;
 import com.crime_report.modules.evidence.webModels.CancelPendingUploadsByCaseCodeRequest;
 import com.crime_report.modules.evidence.webModels.CancelPendingUploadsRequest;
@@ -46,14 +46,14 @@ public class CitizenEvidenceController {
 	private final CancelPendingUploadsHandler cancelPendingUploadsHandler;
 	private final InitiateCitizenEvidenceUploadHandler initiateUploadHandler;
 	private final UploadEvidenceContentHandler uploadContentHandler;
-	private final GetCitizenEvidenceContentHandler getContentHandler;
+	private final GetEvidenceContentHandler getContentHandler;
 
 	public CitizenEvidenceController(
 			ConfirmEvidenceUploadHandler confirmHandler,
 			CancelPendingUploadsHandler cancelPendingUploadsHandler,
 			InitiateCitizenEvidenceUploadHandler initiateUploadHandler,
 			UploadEvidenceContentHandler uploadContentHandler,
-			GetCitizenEvidenceContentHandler getContentHandler) {
+			GetEvidenceContentHandler getContentHandler) {
 		this.confirmHandler = confirmHandler;
 		this.cancelPendingUploadsHandler = cancelPendingUploadsHandler;
 		this.initiateUploadHandler = initiateUploadHandler;
@@ -101,7 +101,7 @@ public class CitizenEvidenceController {
 		return initiateUploadHandler.handle(caseCode, request);
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('report_case:read_own')} — {@link GetCitizenEvidenceContentHandler} */
+	/** PreAuthorize (handler): {@code report_case:read_own or report_case:read} — {@link GetEvidenceContentHandler} */
 	@GetMapping("/{evidenceId}/content")
 	public ResponseEntity<StreamingResponseBody> viewContent(@PathVariable UUID evidenceId) {
 		var result = getContentHandler.handle(evidenceId);

@@ -99,7 +99,8 @@ public class InternalReportCaseController {
 	@PatchMapping("/{caseId}/status")
 	public void changeStatus(@PathVariable UUID caseId, @RequestBody ChangeCaseStatusRequest request) {
 		changeStatusHandler.handle(new ChangeCaseStatusCommand(
-				caseId, request.toStatus(), request.reason(), request.version(), request.lockToken()));
+				caseId, request.toStatus(), request.reason(), request.version(), request.lockToken(),
+				request.assignedUnitId()));
 	}
 
 	/**

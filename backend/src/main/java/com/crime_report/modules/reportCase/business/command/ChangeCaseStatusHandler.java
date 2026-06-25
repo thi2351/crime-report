@@ -7,29 +7,40 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.crime_report.modules.auth.domain.CurrentUser;
 import com.crime_report.modules.auth.domain.RoleCode;
 import com.crime_report.modules.auth.service.CaseAccessPolicy;
 import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.reportCase.docEntities.repository.CaseStatusHistoryJdbcRepository;
+import com.crime_report.modules.reportCase.docEntities.repository.PoliceUnitJdbcRepository;
 import com.crime_report.modules.reportCase.docEntities.repository.ReportCaseJdbcRepository;
 import com.crime_report.modules.reportCase.domain.CaseStatusTransition;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
+import com.crime_report.modules.reportCase.domain.ReportCaseRow;
+import com.crime_report.modules.reportCase.service.PostTransferUnitStaffEnqueuer;
+import com.crime_report.shared.exception.Errors;
 
 @Service
 public class ChangeCaseStatusHandler {
 
 	private final ReportCaseJdbcRepository reportCaseRepository;
 	private final CaseStatusHistoryJdbcRepository caseStatusHistoryRepository;
+	private final PoliceUnitJdbcRepository policeUnitRepository;
+	private final PostTransferUnitStaffEnqueuer postTransferUnitStaffEnqueuer;
 	private final CurrentUserService currentUserService;
 	private final CaseAccessPolicy caseAccessPolicy;
 
 	public ChangeCaseStatusHandler(
 			ReportCaseJdbcRepository reportCaseRepository,
 			CaseStatusHistoryJdbcRepository caseStatusHistoryRepository,
+			PoliceUnitJdbcRepository policeUnitRepository,
+			PostTransferUnitStaffEnqueuer postTransferUnitStaffEnqueuer,
 			CurrentUserService currentUserService,
 			CaseAccessPolicy caseAccessPolicy) {
 		this.reportCaseRepository = reportCaseRepository;
 		this.caseStatusHistoryRepository = caseStatusHistoryRepository;
+		this.policeUnitRepository = policeUnitRepository;
+		this.postTransferUnitStaffEnqueuer = postTransferUnitStaffEnqueuer;
 		this.currentUserService = currentUserService;
 		this.caseAccessPolicy = caseAccessPolicy;
 	}
@@ -41,6 +52,11 @@ public class ChangeCaseStatusHandler {
 		var caseRow = reportCaseRepository.requireById(command.caseId());
 		caseAccessPolicy.requireJurisdiction(user, caseRow);
 
+		if (command.toStatus() == InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION) {
+			handleTransferToInvestigation(user, caseRow, command);
+			return;
+		}
+
 		if (command.toStatus() == InternalCaseStatus.SPAM) {
 			if (!user.hasRole(RoleCode.DUTY_OFFICER)
 					&& !user.hasRole(RoleCode.COMMANDER)
@@ -50,9 +66,29 @@ public class ChangeCaseStatusHandler {
 		}
 
 		InternalCaseStatus fromStatus = caseRow.internalStatus();
-		CaseStatusTransition.validate(fromStatus, command.toStatus());
-		// TODO: verify Redis lock before persisting
+		CaseStatusTransition.validateOrBadRequest(fromStatus, command.toStatus());
 		reportCaseRepository.updateStatus(command.caseId(), command.toStatus(), command.version());
+		insertHistory(user, command, fromStatus);
+	}
+
+	private void handleTransferToInvestigation(
+			CurrentUser user, ReportCaseRow caseRow, ChangeCaseStatusCommand command) {
+		caseAccessPolicy.requireAssignedOfficerForTransfer(user, caseRow);
+		if (command.assignedUnitId() == null) {
+			throw Errors.badRequest(Errors.ASSIGNED_UNIT_REQUIRED);
+		}
+		policeUnitRepository.requireActive(command.assignedUnitId());
+
+		InternalCaseStatus fromStatus = caseRow.internalStatus();
+		CaseStatusTransition.validateOrBadRequest(fromStatus, command.toStatus());
+
+		reportCaseRepository.transferToInvestigation(
+				command.caseId(), command.assignedUnitId(), command.version());
+		insertHistory(user, command, fromStatus);
+		postTransferUnitStaffEnqueuer.enqueueAfterCommit(command.caseId());
+	}
+
+	private void insertHistory(CurrentUser user, ChangeCaseStatusCommand command, InternalCaseStatus fromStatus) {
 		caseStatusHistoryRepository.insert(
 				UUID.randomUUID(),
 				command.caseId(),

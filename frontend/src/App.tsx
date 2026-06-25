@@ -75,8 +75,22 @@ export default function App() {
           </RequireAuth>
         }
       >
-        <Route path="/internal/cases" element={<OfficerCasesPage />} />
-        <Route path="/internal/cases/:caseId" element={<InternalCaseDetailPage />} />
+        <Route
+          path="/internal/cases"
+          element={
+            <RequirePermission permission="report_case:read">
+              <OfficerCasesPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="/internal/cases/:caseId"
+          element={
+            <RequirePermission permission="report_case:read">
+              <InternalCaseDetailPage />
+            </RequirePermission>
+          }
+        />
         <Route
           path="/internal/dashboard"
           element={<CommanderDashboardPlaceholderPage />}

@@ -23,4 +23,14 @@ public final class CaseStatusTransition {
 			throw new IllegalStateException("Invalid transition: " + from + " -> " + to);
 		}
 	}
+
+	public static void validateOrBadRequest(InternalCaseStatus from, InternalCaseStatus to) {
+		try {
+			validate(from, to);
+		}
+		catch (IllegalStateException ex) {
+			throw com.crime_report.shared.exception.Errors.badRequest(
+					com.crime_report.shared.exception.Errors.INVALID_STATUS_TRANSITION);
+		}
+	}
 }

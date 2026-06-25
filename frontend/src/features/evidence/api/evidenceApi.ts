@@ -81,6 +81,15 @@ export async function confirmEvidenceUpload(
   );
 }
 
+export async function confirmInternalEvidenceUpload(
+  evidenceId: string,
+): Promise<ConfirmEvidenceUploadResponse> {
+  return apiClient<ConfirmEvidenceUploadResponse>(
+    `/api/internal/evidences/${encodeURIComponent(evidenceId)}/confirm-upload`,
+    { method: 'POST' },
+  );
+}
+
 export async function cancelEvidenceUpload(
   evidenceId: string,
 ): Promise<CancelEvidenceUploadResponse> {

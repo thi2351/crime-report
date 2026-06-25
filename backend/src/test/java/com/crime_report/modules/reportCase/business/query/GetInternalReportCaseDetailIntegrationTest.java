@@ -123,7 +123,7 @@ class GetInternalReportCaseDetailIntegrationTest {
 	}
 
 	@Test
-	void provinceCommanderViewsInScopeCaseDetail() {
+	void provinceCommanderViewsInScopeCaseDetailWithoutAutoTransition() {
 		authenticate("commander.province.demo");
 
 		UUID caseId = UUID.randomUUID();
@@ -134,6 +134,55 @@ class GetInternalReportCaseDetailIntegrationTest {
 
 		assertThat(detail.caseCode()).isEqualTo("RC-PROV-IN");
 		assertThat(detail.location().wardCode()).isEqualTo("2572");
+		assertThat(detail.status()).isEqualTo(InternalCaseStatus.NEW.name());
+	}
+
+	@Test
+	void assignedOfficerOpeningNewCaseBeginsVerification() {
+		authenticateOfficer();
+
+		UUID caseId = UUID.randomUUID();
+		Instant reportedAt = Instant.parse("2026-04-01T10:00:00Z");
+		insertReportCase(
+				caseId, "RC-OPEN-NEW", "12", "7948", InternalCaseStatus.NEW,
+				WARD_UNIT_ID, OFFICER_DEMO_ID, reportedAt);
+
+		var detail = detailHandler.handle(caseId);
+
+		assertThat(detail.status()).isEqualTo(InternalCaseStatus.VERIFYING.name());
+		assertThat(detail.version()).isEqualTo(2);
+		assertThat(detail.statusHistory()).anySatisfy(entry -> {
+			assertThat(entry.fromStatus()).isEqualTo(InternalCaseStatus.NEW.name());
+			assertThat(entry.toStatus()).isEqualTo(InternalCaseStatus.VERIFYING.name());
+			assertThat(entry.reason()).isEqualTo("Opened for verification");
+		});
+
+		String dbStatus = jdbc.queryForObject(
+				"SELECT status FROM report_cases WHERE id = ?", String.class, caseId);
+		assertThat(dbStatus).isEqualTo(InternalCaseStatus.VERIFYING.name());
+	}
+
+	@Test
+	void secondDetailFetchAfterVerificationIsIdempotent() {
+		authenticateOfficer();
+
+		UUID caseId = UUID.randomUUID();
+		Instant reportedAt = Instant.parse("2026-04-01T10:00:00Z");
+		insertReportCase(
+				caseId, "RC-OPEN-IDEM", "12", "7948", InternalCaseStatus.NEW,
+				WARD_UNIT_ID, OFFICER_DEMO_ID, reportedAt);
+
+		detailHandler.handle(caseId);
+		var second = detailHandler.handle(caseId);
+
+		assertThat(second.status()).isEqualTo(InternalCaseStatus.VERIFYING.name());
+		assertThat(second.version()).isEqualTo(2);
+		Long historyCount = jdbc.queryForObject(
+				"SELECT COUNT(*) FROM case_status_histories WHERE case_id = ? AND to_status = ?",
+				Long.class,
+				caseId,
+				InternalCaseStatus.VERIFYING.name());
+		assertThat(historyCount).isEqualTo(1L);
 	}
 
 	@Test

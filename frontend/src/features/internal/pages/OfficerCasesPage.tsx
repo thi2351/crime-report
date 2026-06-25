@@ -106,6 +106,7 @@ export function OfficerCasesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [retryKey, setRetryKey] = useState(0);
 
   const allowedProvinceCodes = useMemo(() => {
@@ -141,8 +142,21 @@ export function OfficerCasesPage() {
   }, [selectedProvince]);
 
   useEffect(() => {
+    const timer = window.setTimeout(() => setDebouncedQuery(query), 300);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+
+  useEffect(() => {
     setPage(0);
-  }, [queueTab, statusFilter, categoryFilter, provinceFilter, wardFilter, query]);
+  }, [queueTab, statusFilter, categoryFilter, provinceFilter, wardFilter, debouncedQuery]);
+
+  useEffect(() => {
+    function onFocus() {
+      setRetryKey((k) => k + 1);
+    }
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, []);
 
   useEffect(() => {
     if (queueTab === 'mine' && !currentUserId) {
@@ -164,7 +178,7 @@ export function OfficerCasesPage() {
       provinceCode: showLocationFilters && provinceFilter ? provinceFilter : null,
       wardCode: showLocationFilters && wardFilter ? wardFilter : null,
       assignedToMe: queueTab === 'mine',
-      search: query.trim() || null,
+      search: debouncedQuery.trim() || null,
     })
       .then((result) => {
         if (!cancelled) {
@@ -190,10 +204,17 @@ export function OfficerCasesPage() {
     provinceFilter,
     wardFilter,
     showLocationFilters,
-    query,
+    debouncedQuery,
     currentUserId,
     retryKey,
   ]);
+
+  const tabAllLabel =
+    scopeLevel === 'PROVINCE'
+      ? 'Toàn tỉnh'
+      : isNationalScopeLevel(scopeLevel)
+        ? 'Toàn quốc'
+        : COPY.tabAll;
 
   const totalPages = Math.max(1, Math.ceil(totalElements / PAGE_SIZE));
   const canGoPrev = page > 0;
@@ -228,7 +249,7 @@ export function OfficerCasesPage() {
               : 'border-[#D8DEE6] bg-white text-gray-700 hover:border-[#1E3A5F]/40'
           }`}
         >
-          {COPY.tabAll}
+          {tabAllLabel}
         </button>
       </div>
 

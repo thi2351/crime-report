@@ -1,8 +1,11 @@
 package com.crime_report.modules.evidence.controller;
 
+import com.crime_report.modules.evidence.business.command.ConfirmEvidenceUploadCommand;
+import com.crime_report.modules.evidence.business.command.ConfirmInternalEvidenceUploadHandler;
 import com.crime_report.modules.evidence.business.command.InitiateInternalEvidenceUploadHandler;
 import com.crime_report.modules.evidence.business.command.UploadEvidenceContentHandler;
-import com.crime_report.modules.evidence.business.query.GetInternalEvidenceContentHandler;
+import com.crime_report.modules.evidence.business.query.GetEvidenceContentHandler;
+import com.crime_report.modules.evidence.webModels.ConfirmEvidenceUploadResponse;
 import com.crime_report.modules.evidence.webModels.InitiateEvidenceUploadResponse;
 import com.crime_report.modules.evidence.webModels.InitiateInternalEvidenceUploadRequest;
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,14 +33,17 @@ import java.util.UUID;
 public class InternalEvidenceController {
 
 	private final InitiateInternalEvidenceUploadHandler initiateUploadHandler;
+	private final ConfirmInternalEvidenceUploadHandler confirmUploadHandler;
 	private final UploadEvidenceContentHandler uploadContentHandler;
-	private final GetInternalEvidenceContentHandler getContentHandler;
+	private final GetEvidenceContentHandler getContentHandler;
 
 	public InternalEvidenceController(
 			InitiateInternalEvidenceUploadHandler initiateUploadHandler,
+			ConfirmInternalEvidenceUploadHandler confirmUploadHandler,
 			UploadEvidenceContentHandler uploadContentHandler,
-			GetInternalEvidenceContentHandler getContentHandler) {
+			GetEvidenceContentHandler getContentHandler) {
 		this.initiateUploadHandler = initiateUploadHandler;
+		this.confirmUploadHandler = confirmUploadHandler;
 		this.uploadContentHandler = uploadContentHandler;
 		this.getContentHandler = getContentHandler;
 	}
@@ -50,7 +56,7 @@ public class InternalEvidenceController {
 		return initiateUploadHandler.handle(caseId, request);
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('report_case:read')} — {@link GetInternalEvidenceContentHandler} */
+	/** PreAuthorize (handler): {@code report_case:read_own or report_case:read} — {@link GetEvidenceContentHandler} */
 	@GetMapping("/{evidenceId}/content")
 	public ResponseEntity<StreamingResponseBody> viewContent(@PathVariable UUID evidenceId) {
 		var result = getContentHandler.handle(evidenceId);
@@ -70,6 +76,13 @@ public class InternalEvidenceController {
 						in.transferTo(out);
 					}
 				});
+	}
+
+	/** PreAuthorize (handler): {@code hasAuthority('evidence:upload_assigned')} */
+	@PostMapping("/{evidenceId}/confirm-upload")
+	public ConfirmEvidenceUploadResponse confirmUpload(@PathVariable UUID evidenceId) {
+		return ConfirmEvidenceUploadResponse.from(
+				confirmUploadHandler.handle(new ConfirmEvidenceUploadCommand(evidenceId)));
 	}
 
 	/** Authenticated PUT — JWT required; {@link UploadEvidenceContentHandler#handleInternal} */
