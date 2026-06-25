@@ -4,6 +4,8 @@ package com.crime_report.modules.reportCase.domain;
 public enum InternalCaseStatus {
 	NEW,
 	VERIFYING,
+	/** Officer-initiated unit transfer/escalate awaiting target acceptance (story 10.12). */
+	WAITING_FOR_TRANSFER,
 	TRANSFERRED_TO_INVESTIGATION,
 	RESOLVED,
 	SPAM;

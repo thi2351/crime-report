@@ -383,6 +383,26 @@ public class ReportCaseJdbcRepository {
 				unitId);
 	}
 
+	public void applyRoutingFromUnit(UUID caseId, UUID unitId, String wardCode, InternalCaseStatus status) {
+		Instant now = Instant.now();
+		int updated = jdbc.update(
+				"""
+				UPDATE report_cases
+				SET assigned_unit_id = ?, ward_code = ?, assigned_officer_id = NULL,
+				    status = ?, version = version + 1, updated_at = ?
+				WHERE id = ? AND status = ? AND deleted_at IS NULL
+				""",
+				unitId,
+				wardCode,
+				status.name(),
+				Timestamp.from(now),
+				caseId,
+				InternalCaseStatus.WAITING_FOR_TRANSFER.name());
+		if (updated == 0) {
+			throw Errors.badRequest(Errors.ROUTING_INVALID_STATUS);
+		}
+	}
+
 	public java.util.Optional<String> findCategoryCodeByCaseId(UUID caseId) {
 		var codes = jdbc.query(
 				"""

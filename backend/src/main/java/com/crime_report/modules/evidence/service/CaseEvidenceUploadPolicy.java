@@ -48,7 +48,9 @@ public class CaseEvidenceUploadPolicy {
 
 	private static void requireVerificationPhase(ReportCaseRow caseRow) {
 		InternalCaseStatus status = caseRow.internalStatus();
-		if (status != InternalCaseStatus.NEW && status != InternalCaseStatus.VERIFYING) {
+		if (status != InternalCaseStatus.NEW
+				&& status != InternalCaseStatus.VERIFYING
+				&& status != InternalCaseStatus.WAITING_FOR_TRANSFER) {
 			throw Errors.badRequest(Errors.CASE_CLOSED_FOR_EVIDENCE);
 		}
 	}

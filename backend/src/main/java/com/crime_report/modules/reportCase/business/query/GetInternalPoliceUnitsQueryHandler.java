@@ -38,7 +38,7 @@ public class GetInternalPoliceUnitsQueryHandler {
 		CurrentUser user = currentUserService.requireCurrentUser();
 		var filter = locationFilterPolicy.validateAndNormalize(user, provinceCode, wardCode);
 		List<PoliceUnitRow> units = resolveUnits(user, filter.provinceCode(), filter.wardCode());
-		return units.stream().map(this::toResponse).toList();
+		return units.stream().map(PoliceUnitSummaryResponse::from).toList();
 	}
 
 	private List<PoliceUnitRow> resolveUnits(CurrentUser user, String provinceCode, String wardCode) {
@@ -64,10 +64,5 @@ public class GetInternalPoliceUnitsQueryHandler {
 			}
 		}
 		return new ArrayList<>(merged.values());
-	}
-
-	private PoliceUnitSummaryResponse toResponse(PoliceUnitRow row) {
-		return new PoliceUnitSummaryResponse(
-				row.id(), row.code(), row.name(), row.unitType(), row.provinceCode(), row.wardCode());
 	}
 }

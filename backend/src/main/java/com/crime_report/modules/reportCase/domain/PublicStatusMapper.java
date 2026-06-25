@@ -8,7 +8,7 @@ public final class PublicStatusMapper {
 	public static PublicCaseStatus toPublic(InternalCaseStatus internal) {
 		return switch (internal) {
 			case NEW -> PublicCaseStatus.RECEIVED;
-			case VERIFYING -> PublicCaseStatus.UNDER_REVIEW;
+			case VERIFYING, WAITING_FOR_TRANSFER -> PublicCaseStatus.UNDER_REVIEW;
 			case TRANSFERRED_TO_INVESTIGATION -> PublicCaseStatus.IN_PROGRESS;
 			case RESOLVED -> PublicCaseStatus.COMPLETED;
 			case SPAM -> PublicCaseStatus.REJECTED;
@@ -25,7 +25,8 @@ public final class PublicStatusMapper {
 	public static java.util.Set<InternalCaseStatus> internalStatuses(PublicCaseStatus publicStatus) {
 		return switch (publicStatus) {
 			case RECEIVED -> java.util.EnumSet.of(InternalCaseStatus.NEW);
-			case UNDER_REVIEW -> java.util.EnumSet.of(InternalCaseStatus.VERIFYING);
+			case UNDER_REVIEW -> java.util.EnumSet.of(
+					InternalCaseStatus.VERIFYING, InternalCaseStatus.WAITING_FOR_TRANSFER);
 			case IN_PROGRESS -> java.util.EnumSet.of(InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION);
 			case COMPLETED -> java.util.EnumSet.of(InternalCaseStatus.RESOLVED);
 			case REJECTED -> java.util.EnumSet.of(InternalCaseStatus.SPAM);

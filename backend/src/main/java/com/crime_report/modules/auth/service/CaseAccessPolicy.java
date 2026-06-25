@@ -7,8 +7,10 @@ import org.springframework.stereotype.Component;
 import com.crime_report.modules.anonymity.service.SubjectLookupKeyDeriver;
 import com.crime_report.modules.auth.domain.CurrentUser;
 import com.crime_report.modules.auth.domain.RoleCode;
+import com.crime_report.modules.reportCase.docEntities.repository.CaseRoutingRequestJdbcRepository;
 import com.crime_report.modules.reportCase.docEntities.repository.CitizenCaseLinkJdbcRepository;
 import com.crime_report.modules.reportCase.domain.ReportCaseRow;
+import com.crime_report.modules.reportCase.service.CaseRoutingPolicy;
 import com.crime_report.shared.exception.Errors;
 
 @Component
@@ -16,12 +18,18 @@ public class CaseAccessPolicy {
 
 	private final CitizenCaseLinkJdbcRepository citizenCaseLinkRepository;
 	private final SubjectLookupKeyDeriver subjectLookupKeyDeriver;
+	private final CaseRoutingRequestJdbcRepository routingRequestRepository;
+	private final CaseRoutingPolicy routingPolicy;
 
 	public CaseAccessPolicy(
 			CitizenCaseLinkJdbcRepository citizenCaseLinkRepository,
-			SubjectLookupKeyDeriver subjectLookupKeyDeriver) {
+			SubjectLookupKeyDeriver subjectLookupKeyDeriver,
+			CaseRoutingRequestJdbcRepository routingRequestRepository,
+			CaseRoutingPolicy routingPolicy) {
 		this.citizenCaseLinkRepository = citizenCaseLinkRepository;
 		this.subjectLookupKeyDeriver = subjectLookupKeyDeriver;
+		this.routingRequestRepository = routingRequestRepository;
+		this.routingPolicy = routingPolicy;
 	}
 
 	public void requireCaseOwner(CurrentUser user, UUID caseId) {
@@ -64,9 +72,15 @@ public class CaseAccessPolicy {
 	}
 
 	/**
-	 * Gate for internal case detail and evidence download — same jurisdiction rule as {@link #requireJurisdiction}.
+	 * Gate for internal case detail and evidence download.
+	 * While routing is pending, the producer ward keeps normal jurisdiction access; the target unit
+	 * may also view the case before acceptance (e.g. ward not updated yet on escalate inbox).
 	 */
 	public void requireCanViewInternalCase(CurrentUser user, ReportCaseRow caseRow) {
+		var pending = routingRequestRepository.findPendingByCaseId(caseRow.id()).orElse(null);
+		if (pending != null && routingPolicy.isTargetUnit(user, pending)) {
+			return;
+		}
 		requireJurisdiction(user, caseRow);
 	}
 

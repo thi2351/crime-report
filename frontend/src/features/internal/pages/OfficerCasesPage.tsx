@@ -5,8 +5,12 @@ import { useAuth } from '@/features/auth/AuthProvider';
 import { getAccessTokenSubject as getUserIdFromJwt, getJwtJurisdictions, isNationalScopeLevel } from '@/features/auth/jwtUtils';
 import {
   listInternalCases,
+  listPendingRoutingRequests,
+  acceptRoutingRequest,
+  rejectRoutingRequest,
   type InternalCaseStatus,
   type InternalCaseSummary,
+  type PendingRoutingRequest,
 } from '@/features/internal/api/internalCaseApi';
 import { listPublicCategories, type PublicCategory } from '@/features/report-case/api/reportCaseApi';
 import { listProvinces, listWards, type ProvinceItem, type WardItem } from '@/features/report-case/api/locationApi';
@@ -19,18 +23,26 @@ import {
   urgencyLabel,
 } from '@/features/internal/internalCaseUi';
 
-type QueueTab = 'mine' | 'all';
+type QueueTab = 'mine' | 'all' | 'pending';
 
 const COPY = {
   title: 'Hàng đợi vụ việc',
   subtitle: 'Vụ việc auto-dispatch trong phạm vi phường trực ban của bạn',
   tabMine: 'Gán cho tôi',
   tabAll: 'Toàn phường',
+  tabPending: 'Chờ tiếp nhận',
   searchPlaceholder: 'Tìm theo mã, danh mục hoặc mô tả...',
   loadError: 'Không thể tải hàng đợi vụ việc. Vui lòng thử lại.',
   retry: 'Thử lại',
   emptyMine: 'Chưa có vụ việc nào được gán cho bạn.',
   emptyAll: 'Không có vụ việc trong phạm vi phường.',
+  emptyPending: 'Không có yêu cầu chuyển phạm vi đang chờ.',
+  routingAccept: 'Tiếp nhận',
+  routingReject: 'Từ chối',
+  routingFromUnit: 'Từ',
+  routingToUnit: 'Sang',
+  routingEscalate: 'Chuyển cấp tỉnh',
+  routingActionError: 'Không thể xử lý yêu cầu. Thử lại.',
   identityError: 'Không xác định được tài khoản. Vui lòng đăng nhập lại.',
   badgeMine: 'Của tôi',
   badgeUnassigned: 'Chưa phân công',
@@ -51,6 +63,7 @@ const STATUS_OPTIONS: Array<{ label: string; value: InternalCaseStatus | '' }> =
   { label: COPY.filterAll, value: '' },
   { label: internalStatusLabel('NEW'), value: 'NEW' },
   { label: internalStatusLabel('VERIFYING'), value: 'VERIFYING' },
+  { label: internalStatusLabel('WAITING_FOR_TRANSFER'), value: 'WAITING_FOR_TRANSFER' },
   { label: internalStatusLabel('TRANSFERRED_TO_INVESTIGATION'), value: 'TRANSFERRED_TO_INVESTIGATION' },
   { label: internalStatusLabel('RESOLVED'), value: 'RESOLVED' },
   { label: internalStatusLabel('SPAM'), value: 'SPAM' },
@@ -102,9 +115,11 @@ export function OfficerCasesPage() {
   const [provinces, setProvinces] = useState<ProvinceItem[]>([]);
   const [wards, setWards] = useState<WardItem[]>([]);
   const [cases, setCases] = useState<InternalCaseSummary[]>([]);
+  const [pendingRouting, setPendingRouting] = useState<PendingRoutingRequest[]>([]);
   const [totalElements, setTotalElements] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [routingActionId, setRoutingActionId] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [retryKey, setRetryKey] = useState(0);
@@ -159,6 +174,28 @@ export function OfficerCasesPage() {
   }, []);
 
   useEffect(() => {
+    if (queueTab === 'pending') {
+      let cancelled = false;
+      setLoading(true);
+      setError(null);
+      listPendingRoutingRequests()
+        .then((items) => {
+          if (!cancelled) {
+            setPendingRouting(items);
+            setLoading(false);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) {
+            setError(COPY.loadError);
+            setLoading(false);
+          }
+        });
+      return () => {
+        cancelled = true;
+      };
+    }
+
     if (queueTab === 'mine' && !currentUserId) {
       setCases([]);
       setTotalElements(0);
@@ -251,8 +288,20 @@ export function OfficerCasesPage() {
         >
           {tabAllLabel}
         </button>
+        <button
+          type="button"
+          onClick={() => setQueueTab('pending')}
+          className={`rounded-md border px-3 py-2 text-sm font-medium transition-colors ${
+            queueTab === 'pending'
+              ? 'border-[#1E3A5F] bg-[#1E3A5F] text-white'
+              : 'border-[#D8DEE6] bg-white text-gray-700 hover:border-[#1E3A5F]/40'
+          }`}
+        >
+          {COPY.tabPending}
+        </button>
       </div>
 
+      {queueTab !== 'pending' && (
       <div className="grid gap-3 sm:grid-cols-2">
         <label className="block space-y-1">
           <span className="text-xs font-medium text-gray-600">{COPY.filterCategory}</span>
@@ -314,7 +363,9 @@ export function OfficerCasesPage() {
           </>
         )}
       </div>
+      )}
 
+      {queueTab !== 'pending' && (
       <div className="relative">
         <Search className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
         <input
@@ -325,6 +376,7 @@ export function OfficerCasesPage() {
           className="w-full rounded-md border border-[#D8DEE6] bg-white pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F] focus:border-transparent"
         />
       </div>
+      )}
 
       {loading ? (
         <div className="space-y-2">
@@ -342,6 +394,65 @@ export function OfficerCasesPage() {
             {COPY.retry}
           </button>
         </div>
+      ) : queueTab === 'pending' ? (
+        pendingRouting.length === 0 ? (
+        <div className="rounded-lg border border-[#D8DEE6] bg-white p-10 text-center">
+          <FileText className="mx-auto mb-3 h-10 w-10 text-gray-300" />
+          <p className="text-sm text-gray-500">{COPY.emptyPending}</p>
+        </div>
+        ) : (
+        <div className="space-y-2">
+          {pendingRouting.map((item) => (
+            <div
+              key={item.routingRequestId}
+              className="rounded-lg border border-[#D8DEE6] bg-white p-4 space-y-3"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-xs font-semibold text-[#1E3A5F]">{item.caseCode}</span>
+                <span className="text-xs text-gray-600">
+                  {item.routingType === 'ESCALATE'
+                    ? `${COPY.routingEscalate}: ${item.fromUnitName} → ${item.toUnitName}`
+                    : `${COPY.routingFromUnit} ${item.fromUnitName} → ${COPY.routingToUnit} ${item.toUnitName}`}
+                </span>
+              </div>
+              <p className="text-sm text-gray-700">{item.reason}</p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  disabled={routingActionId === item.routingRequestId}
+                  className="rounded bg-[#1E3A5F] px-3 py-1.5 text-sm text-white hover:bg-[#152d4a] disabled:opacity-50"
+                  onClick={() => {
+                    if (routingActionId) return;
+                    setRoutingActionId(item.routingRequestId);
+                    void acceptRoutingRequest(item.routingRequestId)
+                      .then(() => setRetryKey((k) => k + 1))
+                      .catch(() => setError(COPY.routingActionError))
+                      .finally(() => setRoutingActionId(null));
+                  }}
+                >
+                  {COPY.routingAccept}
+                </button>
+                <button
+                  type="button"
+                  disabled={routingActionId === item.routingRequestId}
+                  className="rounded border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
+                  onClick={() => {
+                    if (routingActionId) return;
+                    if (!window.confirm('Từ chối yêu cầu chuyển phạm vi?')) return;
+                    setRoutingActionId(item.routingRequestId);
+                    void rejectRoutingRequest(item.routingRequestId)
+                      .then(() => setRetryKey((k) => k + 1))
+                      .catch(() => setError(COPY.routingActionError))
+                      .finally(() => setRoutingActionId(null));
+                  }}
+                >
+                  {COPY.routingReject}
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+        )
       ) : cases.length === 0 ? (
         <div className="rounded-lg border border-[#D8DEE6] bg-white p-10 text-center">
           <FileText className="mx-auto mb-3 h-10 w-10 text-gray-300" />
@@ -427,7 +538,7 @@ export function OfficerCasesPage() {
         </div>
       )}
 
-      {!loading && !error && cases.length > 0 && (
+      {!loading && !error && queueTab !== 'pending' && cases.length > 0 && (
         <div className="flex flex-col items-center gap-2 sm:flex-row sm:justify-between">
           <p className="text-xs text-gray-400">
             Hiển thị {cases.length} / {totalElements} {COPY.showingCases}

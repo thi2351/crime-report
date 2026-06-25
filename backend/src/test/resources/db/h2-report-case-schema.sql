@@ -96,3 +96,23 @@ CREATE TABLE IF NOT EXISTS case_dispatch_audits (
 );
 
 CREATE INDEX IF NOT EXISTS idx_case_dispatch_audits_case_id ON case_dispatch_audits(case_id);
+
+CREATE TABLE IF NOT EXISTS case_routing_requests (
+    id UUID PRIMARY KEY,
+    case_id UUID NOT NULL,
+    routing_type VARCHAR(50) NOT NULL,
+    status VARCHAR(50) NOT NULL,
+    from_unit_id UUID NOT NULL,
+    to_unit_id UUID NOT NULL,
+    initiated_by_user_id UUID NOT NULL,
+    reason VARCHAR(2000) NOT NULL,
+    case_status_before VARCHAR(50) NOT NULL,
+    resolved_by_user_id UUID,
+    resolved_at TIMESTAMP,
+    resolved_reason VARCHAR(2000),
+    created_at TIMESTAMP NOT NULL
+);
+
+-- H2 does not support PostgreSQL-style partial unique indexes (WHERE status = 'PENDING').
+-- Duplicate pending rows are prevented by application checks + InitiateCaseRoutingRequestHandler conflict mapping.
+CREATE INDEX IF NOT EXISTS idx_case_routing_requests_status ON case_routing_requests (status, created_at DESC);

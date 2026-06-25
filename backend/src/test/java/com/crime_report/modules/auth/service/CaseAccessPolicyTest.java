@@ -30,6 +30,12 @@ class CaseAccessPolicyTest {
 	@Mock
 	private CitizenCaseLinkJdbcRepository citizenCaseLinkRepository;
 
+	@Mock
+	private com.crime_report.modules.reportCase.docEntities.repository.CaseRoutingRequestJdbcRepository routingRequestRepository;
+
+	@Mock
+	private com.crime_report.modules.reportCase.service.CaseRoutingPolicy routingPolicy;
+
 	@Spy
 	private StubSubjectLookupKeyDeriver subjectLookupKeyDeriver = new StubSubjectLookupKeyDeriver();
 

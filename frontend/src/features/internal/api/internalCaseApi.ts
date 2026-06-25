@@ -4,6 +4,7 @@ import type { PageResponse } from '@/features/report-case/api/reportCaseApi';
 export type InternalCaseStatus =
   | 'NEW'
   | 'VERIFYING'
+  | 'WAITING_FOR_TRANSFER'
   | 'TRANSFERRED_TO_INVESTIGATION'
   | 'RESOLVED'
   | 'SPAM';
@@ -158,5 +159,67 @@ export function changeInternalCaseStatus(
   return apiClient<void>(`${BASE}/${encodeURIComponent(caseId)}/status`, {
     method: 'PATCH',
     body,
+  });
+}
+
+export type RoutingType = 'TRANSFER' | 'ESCALATE';
+
+export type RoutingTargetOption = {
+  unit: PoliceUnitSummary;
+  routingType: RoutingType;
+};
+
+export type PendingRoutingRequest = {
+  routingRequestId: string;
+  caseId: string;
+  caseCode: string;
+  routingType: RoutingType;
+  fromUnitId: string;
+  toUnitId: string;
+  fromUnitName: string;
+  toUnitName: string;
+  reason: string;
+  initiatedAt: string;
+};
+
+export type RoutingTargetUnits = {
+  targets: RoutingTargetOption[];
+};
+
+export function getRoutingTargetUnits(caseId: string): Promise<RoutingTargetUnits> {
+  return apiClient<RoutingTargetUnits>(
+    `${BASE}/${encodeURIComponent(caseId)}/routing-target-units`,
+  );
+}
+
+export function initiateCaseRouting(
+  caseId: string,
+  body: {
+    targetUnitId: string;
+    reason: string;
+    version: number;
+  },
+): Promise<{ routingRequestId: string }> {
+  return apiClient<{ routingRequestId: string }>(
+    `${BASE}/${encodeURIComponent(caseId)}/routing-requests`,
+    { method: 'POST', body },
+  );
+}
+
+export function listPendingRoutingRequests(): Promise<PendingRoutingRequest[]> {
+  return apiClient<PendingRoutingRequest[]>('/api/internal/routing-requests?status=PENDING');
+}
+
+export function acceptRoutingRequest(routingRequestId: string): Promise<void> {
+  return apiClient<void>(`/api/internal/routing-requests/${encodeURIComponent(routingRequestId)}/accept`, {
+    method: 'POST',
+    body: {},
+  });
+}
+
+export function rejectRoutingRequest(routingRequestId: string, reason?: string): Promise<void> {
+  return apiClient<void>(`/api/internal/routing-requests/${encodeURIComponent(routingRequestId)}/reject`, {
+    method: 'POST',
+    body: reason ? { reason } : {},
   });
 }

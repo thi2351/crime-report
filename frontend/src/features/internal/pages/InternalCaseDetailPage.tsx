@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, MapPin, Calendar, Clock, Paperclip, ExternalLink, UserCheck, Upload, Loader2, AlertCircle } from 'lucide-react';
 import { getAccessTokenSubject as getUserIdFromJwt } from '@/features/auth/jwtUtils';
 import { getStoredUser } from '@/features/auth/authStorage';
-import { getInternalCaseDetail, listInvestigationUnits, changeInternalCaseStatus, type InternalCaseDetail, type InternalEvidenceItem, type PoliceUnitSummary } from '@/features/internal/api/internalCaseApi';
+import { getInternalCaseDetail, listInvestigationUnits, changeInternalCaseStatus, initiateCaseRouting, getRoutingTargetUnits, type InternalCaseDetail, type InternalEvidenceItem, type PoliceUnitSummary, type RoutingTargetOption } from '@/features/internal/api/internalCaseApi';
 import { initiateInternalEvidenceUpload, uploadInternalEvidenceContent } from '@/features/internal/api/internalEvidenceApi';
 import { fetchEvidenceBlob } from '@/features/evidence/api/evidenceApi';
 import { resolveLocationLabels } from '@/features/report-case/api/locationApi';
@@ -48,6 +48,15 @@ const COPY = {
   transferNotAssigned: 'Chỉ cán bộ được gán mới có thể chuyển vụ việc này.',
   transferLoadingUnits: 'Đang tải danh sách đơn vị...',
   transferSelectUnit: 'Chọn đơn vị điều tra',
+  routingSectionTitle: 'Điều chỉnh phạm vi',
+  routingUnitLabel: 'Chuyển sang đơn vị',
+  routingReasonLabel: 'Lý do',
+  routingSubmit: 'Gửi yêu cầu',
+  routingTargetTransfer: 'Chuyển đơn vị',
+  routingTargetEscalate: 'Chuyển cấp tỉnh',
+  routingSuccess: 'Đã gửi yêu cầu điều chỉnh phạm vi',
+  routingError: 'Không thể gửi yêu cầu. Thử lại.',
+  routingLoadingUnits: 'Đang tải danh sách đơn vị...',
   viewEvidence: 'Xem',
   imageLoadError: 'Không thể tải ảnh',
   fileOpenError: 'Không thể mở tệp',
@@ -179,6 +188,140 @@ function canTransferToInvestigation(detail: InternalCaseDetail, currentUserId: s
   if (detail.assignedOfficerId !== currentUserId) return false;
   if (detail.status !== 'VERIFYING') return false;
   return getStoredUser()?.permissions?.includes('report_case:change_status') ?? false;
+}
+
+function canAdjustRouting(detail: InternalCaseDetail, currentUserId: string | null): boolean {
+  if (!currentUserId || !detail.assignedOfficerId) return false;
+  if (detail.assignedOfficerId !== currentUserId) return false;
+  if (detail.status === 'WAITING_FOR_TRANSFER') return false;
+  if (detail.status !== 'VERIFYING' && detail.status !== 'TRANSFERRED_TO_INVESTIGATION') return false;
+  return getStoredUser()?.permissions?.includes('report_case:change_status') ?? false;
+}
+
+function RoutingAdjustmentPanel({
+  caseId,
+  detail,
+  onRouted,
+}: {
+  caseId: string;
+  detail: InternalCaseDetail;
+  onRouted: () => void;
+}) {
+  const [targets, setTargets] = useState<RoutingTargetOption[]>([]);
+  const [unitsLoading, setUnitsLoading] = useState(true);
+  const [targetUnitId, setTargetUnitId] = useState('');
+  const [reason, setReason] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    setUnitsLoading(true);
+    getRoutingTargetUnits(caseId)
+      .then((response) => {
+        if (!cancelled) {
+          setTargets(response.targets);
+          if (response.targets.length > 0) {
+            setTargetUnitId(response.targets[0].unit.id);
+          }
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setError(COPY.routingError);
+      })
+      .finally(() => {
+        if (!cancelled) setUnitsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [caseId]);
+
+  const selectedTarget = targets.find((t) => t.unit.id === targetUnitId);
+
+  async function submit() {
+    if (submitting || !targetUnitId) return;
+    setError(null);
+    setSuccess(null);
+    setSubmitting(true);
+    try {
+      await initiateCaseRouting(caseId, {
+        targetUnitId,
+        reason:
+          reason.trim()
+          || (selectedTarget?.routingType === 'ESCALATE'
+            ? COPY.routingTargetEscalate
+            : COPY.routingTargetTransfer),
+        version: detail.version,
+      });
+      setSuccess(COPY.routingSuccess);
+      onRouted();
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 403) {
+        setError(COPY.transferNotAssigned);
+      } else {
+        setError(COPY.routingError);
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <section className="rounded-lg border border-[#D8DEE6] bg-white p-4 space-y-3">
+      <h2 className="text-sm font-semibold text-[#1E3A5F]">{COPY.routingSectionTitle}</h2>
+      <label className="block text-sm space-y-1">
+        <span className="text-gray-600">{COPY.routingReasonLabel}</span>
+        <textarea
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          rows={2}
+          className="w-full rounded border border-[#D8DEE6] px-3 py-2 text-sm"
+          disabled={submitting}
+        />
+      </label>
+      {unitsLoading ? (
+        <p className="text-sm text-gray-500">{COPY.routingLoadingUnits}</p>
+      ) : (
+        <label className="block text-sm space-y-1">
+          <span className="text-gray-600">{COPY.routingUnitLabel}</span>
+          <select
+            value={targetUnitId}
+            onChange={(e) => setTargetUnitId(e.target.value)}
+            disabled={submitting || targets.length === 0}
+            className="w-full rounded border border-[#D8DEE6] px-3 py-2 text-sm"
+          >
+            {targets.length === 0 && <option value="">—</option>}
+            {targets.map((target) => (
+              <option key={target.unit.id} value={target.unit.id}>
+                {target.unit.name}
+                {target.routingType === 'ESCALATE' ? ` (${COPY.routingTargetEscalate})` : ''}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          onClick={() => void submit()}
+          disabled={submitting || unitsLoading || !targetUnitId}
+          className="inline-flex items-center gap-2 rounded bg-[#1E3A5F] px-3 py-2 text-sm text-white hover:bg-[#152d4a] disabled:opacity-50"
+        >
+          {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+          {COPY.routingSubmit}
+        </button>
+      </div>
+      {success && <p className="text-sm text-green-700">{success}</p>}
+      {error && (
+        <p className="text-sm text-red-600 flex items-center gap-1">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          {error}
+        </p>
+      )}
+    </section>
+  );
 }
 
 function TransferToInvestigationPanel({
@@ -513,6 +656,14 @@ export function InternalCaseDetailPage() {
           </dl>
         )}
       </section>
+
+      {caseId && canAdjustRouting(detail, currentUserId) && (
+        <RoutingAdjustmentPanel
+          caseId={caseId}
+          detail={detail}
+          onRouted={() => navigate('/internal/cases')}
+        />
+      )}
 
       {caseId && canTransferToInvestigation(detail, currentUserId) && (
         <TransferToInvestigationPanel

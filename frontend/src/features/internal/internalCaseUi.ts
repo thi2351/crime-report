@@ -6,6 +6,7 @@ const ASSIGNMENT_LABEL_UNKNOWN_OFFICER = 'Cán bộ không xác định';
 const INTERNAL_STATUS_LABELS: Record<InternalCaseStatus, string> = {
   NEW: 'Mới',
   VERIFYING: 'Đang xác minh',
+  WAITING_FOR_TRANSFER: 'Chờ chuyển phạm vi',
   TRANSFERRED_TO_INVESTIGATION: 'Chuyển điều tra',
   RESOLVED: 'Đã xử lý',
   SPAM: 'Spam',
@@ -33,6 +34,8 @@ export function internalStatusVariant(status: InternalCaseStatus | string): Badg
       return 'default';
     case 'VERIFYING':
       return 'blue';
+    case 'WAITING_FOR_TRANSFER':
+      return 'amber';
     case 'TRANSFERRED_TO_INVESTIGATION':
       return 'amber';
     case 'RESOLVED':

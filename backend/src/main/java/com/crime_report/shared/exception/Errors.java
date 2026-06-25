@@ -1,7 +1,10 @@
 package com.crime_report.shared.exception;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
+
+import java.util.List;
 
 public final class Errors {
 
@@ -82,6 +85,36 @@ public final class Errors {
 	public static final ErrorItem TRANSFER_NOT_ASSIGNED_OFFICER =
 			new ErrorItem("reportCase", "forbidden", "Only the assigned officer may transfer this case.");
 
+	public static final ErrorItem ROUTING_REQUEST_PENDING =
+			new ErrorItem("routingRequest", "pending", "A routing request is already pending for this case.");
+
+	public static final ErrorItem ROUTING_REQUEST_NOT_FOUND =
+			new ErrorItem("routingRequest", "not_found", "Routing request not found.");
+
+	public static final ErrorItem ROUTING_REQUEST_NOT_PENDING =
+			new ErrorItem("routingRequest", "not_pending", "Routing request is not pending.");
+
+	public static final ErrorItem INVALID_ROUTING_TARGET =
+			new ErrorItem("targetUnitId", "invalid", "Invalid routing target unit.");
+
+	public static final ErrorItem ROUTING_TARGET_UNIT_REQUIRED =
+			new ErrorItem("targetUnitId", "required", "Target unit is required for unit transfer.");
+
+	public static final ErrorItem ROUTING_SOURCE_UNIT_REQUIRED =
+			new ErrorItem("reportCase", "invalid", "Case must have an assigned unit before routing.");
+
+	public static final ErrorItem ROUTING_NOT_TARGET_UNIT =
+			new ErrorItem("routingRequest", "forbidden", "You are not in the target unit for this routing request.");
+
+	public static final ErrorItem ROUTING_INVALID_STATUS =
+			new ErrorItem("reportCase", "invalid_status", "Routing is only allowed for verifying cases.");
+
+	public static final ErrorItem ROUTING_TYPE_REQUIRED =
+			new ErrorItem("routingType", "required", "Routing type is required.");
+
+	public static final ErrorItem ROUTING_REASON_REQUIRED =
+			new ErrorItem("reason", "required", "Routing reason is required.");
+
 	public static final ErrorItem INVALID_URGENCY_LEVEL =
 			new ErrorItem("urgencyLevel", "invalid", "Invalid urgency level.");
 
@@ -134,6 +167,15 @@ public final class Errors {
 
 	public static ValidatorException badRequest(ErrorItem error) {
 		return of(HttpStatus.BAD_REQUEST, "Bad Request", error);
+	}
+
+	public static ValidatorException badRequest(List<ErrorItem> errors) {
+		ValidatorException ex = new ValidatorException("Bad Request");
+		ex.setHttpCode(HttpStatus.BAD_REQUEST);
+		for (ErrorItem error : errors) {
+			ex.add(error);
+		}
+		return ex;
 	}
 
 	public static ValidatorException unauthorized(ErrorItem error) {
