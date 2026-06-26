@@ -34,7 +34,7 @@ class DemoSeedUsersIntegrationTest {
 	}
 
 	private String readMigrationSql() throws IOException {
-		var resource = new ClassPathResource("db/migration/V4__seed_extended_demo_data.sql");
+		var resource = new ClassPathResource("db/migration/V4__demo_seed.sql");
 		try (var input = resource.getInputStream()) {
 			return new String(input.readAllBytes(), StandardCharsets.UTF_8);
 		}

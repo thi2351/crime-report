@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 import { useAuth } from '@/features/auth/AuthProvider';
+import { getStoredUser } from '@/features/auth/authStorage';
+import { resolveLoginDestination } from '@/features/auth/userRouting';
 import { ApiError } from '@/shared/api/types';
 import { AuthBrandPanel, AuthFormPanel } from '@/shared/layout/AuthBrandPanel';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -32,7 +34,11 @@ export function LoginPage() {
       const route = await login({ username, password });
       const raw = searchParams.get('returnUrl');
       const returnUrl = raw ? decodeURIComponent(raw) : null;
-      const destination = returnUrl && isSafeReturnUrl(returnUrl) ? returnUrl : route;
+      const user = getStoredUser();
+      const destination =
+        user != null
+          ? resolveLoginDestination(user, returnUrl, isSafeReturnUrl)
+          : route;
       navigate(destination, { replace: true });
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Đăng nhập thất bại');

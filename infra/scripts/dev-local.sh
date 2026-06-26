@@ -41,7 +41,9 @@ done
 export SPRING_DATASOURCE_URL="jdbc:postgresql://localhost:5432/report_case_db"
 export SPRING_DATASOURCE_USERNAME="app"
 export SPRING_DATA_REDIS_HOST="localhost"
-export APP_EVIDENCE_STORAGE_LOCAL_BASE_PATH="$EVIDENCE_DIR"
+if [[ "${APP_EVIDENCE_STORAGE_MODE:-local}" != "s3" ]]; then
+  export APP_EVIDENCE_STORAGE_LOCAL_BASE_PATH="$EVIDENCE_DIR"
+fi
 
 echo ""
 echo "Starting backend (background)..."
@@ -61,7 +63,11 @@ echo "Infra:   postgres :5432, redis :6379 (Docker)"
 echo "API:     http://localhost:8080"
 echo "Worker:  auto-dispatch after citizen submit (profile local,worker)"
 echo "UI:      http://localhost:3000"
-echo "Files:  $EVIDENCE_DIR"
+if [[ "${APP_EVIDENCE_STORAGE_MODE:-local}" == "s3" ]]; then
+  echo "Evidence: S3 ${APP_EVIDENCE_STORAGE_S3_BUCKET} (${APP_EVIDENCE_STORAGE_S3_REGION})"
+else
+  echo "Files:  $EVIDENCE_DIR"
+fi
 echo ""
 echo "Press Ctrl+C to stop backend/worker/frontend; then: cd infra && docker compose down"
 trap 'kill $BACKEND_PID $WORKER_PID $FRONTEND_PID 2>/dev/null || true' INT TERM

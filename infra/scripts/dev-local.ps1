@@ -65,30 +65,62 @@ $dbPass = Escape-ForSingleQuoted $env:SPRING_DATASOURCE_PASSWORD
 $jwt = Escape-ForSingleQuoted $env:JWT_SECRET
 $dek = Escape-ForSingleQuoted $env:ANONYMITY_DEK
 $storagePath = ($evidenceDir -replace "\\", "/")
+$envFileForChild = ($envFile -replace "\\", "/")
+$evidenceMode = $env:APP_EVIDENCE_STORAGE_MODE
+if ([string]::IsNullOrWhiteSpace($evidenceMode)) { $evidenceMode = "local" }
+
+if ($evidenceMode -eq "s3") {
+    $evidenceHint = "S3 bucket $($env:APP_EVIDENCE_STORAGE_S3_BUCKET) ($($env:APP_EVIDENCE_STORAGE_S3_REGION))"
+} else {
+    $evidenceHint = $storagePath
+}
+
+$loadEnvBlock = @"
+function Import-DotEnv([string]`$path) {
+    Get-Content `$path | ForEach-Object {
+        `$line = `$_.Trim()
+        if (`$line -eq '' -or `$line.StartsWith('#')) { return }
+        `$eq = `$line.IndexOf('=')
+        if (`$eq -lt 1) { return }
+        `$key = `$line.Substring(0, `$eq).Trim()
+        `$val = `$line.Substring(`$eq + 1).Trim()
+        Set-Item -Path "Env:`$key" -Value `$val
+    }
+}
+Import-DotEnv '$envFileForChild'
+"@
+
+$localEvidenceLine = if ($evidenceMode -ne "s3") {
+    "`$env:APP_EVIDENCE_STORAGE_LOCAL_BASE_PATH = '$storagePath'"
+} else {
+    ""
+}
 
 $backendCmd = @"
 Set-Location '$backendDir'
+$loadEnvBlock
 `$env:SPRING_DATASOURCE_URL = 'jdbc:postgresql://localhost:5432/report_case_db'
 `$env:SPRING_DATASOURCE_USERNAME = 'app'
 `$env:SPRING_DATASOURCE_PASSWORD = '$dbPass'
 `$env:SPRING_DATA_REDIS_HOST = 'localhost'
 `$env:JWT_SECRET = '$jwt'
 `$env:ANONYMITY_DEK = '$dek'
-`$env:APP_EVIDENCE_STORAGE_LOCAL_BASE_PATH = '$storagePath'
+$localEvidenceLine
 Write-Host 'Backend → http://localhost:8080' -ForegroundColor Green
-Write-Host 'Evidence → $storagePath' -ForegroundColor Green
+Write-Host 'Evidence → $evidenceHint' -ForegroundColor Green
 .\mvnw spring-boot:run '-Dspring-boot.run.profiles=local'
 "@
 
 $workerCmd = @"
 Set-Location '$backendDir'
+$loadEnvBlock
 `$env:SPRING_DATASOURCE_URL = 'jdbc:postgresql://localhost:5432/report_case_db'
 `$env:SPRING_DATASOURCE_USERNAME = 'app'
 `$env:SPRING_DATASOURCE_PASSWORD = '$dbPass'
 `$env:SPRING_DATA_REDIS_HOST = 'localhost'
 `$env:JWT_SECRET = '$jwt'
 `$env:ANONYMITY_DEK = '$dek'
-`$env:APP_EVIDENCE_STORAGE_LOCAL_BASE_PATH = '$storagePath'
+$localEvidenceLine
 Write-Host 'Worker → DISPATCH_CASE jobs (Redis queue, no HTTP port)' -ForegroundColor Green
 .\mvnw spring-boot:run '-Dspring-boot.run.profiles=local,worker'
 "@
@@ -112,6 +144,6 @@ Write-Host "Infra:   postgres :5432, redis :6379 (Docker)" -ForegroundColor Gree
 Write-Host "API:     http://localhost:8080  (~20s first boot)" -ForegroundColor Green
 Write-Host "Worker:  auto-dispatch after citizen submit (profile local,worker)" -ForegroundColor Green
 Write-Host "UI:      http://localhost:3000" -ForegroundColor Green
-Write-Host "Files:  $evidenceDir" -ForegroundColor Green
+Write-Host "Evidence: $evidenceHint" -ForegroundColor Green
 Write-Host ""
 Write-Host "Stop infra: cd infra; docker compose down" -ForegroundColor DarkGray

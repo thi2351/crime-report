@@ -1,24 +1,5 @@
-﻿-- V10: Vietnam 2025 Administrative Divisions Reference Data (two-tier: Province -> Ward)
+-- Vietnam 2025 DVHC reference data
 -- Source: https://github.com/bdkweb/dvhc-vietnam-2025
-
-CREATE TABLE IF NOT EXISTS provinces (
-    id          INTEGER PRIMARY KEY,
-    name        VARCHAR(255),
-    name_slug   VARCHAR(255),
-    full_name   VARCHAR(255),
-    type        VARCHAR(50)
-);
-
-CREATE TABLE IF NOT EXISTS wards (
-    id               INTEGER PRIMARY KEY,
-    province_id      INTEGER NOT NULL REFERENCES provinces(id),
-    name             VARCHAR(255),
-    slug             VARCHAR(255),
-    type             VARCHAR(50),
-    name_with_type   VARCHAR(255),
-    path             VARCHAR(255),
-    path_with_type   VARCHAR(255)
-);
 
 INSERT INTO provinces (id, name, name_slug, full_name, type) VALUES
 (11, 'Hà Nội', 'ha-noi', 'Thành phố Hà Nội', 'thanh-pho'),

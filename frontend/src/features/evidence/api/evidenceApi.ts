@@ -46,6 +46,13 @@ export class EvidencePutError extends Error {
   }
 }
 
+export class EvidenceNetworkError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'EvidenceNetworkError';
+  }
+}
+
 export async function putEvidenceContent(
   uploadUrl: string,
   file: File,
@@ -53,19 +60,32 @@ export async function putEvidenceContent(
 ): Promise<void> {
   const { url, attachJwt } = resolveEvidencePutTarget(uploadUrl);
 
-  const response = attachJwt
-    ? await authorizedFetch(url, {
-        method: 'PUT',
-        headers: { 'Content-Type': file.type || 'application/octet-stream' },
-        body: file,
-        signal,
-      })
-    : await fetch(url, {
-        method: 'PUT',
-        headers: { 'Content-Type': file.type || 'application/octet-stream' },
-        body: file,
-        signal,
-      });
+  let response: Response;
+  try {
+    response = attachJwt
+      ? await authorizedFetch(url, {
+          method: 'PUT',
+          headers: { 'Content-Type': file.type || 'application/octet-stream' },
+          body: file,
+          signal,
+        })
+      : await fetch(url, {
+          method: 'PUT',
+          headers: { 'Content-Type': file.type || 'application/octet-stream' },
+          body: file,
+          signal,
+        });
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw err;
+    }
+    const isS3 = url.startsWith('http') && !attachJwt;
+    throw new EvidenceNetworkError(
+      isS3
+        ? 'Không tải được lên S3 (thường do CORS bucket). Kiểm tra AllowedOrigins có http://localhost:3000 và AllowedMethods có PUT.'
+        : 'Không kết nối được máy chủ tải tệp.',
+    );
+  }
 
   if (!response.ok) {
     throw new EvidencePutError(response.status, `PUT failed (${response.status})`);
