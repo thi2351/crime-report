@@ -318,6 +318,34 @@ public class ReportCaseJdbcRepository {
 		}
 	}
 
+	/** Sets {@link InternalCaseStatus#WAITING_FOR_TRANSFER} only from routable pre-pending statuses. */
+	public void beginWaitingForTransfer(UUID caseId, int expectedVersion) {
+		Instant now = Instant.now();
+		int updated = jdbc.update(
+				"""
+				UPDATE report_cases
+				SET status = ?, version = version + 1, updated_at = ?
+				WHERE id = ? AND version = ? AND deleted_at IS NULL
+				  AND status IN (?, ?)
+				""",
+				InternalCaseStatus.WAITING_FOR_TRANSFER.name(),
+				Timestamp.from(now),
+				caseId,
+				expectedVersion,
+				InternalCaseStatus.VERIFYING.name(),
+				InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION.name());
+		if (updated == 0) {
+			Integer currentVersion = jdbc.queryForObject(
+					"SELECT version FROM report_cases WHERE id = ? AND deleted_at IS NULL",
+					Integer.class,
+					caseId);
+			if (currentVersion == null || currentVersion != expectedVersion) {
+				throw Errors.badRequest(Errors.REPORT_CASE_VERSION_CONFLICT);
+			}
+			throw Errors.badRequest(Errors.ROUTING_INVALID_STATUS);
+		}
+	}
+
 	public void transferToInvestigation(UUID caseId, UUID unitId, int expectedVersion) {
 		Instant now = Instant.now();
 		int updated = jdbc.update(

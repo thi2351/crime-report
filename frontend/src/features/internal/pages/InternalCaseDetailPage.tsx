@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, MapPin, Calendar, Clock, Paperclip, ExternalLink, UserCheck, Upload, Loader2, AlertCircle } from 'lucide-react';
+import { ArrowLeft, MapPin, Paperclip, ExternalLink, Upload, Loader2, AlertCircle } from 'lucide-react';
 import { getAccessTokenSubject as getUserIdFromJwt } from '@/features/auth/jwtUtils';
 import { getStoredUser } from '@/features/auth/authStorage';
 import { getInternalCaseDetail, listInvestigationUnits, changeInternalCaseStatus, initiateCaseRouting, getRoutingTargetUnits, type InternalCaseDetail, type InternalEvidenceItem, type PoliceUnitSummary, type RoutingTargetOption } from '@/features/internal/api/internalCaseApi';
@@ -11,10 +11,13 @@ import {
   formatInternalDate,
   formatCaseAssignment,
   internalStatusLabel,
-  internalStatusVariant,
-  INTERNAL_BADGE_CLASSES,
+  internalStatusTinted,
+  TintedStatusBadge,
   urgencyLabel,
+  urgencyTinted,
 } from '@/features/internal/internalCaseUi';
+import { SectionLabel } from '@/shared/components/SectionLabel';
+import { UserAvatar } from '@/shared/components/UserAvatar';
 import { ApiError } from '@/shared/api/types';
 
 const COPY = {
@@ -78,14 +81,7 @@ const UPLOAD_STATUS_LABELS: Record<string, string> = {
 };
 
 function StatusBadge({ status }: { status: string }) {
-  const variant = internalStatusVariant(status);
-  return (
-    <span
-      className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-medium ${INTERNAL_BADGE_CLASSES[variant]}`}
-    >
-      {internalStatusLabel(status)}
-    </span>
-  );
+  return <TintedStatusBadge badge={internalStatusTinted(status)} />;
 }
 
 function uploadStatusLabel(status: string): string {
@@ -136,19 +132,19 @@ function InternalEvidenceViewRow({ item }: { item: InternalEvidenceItem }) {
   }
 
   return (
-    <li className="rounded border border-[#E8ECF1] p-3 space-y-2">
+    <li className="rounded-md border border-border bg-canvas p-3 space-y-2">
       <div className="flex items-center gap-2 text-sm">
-        <Paperclip className="h-4 w-4 text-gray-400 shrink-0" />
-        <span className="flex-1 truncate text-gray-700">{item.fileName}</span>
-        <span className="text-xs text-gray-400 shrink-0">{uploadStatusLabel(item.uploadStatus)}</span>
-        <span className="text-xs text-gray-500 shrink-0 rounded bg-gray-100 px-1.5 py-0.5">
+        <Paperclip className="h-4 w-4 text-muted-foreground shrink-0" />
+        <span className="flex-1 truncate text-foreground/80">{item.fileName}</span>
+        <span className="text-xs text-muted-foreground shrink-0">{uploadStatusLabel(item.uploadStatus)}</span>
+        <span className="text-xs text-muted-foreground shrink-0 rounded border border-border bg-card px-1.5 py-0.5">
           {visibilityLabel(item)}
         </span>
         {canView && (
           <button
             type="button"
             onClick={() => void openEvidence()}
-            className="inline-flex items-center gap-1 text-xs text-[#1E3A5F] hover:underline shrink-0"
+            className="inline-flex items-center gap-1 text-xs text-primary hover:underline shrink-0"
           >
             <ExternalLink className="h-3 w-3" />
             {COPY.viewEvidence}
@@ -156,13 +152,13 @@ function InternalEvidenceViewRow({ item }: { item: InternalEvidenceItem }) {
         )}
       </div>
       {loadingPreview && (
-        <div className="h-40 animate-pulse rounded bg-[#F4F6F9]" />
+        <div className="h-40 animate-pulse rounded bg-border" />
       )}
       {previewUrl && (
         <button
           type="button"
           onClick={() => void openEvidence()}
-          className="block w-full overflow-hidden rounded border border-[#D8DEE6] bg-[#F4F6F9]"
+          className="block w-full overflow-hidden rounded border border-border bg-canvas"
         >
           <img
             src={previewUrl}
@@ -195,7 +191,7 @@ function canAdjustRouting(detail: InternalCaseDetail, currentUserId: string | nu
   if (detail.assignedOfficerId !== currentUserId) return false;
   if (detail.status === 'WAITING_FOR_TRANSFER') return false;
   if (detail.status !== 'VERIFYING' && detail.status !== 'TRANSFERRED_TO_INVESTIGATION') return false;
-  return getStoredUser()?.permissions?.includes('report_case:change_status') ?? false;
+  return getStoredUser()?.permissions?.includes('report_case:reroute') ?? false;
 }
 
 function RoutingAdjustmentPanel({
@@ -269,28 +265,28 @@ function RoutingAdjustmentPanel({
   }
 
   return (
-    <section className="rounded-lg border border-[#D8DEE6] bg-white p-4 space-y-3">
-      <h2 className="text-sm font-semibold text-[#1E3A5F]">{COPY.routingSectionTitle}</h2>
+    <section className="rounded-lg border border-border bg-card p-4 space-y-3">
+      <SectionLabel>{COPY.routingSectionTitle}</SectionLabel>
       <label className="block text-sm space-y-1">
-        <span className="text-gray-600">{COPY.routingReasonLabel}</span>
+        <span className="text-muted-foreground">{COPY.routingReasonLabel}</span>
         <textarea
           value={reason}
           onChange={(e) => setReason(e.target.value)}
           rows={2}
-          className="w-full rounded border border-[#D8DEE6] px-3 py-2 text-sm"
+          className="w-full rounded border border-input bg-canvas px-3 py-2 text-sm"
           disabled={submitting}
         />
       </label>
       {unitsLoading ? (
-        <p className="text-sm text-gray-500">{COPY.routingLoadingUnits}</p>
+        <p className="text-sm text-muted-foreground">{COPY.routingLoadingUnits}</p>
       ) : (
         <label className="block text-sm space-y-1">
-          <span className="text-gray-600">{COPY.routingUnitLabel}</span>
+          <span className="text-muted-foreground">{COPY.routingUnitLabel}</span>
           <select
             value={targetUnitId}
             onChange={(e) => setTargetUnitId(e.target.value)}
             disabled={submitting || targets.length === 0}
-            className="w-full rounded border border-[#D8DEE6] px-3 py-2 text-sm"
+            className="w-full rounded border border-input bg-canvas px-3 py-2 text-sm"
           >
             {targets.length === 0 && <option value="">—</option>}
             {targets.map((target) => (
@@ -307,7 +303,7 @@ function RoutingAdjustmentPanel({
           type="button"
           onClick={() => void submit()}
           disabled={submitting || unitsLoading || !targetUnitId}
-          className="inline-flex items-center gap-2 rounded bg-[#1E3A5F] px-3 py-2 text-sm text-white hover:bg-[#152d4a] disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded bg-primary px-3 py-2 text-sm text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
         >
           {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
           {COPY.routingSubmit}
@@ -390,18 +386,18 @@ function TransferToInvestigationPanel({
   }
 
   return (
-    <section className="rounded-lg border border-[#D8DEE6] bg-white p-4 space-y-3">
-      <h2 className="text-sm font-semibold text-[#1E3A5F]">{COPY.transferSectionTitle}</h2>
+    <section className="rounded-lg border border-border bg-card p-4 space-y-3">
+      <SectionLabel>{COPY.transferSectionTitle}</SectionLabel>
       {unitsLoading ? (
-        <p className="text-sm text-gray-500">{COPY.transferLoadingUnits}</p>
+        <p className="text-sm text-muted-foreground">{COPY.transferLoadingUnits}</p>
       ) : (
         <label className="block text-sm space-y-1">
-          <span className="text-gray-600">{COPY.transferUnitLabel}</span>
+          <span className="text-muted-foreground">{COPY.transferUnitLabel}</span>
           <select
             value={selectedUnitId}
             onChange={(e) => setSelectedUnitId(e.target.value)}
             disabled={submitting || units.length === 0}
-            className="w-full rounded border border-[#D8DEE6] px-3 py-2 text-sm"
+            className="w-full rounded border border-input bg-canvas px-3 py-2 text-sm"
           >
             {units.length === 0 && <option value="">{COPY.transferSelectUnit}</option>}
             {units.map((u) => (
@@ -416,7 +412,7 @@ function TransferToInvestigationPanel({
         type="button"
         onClick={() => void handleTransfer()}
         disabled={submitting || unitsLoading || !selectedUnitId}
-        className="inline-flex items-center gap-2 rounded bg-[#1E3A5F] px-3 py-2 text-sm text-white hover:bg-[#152d4a] disabled:opacity-50"
+        className="inline-flex items-center gap-2 rounded bg-primary px-3 py-2 text-sm text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
       >
         {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
         {COPY.transferConfirm}
@@ -480,18 +476,15 @@ function InternalEvidenceUploadPanel({
   }
 
   return (
-    <section className="rounded-lg border border-[#D8DEE6] bg-white p-4 space-y-3">
-      <h2 className="text-sm font-semibold text-[#1E3A5F] flex items-center gap-2">
-        <Upload className="h-4 w-4" />
-        {COPY.uploadSectionTitle}
-      </h2>
-      <label className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+    <section className="rounded-lg border border-border bg-card p-4 space-y-3">
+      <SectionLabel>{COPY.uploadSectionTitle}</SectionLabel>
+      <label className="flex items-center gap-2 text-sm text-foreground/80 cursor-pointer">
         <input
           type="checkbox"
           checked={visibleToCitizen}
           onChange={(e) => onVisibleToCitizenChange(e.target.checked)}
           disabled={uploading}
-          className="rounded border-gray-300"
+          className="rounded border-input"
         />
         {COPY.shareWithReporter}
       </label>
@@ -507,7 +500,7 @@ function InternalEvidenceUploadPanel({
           type="button"
           disabled={uploading}
           onClick={() => fileInputRef.current?.click()}
-          className="inline-flex items-center gap-2 rounded bg-[#1E3A5F] px-3 py-2 text-sm text-white hover:bg-[#152d4a] disabled:opacity-50"
+          className="inline-flex items-center gap-2 rounded bg-primary px-3 py-2 text-sm text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
         >
           {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
           {uploading ? COPY.uploadButton + '…' : COPY.pickFiles}
@@ -583,20 +576,20 @@ export function InternalCaseDetailPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-8 animate-pulse space-y-4">
-        <div className="h-6 w-48 rounded bg-[#D8DEE6]" />
-        <div className="h-32 rounded bg-[#D8DEE6]" />
+      <div className="mx-auto max-w-[900px] px-6 py-8 animate-pulse space-y-4">
+        <div className="h-6 w-48 rounded bg-border" />
+        <div className="h-32 rounded bg-border" />
       </div>
     );
   }
 
   if (error || !detail) {
     return (
-      <div className="mx-auto max-w-3xl px-4 py-8">
+      <div className="mx-auto max-w-[900px] px-6 py-8">
         <button
           type="button"
           onClick={() => navigate('/internal/cases')}
-          className="mb-4 flex items-center gap-1 text-sm text-[#1E3A5F] hover:underline"
+          className="mb-4 flex items-center gap-1 text-sm text-primary hover:underline"
         >
           <ArrowLeft className="h-4 w-4" />
           {COPY.backToQueue}
@@ -614,174 +607,196 @@ export function InternalCaseDetailPage() {
   );
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-6 space-y-6">
+    <div className="mx-auto max-w-[900px] px-6 py-6 pb-20">
       <button
         type="button"
         onClick={() => navigate('/internal/cases')}
-        className="flex items-center gap-1 text-sm text-[#1E3A5F] hover:underline"
+        className="mb-4 flex items-center gap-1.5 text-[12.5px] font-medium text-muted-foreground hover:text-foreground"
       >
-        <ArrowLeft className="h-4 w-4" />
+        <ArrowLeft className="h-3.5 w-3.5" />
         {COPY.queueTitle}
       </button>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <h1 className="font-mono text-lg font-semibold text-[#1E3A5F]">{detail.caseCode}</h1>
+      <div className="mb-5 flex flex-wrap items-center gap-2.5">
+        <h1 className="font-mono-case text-lg font-medium text-primary">{detail.caseCode}</h1>
         <StatusBadge status={detail.status} />
+        <TintedStatusBadge badge={urgencyTinted(detail.urgencyLevel)} />
       </div>
 
-      <section className="rounded-lg border border-[#D8DEE6] bg-white p-4">
-        <h2 className="text-sm font-semibold text-[#1E3A5F] flex items-center gap-2 mb-3">
-          <UserCheck className="h-4 w-4" />
-          {COPY.assignmentTitle}
-        </h2>
-        {assignment.isUnassigned ? (
-          <p className="text-sm text-amber-700">{COPY.assignmentEmpty}</p>
-        ) : (
-          <dl className="grid gap-3 sm:grid-cols-2 text-sm">
-            <div>
-              <dt className="text-gray-500">{COPY.assignedOfficer}</dt>
-              <dd className="font-medium">
-                {assignment.officerLabel}
-                {assignment.isMine && detail.assignedOfficerUsername && (
-                  <span className="text-gray-500 font-normal"> ({detail.assignedOfficerUsername})</span>
-                )}
-              </dd>
-            </div>
-            {assignment.unitLabel && (
+      <div className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-[1fr_268px]">
+        {/* Left column */}
+        <div className="flex flex-col gap-3">
+          <section className="rounded-lg border border-border bg-card p-5">
+            <div className="mb-4 grid grid-cols-2 gap-3.5 text-sm">
               <div>
-                <dt className="text-gray-500">{COPY.assignedUnit}</dt>
-                <dd className="font-medium">{assignment.unitLabel}</dd>
+                <SectionLabel>{COPY.category}</SectionLabel>
+                <p className="text-sm font-semibold">{detail.categoryName}</p>
+              </div>
+              <div>
+                <SectionLabel>{COPY.urgency}</SectionLabel>
+                <p className="text-sm font-semibold" style={{ color: urgencyTinted(detail.urgencyLevel).color }}>
+                  {urgencyLabel(detail.urgencyLevel)}
+                </p>
+              </div>
+              <div>
+                <SectionLabel>{COPY.reportedAt}</SectionLabel>
+                <p className="text-[13px] font-medium">{formatInternalDate(detail.reportedAt)}</p>
+              </div>
+              {detail.occurredAt && (
+                <div>
+                  <SectionLabel>{COPY.occurredAt}</SectionLabel>
+                  <p className="text-[13px] font-medium">{formatInternalDate(detail.occurredAt)}</p>
+                </div>
+              )}
+            </div>
+
+            {(detail.hasWeapon || detail.isHappeningNow || detail.hasInjuredPeople) && (
+              <div className="mb-4 flex flex-wrap gap-1.5">
+                {detail.isHappeningNow && (
+                  <span className="inline-flex h-6 items-center rounded border border-destructive/15 bg-red-50 px-2 text-[11.5px] font-semibold text-destructive">
+                    {COPY.happeningNow}
+                  </span>
+                )}
+                {detail.hasWeapon && (
+                  <span className="inline-flex h-6 items-center rounded border border-warning/15 bg-orange-50 px-2 text-[11.5px] font-semibold text-warning">
+                    {COPY.hasWeapon}
+                  </span>
+                )}
+                {detail.hasInjuredPeople && (
+                  <span className="inline-flex h-6 items-center rounded border border-warning/15 bg-orange-50 px-2 text-[11.5px] font-semibold text-warning">
+                    {COPY.hasInjuredPeople}
+                  </span>
+                )}
               </div>
             )}
-          </dl>
-        )}
-      </section>
 
-      {caseId && canAdjustRouting(detail, currentUserId) && (
-        <RoutingAdjustmentPanel
-          caseId={caseId}
-          detail={detail}
-          onRouted={() => navigate('/internal/cases')}
-        />
-      )}
-
-      {caseId && canTransferToInvestigation(detail, currentUserId) && (
-        <TransferToInvestigationPanel
-          caseId={caseId}
-          detail={detail}
-          onTransferred={() => void loadDetail(caseId)}
-        />
-      )}
-
-      <div className="rounded-lg border border-[#D8DEE6] bg-white p-4 space-y-3">
-        <div className="grid gap-3 sm:grid-cols-2 text-sm">
-          <div>
-            <span className="text-gray-500">{COPY.category}</span>
-            <p className="font-medium">{detail.categoryName}</p>
-          </div>
-          <div>
-            <span className="text-gray-500">{COPY.urgency}</span>
-            <p className="font-medium">{urgencyLabel(detail.urgencyLevel)}</p>
-          </div>
-          <div>
-            <span className="text-gray-500">{COPY.reportedAt}</span>
-            <p className="font-medium flex items-center gap-1">
-              <Calendar className="h-3.5 w-3.5" />
-              {formatInternalDate(detail.reportedAt)}
+            <SectionLabel>{COPY.description}</SectionLabel>
+            <p className="text-[13.5px] leading-relaxed text-foreground/80 whitespace-pre-wrap">
+              {detail.description}
             </p>
-          </div>
-          {detail.occurredAt && (
-            <div>
-              <span className="text-gray-500">{COPY.occurredAt}</span>
-              <p className="font-medium flex items-center gap-1">
-                <Clock className="h-3.5 w-3.5" />
-                {formatInternalDate(detail.occurredAt)}
-              </p>
+          </section>
+
+          <section className="rounded-lg border border-border bg-card p-4">
+            <SectionLabel>Địa điểm</SectionLabel>
+            <div className="flex items-start gap-2.5">
+              <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-canvas">
+                <MapPin className="h-3 w-3 text-ink-secondary" />
+              </div>
+              <div>
+                <p className="text-[13.5px] font-medium">{locationLabel ?? COPY.locationLoading}</p>
+                {detail.location.addressText && (
+                  <p className="mt-0.5 text-[12.5px] text-muted-foreground">
+                    {detail.location.addressText}
+                  </p>
+                )}
+              </div>
             </div>
+          </section>
+
+          {caseId && detail && canUploadEvidence(detail, currentUserId) && (
+            <InternalEvidenceUploadPanel
+              caseId={caseId}
+              visibleToCitizen={shareWithReporter}
+              onVisibleToCitizenChange={setShareWithReporter}
+              onUploaded={() => void loadDetail(caseId)}
+            />
           )}
         </div>
 
-        {(detail.hasWeapon || detail.isHappeningNow || detail.hasInjuredPeople) && (
-          <div className="flex flex-wrap gap-2 pt-1">
-            {detail.isHappeningNow && (
-              <span className="text-xs font-medium text-red-700 bg-red-50 px-2 py-1 rounded">
-                {COPY.happeningNow}
-              </span>
+        {/* Right column */}
+        <div className="flex flex-col gap-3">
+          <section className="rounded-lg border border-border bg-card p-4">
+            <SectionLabel>{COPY.assignmentTitle}</SectionLabel>
+            {assignment.isUnassigned ? (
+              <p className="text-sm text-warning">{COPY.assignmentEmpty}</p>
+            ) : (
+              <>
+                <div className="mb-2.5 flex items-center gap-2">
+                  <UserAvatar
+                    name={detail.assignedOfficerUsername ?? assignment.officerLabel ?? '?'}
+                    size="md"
+                  />
+                  <div>
+                    <p className="text-[13px] font-semibold">{assignment.officerLabel}</p>
+                    {detail.assignedOfficerUsername && (
+                      <p className="text-[11px] text-muted-foreground">
+                        {detail.assignedOfficerUsername}
+                      </p>
+                    )}
+                  </div>
+                </div>
+                {assignment.unitLabel && (
+                  <div className="rounded-md bg-canvas px-2.5 py-1.5 text-xs text-ink-secondary">
+                    {assignment.unitLabel}
+                  </div>
+                )}
+              </>
             )}
-            {detail.hasWeapon && (
-              <span className="text-xs font-medium text-amber-800 bg-amber-50 px-2 py-1 rounded">
-                {COPY.hasWeapon}
-              </span>
-            )}
-            {detail.hasInjuredPeople && (
-              <span className="text-xs font-medium text-amber-800 bg-amber-50 px-2 py-1 rounded">
-                {COPY.hasInjuredPeople}
-              </span>
-            )}
-          </div>
-        )}
+          </section>
 
-        <div>
-          <span className="text-sm text-gray-500">{COPY.description}</span>
-          <p className="mt-1 text-sm text-gray-800 whitespace-pre-wrap">{detail.description}</p>
-        </div>
+          {caseId && canAdjustRouting(detail, currentUserId) && (
+            <RoutingAdjustmentPanel
+              caseId={caseId}
+              detail={detail}
+              onRouted={() => navigate('/internal/cases')}
+            />
+          )}
 
-        <div className="flex items-start gap-2 text-sm">
-          <MapPin className="h-4 w-4 text-gray-400 shrink-0 mt-0.5" />
-          <div>
-            <p>{locationLabel ?? COPY.locationLoading}</p>
-            {detail.location.addressText && (
-              <p className="text-gray-600">{detail.location.addressText}</p>
-            )}
+          {caseId && canTransferToInvestigation(detail, currentUserId) && (
+            <TransferToInvestigationPanel
+              caseId={caseId}
+              detail={detail}
+              onTransferred={() => void loadDetail(caseId)}
+            />
+          )}
+
+          {detail.evidence.length > 0 && (
+            <section className="rounded-lg border border-border bg-card p-4">
+              <SectionLabel>
+                {COPY.evidenceTitle} ({detail.evidenceSummary.uploaded}/{detail.evidenceSummary.totalFiles})
+              </SectionLabel>
+              <ul className="space-y-2">
+                {detail.evidence.map((e) => (
+                  <InternalEvidenceViewRow key={e.id} item={e} />
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {detail.statusHistory.length > 0 && (
+            <section className="rounded-lg border border-border bg-card p-4">
+              <SectionLabel>{COPY.statusHistoryTitle}</SectionLabel>
+              <ul className="space-y-0">
+                {detail.statusHistory.map((h, i) => (
+                  <li key={`${h.changedAt}-${i}`} className="flex gap-2.5 pb-3.5 last:pb-0">
+                    <div className="flex flex-col items-center">
+                      <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-primary" />
+                      {i < detail.statusHistory.length - 1 && (
+                        <span className="mt-1 w-px flex-1 bg-border" />
+                      )}
+                    </div>
+                    <div>
+                      <p className="text-xs font-medium text-foreground/80">
+                        {h.fromStatus
+                          ? `${internalStatusLabel(h.fromStatus)} → ${internalStatusLabel(h.toStatus)}`
+                          : internalStatusLabel(h.toStatus)}
+                      </p>
+                      <p className="text-[10.5px] text-muted-foreground">
+                        {formatInternalDate(h.changedAt)}
+                        {h.reason ? ` · ${h.reason}` : ''}
+                      </p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          <div className="rounded-md border border-accent/20 bg-amber-50 px-3 py-2.5 text-[11.5px] leading-snug text-amber-900/80">
+            {COPY.internalModeNote}
           </div>
         </div>
       </div>
-
-      {caseId && detail && canUploadEvidence(detail, currentUserId) && (
-        <InternalEvidenceUploadPanel
-          caseId={caseId}
-          visibleToCitizen={shareWithReporter}
-          onVisibleToCitizenChange={setShareWithReporter}
-          onUploaded={() => void loadDetail(caseId)}
-        />
-      )}
-
-      {detail.evidence.length > 0 && (
-        <section className="rounded-lg border border-[#D8DEE6] bg-white p-4">
-          <h2 className="text-sm font-semibold text-[#1E3A5F] flex items-center gap-2 mb-3">
-            <Paperclip className="h-4 w-4" />
-            {COPY.evidenceTitle} ({detail.evidenceSummary.uploaded}/{detail.evidenceSummary.totalFiles})
-          </h2>
-          <ul className="space-y-2 text-sm">
-            {detail.evidence.map((e) => (
-              <InternalEvidenceViewRow key={e.id} item={e} />
-            ))}
-          </ul>
-        </section>
-      )}
-
-      {detail.statusHistory.length > 0 && (
-        <section className="rounded-lg border border-[#D8DEE6] bg-white p-4">
-          <h2 className="text-sm font-semibold text-[#1E3A5F] mb-3">{COPY.statusHistoryTitle}</h2>
-          <ul className="space-y-2 text-sm">
-            {detail.statusHistory.map((h, i) => (
-              <li key={`${h.changedAt}-${i}`} className="flex flex-wrap gap-x-2 text-gray-700">
-                <span>{formatInternalDate(h.changedAt)}</span>
-                <span>·</span>
-                <span>
-                  {h.fromStatus ? `${internalStatusLabel(h.fromStatus)} → ` : ''}
-                  {internalStatusLabel(h.toStatus)}
-                </span>
-                {h.reason && <span className="text-gray-500">({h.reason})</span>}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-
-      <p className="text-xs text-gray-400 text-center">
-        {COPY.internalModeNote}
-      </p>
     </div>
   );
 }

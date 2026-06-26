@@ -1,11 +1,11 @@
 import { Outlet } from 'react-router-dom';
 
-import { AppShell } from '@/shared/layout/AppShell';
+import { InternalShell } from '@/shared/layout/InternalShell';
 
 export function InternalLayout() {
   return (
-    <AppShell>
+    <InternalShell variant="internal">
       <Outlet />
-    </AppShell>
+    </InternalShell>
   );
 }

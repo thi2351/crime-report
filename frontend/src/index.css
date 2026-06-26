@@ -8,7 +8,19 @@
   }
 
   body {
-    @apply bg-background text-foreground antialiased;
-    font-family: Inter, system-ui, sans-serif;
+    @apply bg-canvas text-foreground antialiased;
+    font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+  }
+
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
+}
+
+@layer utilities {
+  .font-mono-case {
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
   }
 }

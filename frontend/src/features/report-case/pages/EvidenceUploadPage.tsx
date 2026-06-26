@@ -96,7 +96,7 @@ export function EvidenceUploadPage() {
         <button
           type="button"
           onClick={() => navigate('/my-reports')}
-          className="mt-4 text-sm text-[#1E3A5F] underline"
+          className="mt-4 text-sm text-primary underline"
         >
           Xem báo cáo của tôi
         </button>
@@ -250,10 +250,10 @@ export function EvidenceUploadPage() {
     return (
       <div className="mx-auto w-full max-w-lg px-4 py-6 space-y-5">
         <div className="rounded-lg border border-green-200 bg-green-50 p-6 text-center">
-          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-[#1B6B3A]">
+          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-success">
             <Check className="h-7 w-7 text-white" />
           </div>
-          <h2 className="text-xl font-semibold text-[#1B6B3A] mb-1">
+          <h2 className="text-xl font-semibold text-success mb-1">
             {uploadedCount > 0 ? 'Tải bằng chứng thành công' : 'Báo cáo đã được lưu'}
           </h2>
           <p className="text-sm text-gray-600">
@@ -264,7 +264,7 @@ export function EvidenceUploadPage() {
         <button
           type="button"
           onClick={() => navigate('/my-reports')}
-          className="h-12 w-full rounded-md bg-[#1E3A5F] text-sm font-medium text-white hover:bg-[#16304f]"
+          className="h-12 w-full rounded-md bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90"
         >
           Xem báo cáo của tôi
         </button>
@@ -274,7 +274,7 @@ export function EvidenceUploadPage() {
 
   return (
     <div className="mx-auto w-full max-w-lg px-4 py-6 space-y-5">
-      <h1 className="text-xl font-semibold text-[#1E3A5F]">Tải bằng chứng</h1>
+      <h1 className="text-xl font-semibold text-primary">Tải bằng chứng</h1>
       <p className="text-sm text-gray-600">
         Báo cáo <span className="font-mono font-medium">{caseCode}</span> đã được tạo.
         Vui lòng tải lên {slots.filter((s) => s.phase !== 'cancelled').length} tệp đính kèm.
@@ -284,15 +284,15 @@ export function EvidenceUploadPage() {
         {slots.map((slot, i) => (
           <li
             key={slot.evidenceId || `${slot.file.name}-${i}`}
-            className="rounded-lg border border-[#D8DEE6] bg-white p-3 text-sm"
+            className="rounded-lg border border-border bg-card p-3 text-sm"
           >
             <div className="flex items-center gap-3">
               <Paperclip className="h-4 w-4 shrink-0 text-gray-400" />
               <span className="flex-1 truncate text-gray-800">{slot.file.name}</span>
               {slot.phase === 'uploading' && (
-                <Loader2 className="h-4 w-4 animate-spin text-[#1E3A5F]" />
+                <Loader2 className="h-4 w-4 animate-spin text-primary" />
               )}
-              {slot.phase === 'done' && <Check className="h-4 w-4 text-[#1B6B3A]" />}
+              {slot.phase === 'done' && <Check className="h-4 w-4 text-success" />}
               {(slot.phase === 'error' || (slot.phase === 'putDone' && slot.errorMessage)) && (
                 <AlertCircle className="h-4 w-4 text-red-500" />
               )}
@@ -310,7 +310,7 @@ export function EvidenceUploadPage() {
                 type="button"
                 onClick={() => handleRetry(i)}
                 disabled={skipping}
-                className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-[#1E3A5F] hover:underline disabled:opacity-50"
+                className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline disabled:opacity-50"
               >
                 <RotateCcw className="h-3 w-3" />
                 Thử lại
@@ -340,7 +340,7 @@ export function EvidenceUploadPage() {
             type="button"
             onClick={handleUploadAll}
             disabled={uploading || skipping}
-            className="h-12 w-full rounded-md bg-[#1E3A5F] text-sm font-medium text-white hover:bg-[#16304f] disabled:opacity-60 flex items-center justify-center gap-2"
+            className="h-12 w-full rounded-md bg-primary text-sm font-medium text-primary-foreground hover:bg-primary/90 disabled:opacity-60 flex items-center justify-center gap-2"
           >
             {uploading ? (
               <>
@@ -357,7 +357,7 @@ export function EvidenceUploadPage() {
           type="button"
           onClick={handleUploadLater}
           disabled={skipping}
-          className="h-12 w-full rounded-md border border-[#D8DEE6] bg-white text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+          className="h-12 w-full rounded-md border border-border bg-card text-sm font-medium text-foreground/80 hover:bg-canvas disabled:opacity-60"
         >
           {skipping ? 'Đang xử lý...' : 'Tải lên sau'}
         </button>

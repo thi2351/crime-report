@@ -26,6 +26,8 @@ import {
   type WardItem,
 } from '@/features/report-case/api/locationApi';
 import { ApiError } from '@/shared/api/types';
+import { SectionLabel } from '@/shared/components/SectionLabel';
+import { CaseCode } from '@/shared/components/CaseCode';
 
 const DEFAULT_LAT = 10.762622;
 const DEFAULT_LNG = 106.660172;
@@ -130,7 +132,24 @@ function mapServerFieldErrors(
 }
 
 const selectClass =
-  'w-full rounded border border-[#D8DEE6] bg-[#f8fafc] px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F] disabled:opacity-50';
+  'w-full rounded border border-input bg-canvas px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring disabled:opacity-50';
+
+const inputClass =
+  'w-full rounded border border-input bg-canvas px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-ring';
+
+function WizardDividerSection({
+  children,
+  sectionRef,
+}: {
+  children: React.ReactNode;
+  sectionRef?: React.RefObject<HTMLDivElement | null>;
+}) {
+  return (
+    <div ref={sectionRef} className="border-b border-row-divider px-5 py-5 last:border-b-0">
+      {children}
+    </div>
+  );
+}
 
 export function ReportWizardPage() {
   const navigate = useNavigate();
@@ -474,44 +493,44 @@ export function ReportWizardPage() {
 
   if (submitResult) {
     return (
-      <div className="mx-auto w-full max-w-lg px-4 py-6 space-y-5">
+      <div className="mx-auto w-full max-w-lg px-6 py-8 space-y-5">
         <div className="rounded-lg border border-green-200 bg-green-50 p-6 text-center">
-          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-[#1B6B3A]">
+          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-full bg-success">
             <Check className="h-7 w-7 text-white" />
           </div>
-          <h2 className="text-xl font-semibold text-[#1B6B3A] mb-1">Báo cáo đã được tiếp nhận</h2>
-          <p className="text-sm text-gray-600">
+          <h2 className="text-xl font-semibold text-success mb-1">Báo cáo đã được tiếp nhận</h2>
+          <p className="text-sm text-muted-foreground">
             {submitResult.message || 'Vụ việc của bạn đã được ghi nhận thành công.'}
           </p>
         </div>
 
-        <div className="rounded-lg border border-[#D8DEE6] bg-white p-5 space-y-3">
+        <div className="rounded-lg border border-border bg-card p-5 space-y-3">
           <div className="flex items-center justify-between text-sm">
-            <span className="text-gray-500">Trạng thái</span>
-            <span className="font-medium text-[#1E3A5F]">
+            <span className="text-muted-foreground">Trạng thái</span>
+            <span className="font-medium text-primary">
               {statusLabel(submitResult.publicStatus)}
             </span>
           </div>
           <div>
-            <p className="mb-2 text-center text-xs text-gray-500">Mã báo cáo của bạn</p>
+            <p className="mb-2 text-center text-xs text-muted-foreground">Mã báo cáo của bạn</p>
             <div className="flex items-center justify-center gap-3">
-              <span className="font-mono text-2xl font-bold tracking-widest text-[#1E3A5F]">
+              <CaseCode className="text-2xl font-bold tracking-widest text-primary">
                 {submitResult.caseCode}
-              </span>
+              </CaseCode>
               <button
                 type="button"
                 onClick={handleCopy}
-                className="rounded p-2 transition-colors hover:bg-[#F4F6F9]"
+                className="rounded p-2 transition-colors hover:bg-canvas"
                 aria-label="Sao chép mã"
               >
                 {copied ? (
-                  <Check className="h-4 w-4 text-[#1B6B3A]" />
+                  <Check className="h-4 w-4 text-success" />
                 ) : (
-                  <Copy className="h-4 w-4 text-gray-400" />
+                  <Copy className="h-4 w-4 text-muted-foreground" />
                 )}
               </button>
             </div>
-            <p className="mt-2 text-center text-xs text-gray-400">
+            <p className="mt-2 text-center text-xs text-muted-foreground">
               Lưu mã này để tra cứu tình trạng báo cáo
             </p>
           </div>
@@ -520,14 +539,14 @@ export function ReportWizardPage() {
         <button
           type="button"
           onClick={() => navigate('/my-reports')}
-          className="h-12 w-full rounded-md bg-[#1E3A5F] text-sm font-medium text-white transition-colors hover:bg-[#16304f]"
+          className="h-[42px] w-full rounded-md bg-primary text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
         >
           Xem báo cáo của tôi
         </button>
         <button
           type="button"
           onClick={() => navigate('/')}
-          className="w-full py-1 text-center text-sm text-gray-400 hover:text-gray-600"
+          className="w-full py-1 text-center text-sm text-muted-foreground hover:text-foreground"
         >
           Về trang chủ
         </button>
@@ -536,344 +555,352 @@ export function ReportWizardPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-lg px-4 py-6 space-y-5">
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold text-[#1E3A5F]">Gửi báo cáo tội phạm</h1>
-      </div>
+    <div className="mx-auto w-full max-w-xl px-6 py-6 pb-24">
+      <h1 className="mb-5 text-lg font-semibold text-primary">Gửi báo cáo tội phạm</h1>
 
-      {/* Section: Địa điểm */}
-      <section ref={sectionRefs.location} className="rounded-lg border border-[#D8DEE6] bg-white p-5 space-y-4">
-        <h2 className="text-base font-semibold text-[#1E3A5F]">Địa điểm xảy ra</h2>
-
-        {locationLoadError && (
-          <p className="text-xs text-red-500">{locationLoadError}</p>
-        )}
-
-        <div className="space-y-2">
-          <label className="block text-xs font-medium text-gray-600">
-            Tỉnh/Thành phố <span className="text-red-500">*</span>
-          </label>
-          <select
-            value={form.selectedProvinceId ?? ''}
-            onChange={(e) => {
-              const value = e.target.value;
-              handleProvinceChange(value ? Number(value) : null);
-            }}
-            disabled={provincesLoading}
-            className={`${selectClass} ${fieldError('provinceCode') ? 'border-red-400' : ''}`}
-          >
-            <option value="">— Chọn tỉnh/thành phố —</option>
-            {provinces.map((province) => (
-              <option key={province.id} value={province.id}>
-                {province.name}
-              </option>
-            ))}
-          </select>
-          {fieldError('provinceCode') && (
-            <p className="text-xs text-red-500">{fieldError('provinceCode')}</p>
-          )}
-        </div>
-
-        <div className="space-y-2">
-          <label className="block text-xs font-medium text-gray-600">
-            Phường/Xã <span className="text-red-500">*</span>
-          </label>
-          <select
-            value={form.wardCode}
-            onChange={(e) => handleWardChange(e.target.value)}
-            disabled={form.selectedProvinceId == null || wardsLoading}
-            className={`${selectClass} ${fieldError('wardCode') ? 'border-red-400' : ''}`}
-          >
-            <option value="">
-              {wardsLoading ? 'Đang tải...' : '— Chọn phường/xã —'}
-            </option>
-            {wards.map((ward) => (
-              <option key={ward.id} value={ward.code}>
-                {ward.name}
-              </option>
-            ))}
-          </select>
-          {fieldError('wardCode') && (
-            <p className="text-xs text-red-500">{fieldError('wardCode')}</p>
-          )}
-        </div>
-
-        <button
-          type="button"
-          onClick={handleGeo}
-          disabled={geoLoading || provincesLoading}
-          className="flex items-center gap-2 text-sm text-[#1E3A5F] hover:underline disabled:opacity-50"
-        >
-          {geoLoading ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
-          ) : (
-            <Navigation className="h-4 w-4" />
-          )}
-          {geoLoading ? 'Đang xác định vị trí...' : 'Dùng vị trí hiện tại (GPS)'}
-        </button>
-
-        <div
-          className={`rounded-lg border-2 bg-[#f8fafc] p-4 space-y-2 ${
-            fieldError('addressText')
-              ? 'border-red-300'
-              : 'border-[#1E3A5F]/25 border-dashed'
-          }`}
-        >
-          <label
-            htmlFor="report-address-text"
-            className="block text-sm font-medium text-[#1E3A5F]"
-          >
-            Địa chỉ cụ thể <span className="text-red-500">*</span>
-          </label>
-          <p className="text-xs text-gray-500">
-            Số nhà, tên đường, hẻm/ngõ hoặc mốc gần hiện trường
+      <div className="overflow-hidden rounded-lg border border-border bg-card">
+        {/* Urgency / situation */}
+        <WizardDividerSection>
+          <SectionLabel>Mức độ khẩn cấp</SectionLabel>
+          <p className="mb-3 text-xs text-muted-foreground">
+            Chọn các yếu tố áp dụng để hệ thống đánh giá mức độ ưu tiên.
           </p>
-          <input
-            id="report-address-text"
-            type="text"
-            value={form.addressText}
-            onChange={(e) => setForm((f) => ({ ...f, addressText: e.target.value }))}
-            onBlur={() => touch('addressText')}
-            placeholder="Ví dụ: 235 Nguyễn Trãi, hẻm 189"
-            className={`w-full rounded border bg-white px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F] ${
-              fieldError('addressText') ? 'border-red-400' : 'border-[#D8DEE6]'
-            }`}
-          />
-          {fieldError('addressText') && (
-            <p className="text-xs text-red-500">{fieldError('addressText')}</p>
+          <div className="space-y-2.5">
+            {[
+              { field: 'hasWeapon', label: 'Có liên quan đến vũ khí' },
+              { field: 'isHappeningNow', label: 'Sự việc đang xảy ra ngay lúc này' },
+              { field: 'hasInjuredPeople', label: 'Có người bị thương' },
+            ].map(({ field, label }) => (
+              <label key={field} className="flex cursor-pointer items-center gap-3">
+                <input
+                  type="checkbox"
+                  checked={form[field as keyof FormState] as boolean}
+                  onChange={(e) => setForm((f) => ({ ...f, [field]: e.target.checked }))}
+                  className="h-4 w-4 rounded border-input accent-primary"
+                />
+                <span className="text-sm text-foreground/80">{label}</span>
+              </label>
+            ))}
+          </div>
+        </WizardDividerSection>
+
+        {/* Location */}
+        <WizardDividerSection sectionRef={sectionRefs.location}>
+          <SectionLabel>Địa điểm xảy ra</SectionLabel>
+
+          {locationLoadError && (
+            <p className="mb-2 text-xs text-destructive">{locationLoadError}</p>
           )}
-        </div>
-      </section>
 
-      {/* Section: Thời gian */}
-      <section ref={sectionRefs.incidentDate} className="rounded-lg border border-[#D8DEE6] bg-white p-5 space-y-3">
-        <h2 className="text-base font-semibold text-[#1E3A5F]">Thời gian xảy ra <span className="text-red-500">*</span></h2>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <label className="mb-1 block text-xs font-medium text-gray-600">Ngày</label>
-            <input
-              type="date"
-              value={form.incidentDate}
-              max={today()}
-              onChange={(e) => {
-                setForm((f) => ({ ...f, incidentDate: e.target.value }));
-                setServerErrors((s) => ({ ...s, incidentDate: undefined }));
-              }}
-              onBlur={() => touch('incidentDate')}
-              className={`w-full rounded border bg-[#f8fafc] px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F] ${
-                fieldError('incidentDate') ? 'border-red-400' : 'border-[#D8DEE6]'
+          <div className="space-y-3">
+            <div className="space-y-2">
+              <label className="block text-xs font-medium text-muted-foreground">
+                Tỉnh/Thành phố <span className="text-destructive">*</span>
+              </label>
+              <select
+                value={form.selectedProvinceId ?? ''}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  handleProvinceChange(value ? Number(value) : null);
+                }}
+                disabled={provincesLoading}
+                className={`${selectClass} ${fieldError('provinceCode') ? 'border-destructive' : ''}`}
+              >
+                <option value="">— Chọn tỉnh/thành phố —</option>
+                {provinces.map((province) => (
+                  <option key={province.id} value={province.id}>
+                    {province.name}
+                  </option>
+                ))}
+              </select>
+              {fieldError('provinceCode') && (
+                <p className="text-xs text-destructive">{fieldError('provinceCode')}</p>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <label className="block text-xs font-medium text-muted-foreground">
+                Phường/Xã <span className="text-destructive">*</span>
+              </label>
+              <select
+                value={form.wardCode}
+                onChange={(e) => handleWardChange(e.target.value)}
+                disabled={form.selectedProvinceId == null || wardsLoading}
+                className={`${selectClass} ${fieldError('wardCode') ? 'border-destructive' : ''}`}
+              >
+                <option value="">
+                  {wardsLoading ? 'Đang tải...' : '— Chọn phường/xã —'}
+                </option>
+                {wards.map((ward) => (
+                  <option key={ward.id} value={ward.code}>
+                    {ward.name}
+                  </option>
+                ))}
+              </select>
+              {fieldError('wardCode') && (
+                <p className="text-xs text-destructive">{fieldError('wardCode')}</p>
+              )}
+            </div>
+
+            <button
+              type="button"
+              onClick={handleGeo}
+              disabled={geoLoading || provincesLoading}
+              className="flex items-center gap-2 text-sm text-primary hover:underline disabled:opacity-50"
+            >
+              {geoLoading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Navigation className="h-4 w-4" />
+              )}
+              {geoLoading ? 'Đang xác định vị trí...' : 'Dùng vị trí hiện tại (GPS)'}
+            </button>
+
+            <div
+              className={`rounded-lg border-2 bg-canvas p-4 space-y-2 ${
+                fieldError('addressText')
+                  ? 'border-destructive/50'
+                  : 'border-dashed border-primary/25'
               }`}
-            />
-            {fieldError('incidentDate') ? (
-              <p className="mt-1 text-xs text-red-500">{fieldError('incidentDate')}</p>
-            ) : (
-              <p className="mt-1 text-xs text-gray-400">Định dạng: DD/MM/YYYY</p>
-            )}
+            >
+              <label
+                htmlFor="report-address-text"
+                className="block text-sm font-medium text-primary"
+              >
+                Địa chỉ cụ thể <span className="text-destructive">*</span>
+              </label>
+              <p className="text-xs text-muted-foreground">
+                Số nhà, tên đường, hẻm/ngõ hoặc mốc gần hiện trường
+              </p>
+              <input
+                id="report-address-text"
+                type="text"
+                value={form.addressText}
+                onChange={(e) => setForm((f) => ({ ...f, addressText: e.target.value }))}
+                onBlur={() => touch('addressText')}
+                placeholder="Ví dụ: 235 Nguyễn Trãi, hẻm 189"
+                className={`${inputClass} bg-card ${
+                  fieldError('addressText') ? 'border-destructive' : ''
+                }`}
+              />
+              {fieldError('addressText') && (
+                <p className="text-xs text-destructive">{fieldError('addressText')}</p>
+              )}
+            </div>
           </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-gray-600">Giờ (24h)</label>
-            <input
-              type="time"
-              value={form.incidentTime}
-              onChange={(e) => {
-                setForm((f) => ({ ...f, incidentTime: e.target.value }));
-                setServerErrors((s) => ({ ...s, incidentTime: undefined }));
-              }}
-              onBlur={() => touch('incidentTime')}
-              className={`w-full rounded border bg-[#f8fafc] px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F] ${
-                fieldError('incidentTime') ? 'border-red-400' : 'border-[#D8DEE6]'
-              }`}
-            />
-            {fieldError('incidentTime') ? (
-              <p className="mt-1 text-xs text-red-500">{fieldError('incidentTime')}</p>
-            ) : (
-              <p className="mt-1 text-xs text-gray-400">Định dạng: HH:MM</p>
-            )}
+        </WizardDividerSection>
+
+        {/* Time */}
+        <WizardDividerSection sectionRef={sectionRefs.incidentDate}>
+          <SectionLabel>
+            Thời gian xảy ra <span className="text-destructive">*</span>
+          </SectionLabel>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">Ngày</label>
+              <input
+                type="date"
+                value={form.incidentDate}
+                max={today()}
+                onChange={(e) => {
+                  setForm((f) => ({ ...f, incidentDate: e.target.value }));
+                  setServerErrors((s) => ({ ...s, incidentDate: undefined }));
+                }}
+                onBlur={() => touch('incidentDate')}
+                className={`${inputClass} py-2.5 ${
+                  fieldError('incidentDate') ? 'border-destructive' : ''
+                }`}
+              />
+              {fieldError('incidentDate') ? (
+                <p className="mt-1 text-xs text-destructive">{fieldError('incidentDate')}</p>
+              ) : (
+                <p className="mt-1 text-xs text-muted-foreground">Định dạng: DD/MM/YYYY</p>
+              )}
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-muted-foreground">Giờ (24h)</label>
+              <input
+                type="time"
+                value={form.incidentTime}
+                onChange={(e) => {
+                  setForm((f) => ({ ...f, incidentTime: e.target.value }));
+                  setServerErrors((s) => ({ ...s, incidentTime: undefined }));
+                }}
+                onBlur={() => touch('incidentTime')}
+                className={`${inputClass} py-2.5 ${
+                  fieldError('incidentTime') ? 'border-destructive' : ''
+                }`}
+              />
+              {fieldError('incidentTime') ? (
+                <p className="mt-1 text-xs text-destructive">{fieldError('incidentTime')}</p>
+              ) : (
+                <p className="mt-1 text-xs text-muted-foreground">Định dạng: HH:MM</p>
+              )}
+            </div>
           </div>
-        </div>
-      </section>
+        </WizardDividerSection>
 
-      {/* Section: Tính chất vụ việc */}
-      <section ref={sectionRefs.categoryCode} className="rounded-lg border border-[#D8DEE6] bg-white p-5 space-y-3">
-        <h2 className="text-base font-semibold text-[#1E3A5F]">
-          Tính chất vụ việc <span className="text-red-500">*</span>
-        </h2>
-        <select
-          value={form.categoryCode}
-          onChange={(e) => setForm((f) => ({ ...f, categoryCode: e.target.value }))}
-          onBlur={() => touch('categoryCode')}
-          disabled={categoriesLoading}
-          className={`${selectClass} ${
-            fieldError('categoryCode') ? 'border-red-400' : ''
-          }`}
-        >
-          <option value="">— Chọn tính chất vụ việc —</option>
-          {categories.map((cat) => (
-            <option key={cat.code} value={cat.code}>
-              {cat.name}
-            </option>
-          ))}
-        </select>
-        {fieldError('categoryCode') && (
-          <p className="text-xs text-red-500">{fieldError('categoryCode')}</p>
-        )}
-      </section>
+        {/* Content: category + description */}
+        <WizardDividerSection sectionRef={sectionRefs.categoryCode}>
+          <SectionLabel>
+            Tính chất vụ việc <span className="text-destructive">*</span>
+          </SectionLabel>
+          <select
+            value={form.categoryCode}
+            onChange={(e) => setForm((f) => ({ ...f, categoryCode: e.target.value }))}
+            onBlur={() => touch('categoryCode')}
+            disabled={categoriesLoading}
+            className={`${selectClass} ${
+              fieldError('categoryCode') ? 'border-destructive' : ''
+            }`}
+          >
+            <option value="">— Chọn tính chất vụ việc —</option>
+            {categories.map((cat) => (
+              <option key={cat.code} value={cat.code}>
+                {cat.name}
+              </option>
+            ))}
+          </select>
+          {fieldError('categoryCode') && (
+            <p className="mt-1 text-xs text-destructive">{fieldError('categoryCode')}</p>
+          )}
+        </WizardDividerSection>
 
-      {/* Section: Tình huống khẩn cấp */}
-      <section className="rounded-lg border border-[#D8DEE6] bg-white p-5 space-y-3">
-        <h2 className="text-base font-semibold text-[#1E3A5F]">Tình huống</h2>
-        <p className="text-xs text-gray-500">Chọn các yếu tố áp dụng để hệ thống đánh giá mức độ ưu tiên.</p>
-        {[
-          { field: 'hasWeapon', label: 'Có liên quan đến vũ khí' },
-          { field: 'isHappeningNow', label: 'Sự việc đang xảy ra ngay lúc này' },
-          { field: 'hasInjuredPeople', label: 'Có người bị thương' },
-        ].map(({ field, label }) => (
-          <label key={field} className="flex items-center gap-3 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={form[field as keyof FormState] as boolean}
-              onChange={(e) => setForm((f) => ({ ...f, [field]: e.target.checked }))}
-              className="h-4 w-4 rounded border-gray-300 text-[#1E3A5F] accent-[#1E3A5F]"
-            />
-            <span className="text-sm text-gray-700">{label}</span>
-          </label>
-        ))}
-      </section>
-
-      {/* Section: Mô tả */}
-      <section ref={sectionRefs.description} className="rounded-lg border border-[#D8DEE6] bg-white p-5 space-y-3">
-        <h2 className="text-base font-semibold text-[#1E3A5F]">Mô tả <span className="text-red-500">*</span></h2>
-        <div>
+        <WizardDividerSection sectionRef={sectionRefs.description}>
+          <SectionLabel>
+            Mô tả <span className="text-destructive">*</span>
+          </SectionLabel>
           <textarea
             value={form.description}
             onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
             onBlur={() => touch('description')}
             rows={5}
             placeholder="Mô tả cụ thể những gì đã xảy ra, đặc điểm đối tượng, thiệt hại (nếu có)..."
-            className={`w-full resize-none rounded border bg-[#f8fafc] px-3 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F] ${
-              fieldError('description') ? 'border-red-400' : 'border-[#D8DEE6]'
+            className={`w-full resize-none ${inputClass} ${
+              fieldError('description') ? 'border-destructive' : ''
             }`}
           />
           <div className="mt-1 flex justify-between">
             {fieldError('description') ? (
-              <p className="text-xs text-red-500">{fieldError('description')}</p>
+              <p className="text-xs text-destructive">{fieldError('description')}</p>
             ) : (
-              <p className="text-xs text-gray-400">Tối thiểu 10 ký tự</p>
+              <p className="text-xs text-muted-foreground">Tối thiểu 10 ký tự</p>
             )}
-            <p className="text-xs text-gray-400">{form.description.length} ký tự</p>
+            <p className="text-xs text-muted-foreground">{form.description.length} ký tự</p>
           </div>
-        </div>
-      </section>
+        </WizardDividerSection>
 
-      {/* Section: Bằng chứng (optional) */}
-      <section className="rounded-lg border border-[#D8DEE6] bg-white p-5 space-y-3">
-        <h2 className="text-base font-semibold text-[#1E3A5F]">
-          Bằng chứng{' '}
-          <span className="text-sm font-normal text-gray-400">(tùy chọn)</span>
-        </h2>
-        <p className="text-xs text-gray-500">{EVIDENCE_OVERSIZE_HINT}</p>
-        <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-[#D8DEE6] bg-[#f8fafc] px-4 py-6 text-center hover:border-[#1E3A5F]/40">
-          <Paperclip className="mb-2 h-6 w-6 text-gray-400" />
-          <span className="text-sm text-gray-600">Chọn ảnh hoặc video đính kèm (tối đa 100MB/tệp)</span>
-          <input
-            type="file"
-            multiple
-            accept="image/*,video/*"
-            className="hidden"
-            onChange={handleFileAdd}
-          />
-        </label>
-        {evidenceFiles.length > 0 && (
-          <ul className="space-y-2">
-            {evidenceFiles.map((file, index) => (
-              <li
-                key={`${file.name}-${index}`}
-                className="flex items-center gap-2 rounded border border-[#D8DEE6] bg-white px-3 py-2 text-sm"
-              >
-                <Paperclip className="h-4 w-4 shrink-0 text-gray-400" />
-                <span className="flex-1 truncate text-gray-700">{file.name}</span>
-                <button
-                  type="button"
-                  onClick={() => handleRemoveFile(index)}
-                  className="rounded p-1 text-gray-400 hover:text-red-500"
-                  aria-label="Xóa tệp"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {evidenceFileError && (
-          <p className="text-xs text-amber-700">{evidenceFileError}</p>
-        )}
-      </section>
-
-      {/* Summary review */}
-      <div className="rounded-lg border border-[#D8DEE6] bg-[#F4F6F9] p-4 space-y-3">
-        <h3 className="text-sm font-semibold text-[#1E3A5F]">Xem lại thông tin</h3>
-        <dl className="space-y-2 text-sm">
-          <div className="flex gap-2">
-            <dt className="w-24 shrink-0 text-gray-500">Địa điểm</dt>
-            <dd className="text-gray-800">
-              {[form.addressText, selectedWardName, selectedProvinceName].filter(Boolean).join(', ') || '—'}
-            </dd>
-          </div>
-          <div className="flex gap-2">
-            <dt className="w-24 shrink-0 text-gray-500">Thời gian</dt>
-            <dd className="text-gray-800">
-              {form.incidentDate && form.incidentTime
-                ? `${form.incidentDate.split('-').reverse().join('/')} ${form.incidentTime}`
-                : '—'}
-            </dd>
-          </div>
-          <div className="flex gap-2">
-            <dt className="w-24 shrink-0 text-gray-500">Loại</dt>
-            <dd className="text-gray-800">{selectedCategoryName || '—'}</dd>
-          </div>
-          <div className="flex gap-2">
-            <dt className="w-24 shrink-0 text-gray-500">Mô tả</dt>
-            <dd className="line-clamp-2 text-gray-800">{form.description.trim() || '—'}</dd>
-          </div>
+        {/* Evidence */}
+        <WizardDividerSection>
+          <SectionLabel optional="(tùy chọn)">Bằng chứng</SectionLabel>
+          <p className="mb-3 text-xs text-muted-foreground">{EVIDENCE_OVERSIZE_HINT}</p>
+          <label className="flex cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed border-input bg-canvas px-4 py-6 text-center hover:border-primary/40">
+            <Paperclip className="mb-2 h-6 w-6 text-muted-foreground" />
+            <span className="text-sm text-muted-foreground">
+              Chọn ảnh hoặc video đính kèm (tối đa 100MB/tệp)
+            </span>
+            <input
+              type="file"
+              multiple
+              accept="image/*,video/*"
+              className="hidden"
+              onChange={handleFileAdd}
+            />
+          </label>
           {evidenceFiles.length > 0 && (
-            <div className="flex gap-2">
-              <dt className="w-24 shrink-0 text-gray-500">Bằng chứng</dt>
-              <dd className="text-gray-800">{evidenceFiles.length} tệp</dd>
-            </div>
+            <ul className="mt-3 space-y-2">
+              {evidenceFiles.map((file, index) => (
+                <li
+                  key={`${file.name}-${index}`}
+                  className="flex items-center gap-2 rounded border border-border bg-card px-3 py-2 text-sm"
+                >
+                  <Paperclip className="h-4 w-4 shrink-0 text-muted-foreground" />
+                  <span className="flex-1 truncate text-foreground/80">{file.name}</span>
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveFile(index)}
+                    className="rounded p-1 text-muted-foreground hover:text-destructive"
+                    aria-label="Xóa tệp"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </li>
+              ))}
+            </ul>
           )}
-        </dl>
+          {evidenceFileError && (
+            <p className="mt-2 text-xs text-warning">{evidenceFileError}</p>
+          )}
+        </WizardDividerSection>
+
+        {/* Review summary */}
+        <WizardDividerSection>
+          <SectionLabel>Xem lại thông tin</SectionLabel>
+          <dl className="space-y-2 text-sm">
+            <div className="flex gap-2">
+              <dt className="w-24 shrink-0 text-muted-foreground">Địa điểm</dt>
+              <dd className="text-foreground/80">
+                {[form.addressText, selectedWardName, selectedProvinceName].filter(Boolean).join(', ') || '—'}
+              </dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="w-24 shrink-0 text-muted-foreground">Thời gian</dt>
+              <dd className="text-foreground/80">
+                {form.incidentDate && form.incidentTime
+                  ? `${form.incidentDate.split('-').reverse().join('/')} ${form.incidentTime}`
+                  : '—'}
+              </dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="w-24 shrink-0 text-muted-foreground">Loại</dt>
+              <dd className="text-foreground/80">{selectedCategoryName || '—'}</dd>
+            </div>
+            <div className="flex gap-2">
+              <dt className="w-24 shrink-0 text-muted-foreground">Mô tả</dt>
+              <dd className="line-clamp-2 text-foreground/80">{form.description.trim() || '—'}</dd>
+            </div>
+            {evidenceFiles.length > 0 && (
+              <div className="flex gap-2">
+                <dt className="w-24 shrink-0 text-muted-foreground">Bằng chứng</dt>
+                <dd className="text-foreground/80">{evidenceFiles.length} tệp</dd>
+              </div>
+            )}
+          </dl>
+        </WizardDividerSection>
       </div>
 
       {submitError && (
-        <div className="flex items-start gap-2 rounded-md border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-700">
+        <div className="mt-4 flex items-start gap-2 rounded-md border border-destructive/20 bg-destructive/5 px-3 py-3 text-sm text-destructive">
           <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
           <span>{submitError}</span>
         </div>
       )}
 
-      <button
-        type="button"
-        onClick={handleSubmit}
-        disabled={submitting}
-        className="h-12 w-full rounded-md bg-[#1E3A5F] text-sm font-medium text-white transition-colors hover:bg-[#16304f] disabled:opacity-60 flex items-center justify-center gap-2"
-      >
-        {submitting ? (
-          <>
-            <Loader2 className="h-4 w-4 animate-spin" />
-            Đang gửi báo cáo...
-          </>
-        ) : (
-          'Gửi báo cáo'
-        )}
-      </button>
+      <div className="mt-5 space-y-2">
+        <button
+          type="button"
+          onClick={handleSubmit}
+          disabled={submitting}
+          className="flex h-[42px] w-full items-center justify-center gap-2 rounded-md bg-primary text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:opacity-60"
+        >
+          {submitting ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" />
+              Đang gửi báo cáo...
+            </>
+          ) : (
+            'Gửi báo cáo'
+          )}
+        </button>
 
-      <button
-        type="button"
-        onClick={() => navigate('/')}
-        className="w-full py-1 text-center text-sm text-gray-400 hover:text-gray-600"
-      >
-        Hủy
-      </button>
+        <button
+          type="button"
+          onClick={() => navigate('/')}
+          className="w-full py-1 text-center text-sm text-muted-foreground hover:text-foreground"
+        >
+          Hủy
+        </button>
+      </div>
     </div>
   );
 }

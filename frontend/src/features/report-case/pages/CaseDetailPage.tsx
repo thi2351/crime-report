@@ -36,11 +36,11 @@ function statusVariant(s: PublicCaseStatus): BadgeVariant {
 }
 
 const BADGE_CLASSES: Record<BadgeVariant, string> = {
-  default: 'bg-[#F4F6F9] text-[#1E3A5F] border border-[#D8DEE6]',
-  blue:    'bg-[#1E3A5F]/10 text-[#1E3A5F] border border-[#1E3A5F]/20',
-  amber:   'bg-[#9A6700]/10 text-[#9A6700] border border-[#9A6700]/30',
-  green:   'bg-[#1B6B3A]/10 text-[#1B6B3A] border border-[#1B6B3A]/30',
-  gray:    'bg-gray-100 text-gray-500 border border-gray-200',
+  default: 'bg-canvas text-primary border border-border',
+  blue:    'bg-primary/10 text-primary border border-primary/20',
+  amber:   'bg-warning/10 text-warning border border-warning/30',
+  green:   'bg-success/10 text-success border border-success/30',
+  gray:    'bg-muted text-muted-foreground border border-border',
 };
 
 function StatusBadge({ status }: { status: PublicCaseStatus }) {
@@ -130,7 +130,7 @@ function EvidenceViewRow({ item }: { item: EvidenceItem }) {
           <button
             type="button"
             onClick={() => void openEvidence()}
-            className="inline-flex items-center gap-1 text-xs text-[#1E3A5F] hover:underline shrink-0"
+            className="inline-flex items-center gap-1 text-xs text-primary hover:underline shrink-0"
           >
             <ExternalLink className="h-3 w-3" />
             Xem
@@ -138,13 +138,13 @@ function EvidenceViewRow({ item }: { item: EvidenceItem }) {
         )}
       </div>
       {loadingPreview && (
-        <div className="h-40 animate-pulse rounded bg-[#F4F6F9]" />
+        <div className="h-40 animate-pulse rounded bg-canvas" />
       )}
       {previewUrl && (
         <button
           type="button"
           onClick={() => void openEvidence()}
-          className="block w-full overflow-hidden rounded border border-[#D8DEE6] bg-[#F4F6F9]"
+          className="block w-full overflow-hidden rounded border border-border bg-canvas"
         >
           <img
             src={previewUrl}
@@ -165,12 +165,12 @@ function EvidenceViewRow({ item }: { item: EvidenceItem }) {
 function Skeleton() {
   return (
     <div className="space-y-4 animate-pulse">
-      <div className="h-6 w-40 rounded bg-[#D8DEE6]" />
-      <div className="h-4 w-64 rounded bg-[#D8DEE6]" />
-      <div className="rounded-lg border border-[#D8DEE6] bg-white p-4 space-y-3">
-        <div className="h-4 w-full rounded bg-[#D8DEE6]" />
-        <div className="h-4 w-3/4 rounded bg-[#D8DEE6]" />
-        <div className="h-4 w-1/2 rounded bg-[#D8DEE6]" />
+      <div className="h-6 w-40 rounded bg-border" />
+      <div className="h-4 w-64 rounded bg-border" />
+      <div className="rounded-lg border border-border bg-card p-4 space-y-3">
+        <div className="h-4 w-full rounded bg-border" />
+        <div className="h-4 w-3/4 rounded bg-border" />
+        <div className="h-4 w-1/2 rounded bg-border" />
       </div>
     </div>
   );
@@ -180,8 +180,8 @@ function Skeleton() {
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <div className="rounded-lg border border-[#D8DEE6] bg-white">
-      <div className="border-b border-[#D8DEE6] px-4 py-2.5">
+    <div className="rounded-lg border border-border bg-card">
+      <div className="border-b border-border px-4 py-2.5">
         <h2 className="text-xs font-semibold uppercase tracking-wide text-gray-400">{title}</h2>
       </div>
       <div className="p-4">{children}</div>
@@ -237,7 +237,7 @@ export function CaseDetailPage() {
       {/* Back */}
       <Link
         to="/my-reports"
-        className="inline-flex items-center gap-1.5 text-sm text-[#1E3A5F] hover:underline"
+        className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline"
       >
         <ArrowLeft className="h-4 w-4" />
         Báo cáo của tôi
@@ -263,7 +263,7 @@ export function CaseDetailPage() {
           {/* Header */}
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="font-mono text-sm font-semibold text-[#1E3A5F]">{detail.caseCode}</p>
+              <p className="font-mono text-sm font-semibold text-primary">{detail.caseCode}</p>
               <p className="mt-0.5 text-xs text-gray-400">{detail.message}</p>
             </div>
             <StatusBadge status={detail.publicStatus} />
@@ -306,7 +306,7 @@ export function CaseDetailPage() {
               <ol className="space-y-3">
                 {detail.timeline.map((t, i) => (
                   <li key={i} className="flex items-start gap-3">
-                    <div className="mt-1.5 h-2 w-2 rounded-full bg-[#1E3A5F] shrink-0" />
+                    <div className="mt-1.5 h-2 w-2 rounded-full bg-primary shrink-0" />
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <StatusBadge status={t.publicStatus} />

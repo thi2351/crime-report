@@ -1,29 +1,34 @@
 :root {
-  --background: 0 0% 100%;
-  --foreground: 222 47% 11%;
+  /* Reference palette — Crime Report System.dc.html */
+  --background: 40 14% 95%; /* #F3F2EE canvas */
+  --foreground: 30 8% 8%; /* #141210 */
   --card: 0 0% 100%;
-  --card-foreground: 222 47% 11%;
+  --card-foreground: 30 8% 8%;
   --popover: 0 0% 100%;
-  --popover-foreground: 222 47% 11%;
-  --primary: 214 52% 24%;
+  --popover-foreground: 30 8% 8%;
+  --primary: 213 47% 11%; /* #0F1A29 */
   --primary-foreground: 0 0% 100%;
-  --secondary: 220 20% 97%;
-  --secondary-foreground: 214 52% 24%;
-  --muted: 220 20% 97%;
-  --muted-foreground: 215 10% 40%;
-  --accent: 43 74% 38%;
+  --secondary: 40 14% 95%;
+  --secondary-foreground: 213 47% 11%;
+  --muted: 40 10% 96%;
+  --muted-foreground: 30 6% 59%; /* #9E988F */
+  --accent: 33 67% 39%; /* #A87020 */
   --accent-foreground: 0 0% 100%;
-  --success: 142 59% 26%;
+  --success: 142 47% 28%;
   --success-foreground: 0 0% 100%;
-  --warning: 41 100% 30%;
+  --warning: 24 76% 44%;
   --warning-foreground: 0 0% 100%;
-  --destructive: 0 84% 60%;
+  --destructive: 0 65% 47%; /* #C42B2B */
   --destructive-foreground: 0 0% 100%;
-  --border: 214 20% 88%;
-  --input: 214 20% 88%;
-  --input-background: 0 0% 100%;
-  --ring: 214 52% 24%;
-  --radius: 0.375rem;
+  --border: 36 14% 87%; /* #E2DDD6 */
+  --input: 36 12% 83%; /* #D8D4CC */
+  --input-background: 40 20% 98%; /* #FAFAF8 */
+  --ring: 213 47% 11%;
+  --radius: 0.3125rem; /* 5px */
+  --canvas: 40 14% 95%;
+  --ink-secondary: 30 5% 35%; /* #5B5651 */
+  --row-hover: 40 20% 98%; /* #FAFAF8 */
+  --row-divider: 36 20% 93%; /* #F0EDE6 */
 }
 
 @theme inline {
@@ -51,7 +56,13 @@
   --color-input: hsl(var(--input));
   --color-input-background: hsl(var(--input-background));
   --color-ring: hsl(var(--ring));
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
-  --radius-lg: var(--radius);
+  --color-canvas: hsl(var(--canvas));
+  --color-ink-secondary: hsl(var(--ink-secondary));
+  --color-row-hover: hsl(var(--row-hover));
+  --color-row-divider: hsl(var(--row-divider));
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: 0.5rem;
+  --font-sans: 'Be Vietnam Pro', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 }

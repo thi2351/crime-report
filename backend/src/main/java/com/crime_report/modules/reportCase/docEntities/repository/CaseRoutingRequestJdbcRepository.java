@@ -139,6 +139,13 @@ public class CaseRoutingRequestJdbcRepository {
 		}
 	}
 
+	public List<CaseRoutingRequestRow> listAllPending() {
+		return jdbc.query(
+				SELECT_COLUMNS + " WHERE crr.status = ? ORDER BY crr.created_at DESC",
+				ROW_MAPPER,
+				RoutingRequestStatus.PENDING.name());
+	}
+
 	public List<CaseRoutingRequestRow> listPendingForTargetUnits(List<UUID> unitIds) {
 		if (unitIds.isEmpty()) {
 			return List.of();

@@ -1,8 +1,14 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronRight, FileText, Search, UserCheck } from 'lucide-react';
+import { ChevronRight, FileText, Search } from 'lucide-react';
+
 import { useAuth } from '@/features/auth/AuthProvider';
-import { getAccessTokenSubject as getUserIdFromJwt, getJwtJurisdictions, isNationalScopeLevel } from '@/features/auth/jwtUtils';
+import {
+  getAccessTokenSubject as getUserIdFromJwt,
+  getJwtJurisdictions,
+  isNationalScopeLevel,
+} from '@/features/auth/jwtUtils';
+import { getStoredUser } from '@/features/auth/authStorage';
 import {
   listInternalCases,
   listPendingRoutingRequests,
@@ -17,17 +23,35 @@ import { listProvinces, listWards, type ProvinceItem, type WardItem } from '@/fe
 import {
   formatInternalDate,
   formatCaseAssignment,
-  internalStatusLabel,
-  internalStatusVariant,
-  INTERNAL_BADGE_CLASSES,
-  urgencyLabel,
+  internalStatusTinted,
+  TintedStatusBadge,
+  urgencyDotColor,
 } from '@/features/internal/internalCaseUi';
+import { CaseCode } from '@/shared/components/CaseCode';
+import { FlagChip } from '@/shared/components/FlagChip';
+import { StatusDot } from '@/shared/components/StatusDot';
+import { UnderlineTabs } from '@/shared/components/UnderlineTabs';
+import { UnifiedList, UnifiedListRow } from '@/shared/components/UnifiedList';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Textarea } from '@/components/ui/textarea';
 
 type QueueTab = 'mine' | 'all' | 'pending';
 
 const COPY = {
   title: 'Hàng đợi vụ việc',
-  subtitle: 'Vụ việc auto-dispatch trong phạm vi phường trực ban của bạn',
+  subtitle: 'Vụ việc auto-dispatch trong phạm vi phường trực ban',
   tabMine: 'Gán cho tôi',
   tabAll: 'Toàn phường',
   tabPending: 'Chờ tiếp nhận',
@@ -39,6 +63,9 @@ const COPY = {
   emptyPending: 'Không có yêu cầu chuyển phạm vi đang chờ.',
   routingAccept: 'Tiếp nhận',
   routingReject: 'Từ chối',
+  routingRejectTitle: 'Từ chối yêu cầu chuyển phạm vi',
+  routingRejectDescription: 'Nhập lý do từ chối để ghi nhận trong hệ thống.',
+  routingRejectReasonRequired: 'Lý do từ chối là bắt buộc.',
   routingFromUnit: 'Từ',
   routingToUnit: 'Sang',
   routingEscalate: 'Chuyển cấp tỉnh',
@@ -46,9 +73,8 @@ const COPY = {
   identityError: 'Không xác định được tài khoản. Vui lòng đăng nhập lại.',
   badgeMine: 'Của tôi',
   badgeUnassigned: 'Chưa phân công',
-  officerPrefix: 'Cán bộ:',
-  urgencyPrefix: 'Mức độ:',
-  happeningNow: 'Đang diễn ra',
+  happeningNow: 'Đang xảy ra',
+  hasWeapon: 'Vũ khí',
   showingCases: 'vụ việc',
   pagePrev: 'Trang trước',
   pageNext: 'Trang sau',
@@ -61,39 +87,27 @@ const COPY = {
 
 const STATUS_OPTIONS: Array<{ label: string; value: InternalCaseStatus | '' }> = [
   { label: COPY.filterAll, value: '' },
-  { label: internalStatusLabel('NEW'), value: 'NEW' },
-  { label: internalStatusLabel('VERIFYING'), value: 'VERIFYING' },
-  { label: internalStatusLabel('WAITING_FOR_TRANSFER'), value: 'WAITING_FOR_TRANSFER' },
-  { label: internalStatusLabel('TRANSFERRED_TO_INVESTIGATION'), value: 'TRANSFERRED_TO_INVESTIGATION' },
-  { label: internalStatusLabel('RESOLVED'), value: 'RESOLVED' },
-  { label: internalStatusLabel('SPAM'), value: 'SPAM' },
+  { label: 'Mới', value: 'NEW' },
+  { label: 'Đang xác minh', value: 'VERIFYING' },
+  { label: 'Chờ chuyển phạm vi', value: 'WAITING_FOR_TRANSFER' },
+  { label: 'Chuyển điều tra', value: 'TRANSFERRED_TO_INVESTIGATION' },
+  { label: 'Đã xử lý', value: 'RESOLVED' },
+  { label: 'Spam', value: 'SPAM' },
 ];
 
 const SELECT_CLASS =
-  'w-full rounded-md border border-[#D8DEE6] bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F] focus:border-transparent';
+  'h-9 w-full rounded-md border border-input bg-card px-3 text-[12.5px] text-foreground focus:outline-none focus:ring-2 focus:ring-ring';
 
-function StatusBadge({ status }: { status: InternalCaseStatus }) {
-  const variant = internalStatusVariant(status);
-  return (
-    <span
-      className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-medium ${INTERNAL_BADGE_CLASSES[variant]}`}
-    >
-      {internalStatusLabel(status)}
-    </span>
-  );
-}
+const PAGE_SIZE = 20;
 
 function CardSkeleton() {
   return (
-    <div className="rounded-lg border border-[#D8DEE6] bg-white p-4 animate-pulse">
-      <div className="h-4 w-32 rounded bg-[#D8DEE6] mb-2" />
-      <div className="h-3 w-full rounded bg-[#D8DEE6] mb-1" />
-      <div className="h-3 w-2/3 rounded bg-[#D8DEE6]" />
+    <div className="animate-pulse border-b border-row-divider px-4 py-4">
+      <div className="mb-2 h-4 w-32 rounded bg-border" />
+      <div className="h-3 w-full rounded bg-border" />
     </div>
   );
 }
-
-const PAGE_SIZE = 20;
 
 export function OfficerCasesPage() {
   const navigate = useNavigate();
@@ -102,8 +116,8 @@ export function OfficerCasesPage() {
   const jurisdictions = useMemo(() => getJwtJurisdictions(), [user?.username]);
 
   const scopeLevel = (user?.scopeLevel ?? jurisdictions[0]?.scope_level ?? 'WARD').toUpperCase();
-  const showLocationFilters =
-    isNationalScopeLevel(scopeLevel) || scopeLevel === 'PROVINCE';
+  const canResolveRouting = getStoredUser()?.permissions?.includes('report_case:reroute') ?? false;
+  const showLocationFilters = isNationalScopeLevel(scopeLevel) || scopeLevel === 'PROVINCE';
 
   const [queueTab, setQueueTab] = useState<QueueTab>('mine');
   const [page, setPage] = useState(0);
@@ -120,6 +134,8 @@ export function OfficerCasesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [routingActionId, setRoutingActionId] = useState<string | null>(null);
+  const [rejectTarget, setRejectTarget] = useState<PendingRoutingRequest | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [retryKey, setRetryKey] = useState(0);
@@ -138,6 +154,28 @@ export function OfficerCasesPage() {
   }, [provinces, allowedProvinceCodes]);
 
   const selectedProvince = visibleProvinces.find((p) => p.code === provinceFilter) ?? null;
+
+  const tabAllLabel =
+    scopeLevel === 'PROVINCE'
+      ? 'Toàn tỉnh'
+      : isNationalScopeLevel(scopeLevel)
+        ? 'Toàn quốc'
+        : COPY.tabAll;
+
+  const tabs = useMemo(() => {
+    const items: Array<{ id: QueueTab; label: string; count?: number }> = [
+      { id: 'mine', label: COPY.tabMine, count: queueTab === 'mine' ? totalElements : undefined },
+      { id: 'all', label: tabAllLabel },
+    ];
+    if (canResolveRouting) {
+      items.push({
+        id: 'pending',
+        label: COPY.tabPending,
+        count: pendingRouting.length,
+      });
+    }
+    return items;
+  }, [tabAllLabel, canResolveRouting, queueTab, totalElements, pendingRouting.length]);
 
   useEffect(() => {
     listPublicCategories().then(setCategories).catch(() => setCategories([]));
@@ -174,26 +212,27 @@ export function OfficerCasesPage() {
   }, []);
 
   useEffect(() => {
+    if (canResolveRouting) {
+      listPendingRoutingRequests()
+        .then(setPendingRouting)
+        .catch(() => setPendingRouting([]));
+    }
+  }, [canResolveRouting, retryKey]);
+
+  useEffect(() => {
     if (queueTab === 'pending') {
-      let cancelled = false;
       setLoading(true);
       setError(null);
       listPendingRoutingRequests()
         .then((items) => {
-          if (!cancelled) {
-            setPendingRouting(items);
-            setLoading(false);
-          }
+          setPendingRouting(items);
+          setLoading(false);
         })
         .catch(() => {
-          if (!cancelled) {
-            setError(COPY.loadError);
-            setLoading(false);
-          }
+          setError(COPY.loadError);
+          setLoading(false);
         });
-      return () => {
-        cancelled = true;
-      };
+      return;
     }
 
     if (queueTab === 'mine' && !currentUserId) {
@@ -201,7 +240,7 @@ export function OfficerCasesPage() {
       setTotalElements(0);
       setLoading(false);
       setError(COPY.identityError);
-      return undefined;
+      return;
     }
 
     let cancelled = false;
@@ -246,326 +285,310 @@ export function OfficerCasesPage() {
     retryKey,
   ]);
 
-  const tabAllLabel =
-    scopeLevel === 'PROVINCE'
-      ? 'Toàn tỉnh'
-      : isNationalScopeLevel(scopeLevel)
-        ? 'Toàn quốc'
-        : COPY.tabAll;
-
   const totalPages = Math.max(1, Math.ceil(totalElements / PAGE_SIZE));
-  const canGoPrev = page > 0;
-  const canGoNext = page + 1 < totalPages;
+
+  async function handleRejectConfirm() {
+    if (!rejectTarget) return;
+    if (!rejectReason.trim()) {
+      setError(COPY.routingRejectReasonRequired);
+      return;
+    }
+    setRoutingActionId(rejectTarget.routingRequestId);
+    try {
+      await rejectRoutingRequest(rejectTarget.routingRequestId, rejectReason.trim());
+      setRejectTarget(null);
+      setRejectReason('');
+      setRetryKey((k) => k + 1);
+    } catch {
+      setError(COPY.routingActionError);
+    } finally {
+      setRoutingActionId(null);
+    }
+  }
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-6 space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold text-[#1E3A5F]">{COPY.title}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{COPY.subtitle}</p>
+    <div className="mx-auto w-full max-w-[820px] px-6 py-7 pb-20">
+      <div className="mb-5">
+        <h1 className="mb-0.5 text-xl font-bold text-foreground">{COPY.title}</h1>
+        <p className="text-[12.5px] text-muted-foreground">{COPY.subtitle}</p>
       </div>
 
-      <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={() => setQueueTab('mine')}
-          className={`flex items-center gap-1.5 rounded-md border px-3 py-2 text-sm font-medium transition-colors ${
-            queueTab === 'mine'
-              ? 'border-[#1E3A5F] bg-[#1E3A5F] text-white'
-              : 'border-[#D8DEE6] bg-white text-gray-700 hover:border-[#1E3A5F]/40'
-          }`}
-        >
-          <UserCheck className="h-4 w-4" />
-          {COPY.tabMine}
-        </button>
-        <button
-          type="button"
-          onClick={() => setQueueTab('all')}
-          className={`rounded-md border px-3 py-2 text-sm font-medium transition-colors ${
-            queueTab === 'all'
-              ? 'border-[#1E3A5F] bg-[#1E3A5F] text-white'
-              : 'border-[#D8DEE6] bg-white text-gray-700 hover:border-[#1E3A5F]/40'
-          }`}
-        >
-          {tabAllLabel}
-        </button>
-        <button
-          type="button"
-          onClick={() => setQueueTab('pending')}
-          className={`rounded-md border px-3 py-2 text-sm font-medium transition-colors ${
-            queueTab === 'pending'
-              ? 'border-[#1E3A5F] bg-[#1E3A5F] text-white'
-              : 'border-[#D8DEE6] bg-white text-gray-700 hover:border-[#1E3A5F]/40'
-          }`}
-        >
-          {COPY.tabPending}
-        </button>
-      </div>
+      <UnderlineTabs
+        tabs={tabs}
+        activeId={queueTab}
+        onChange={(id) => setQueueTab(id as QueueTab)}
+        className="mb-4"
+      />
 
       {queueTab !== 'pending' && (
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block space-y-1">
-          <span className="text-xs font-medium text-gray-600">{COPY.filterCategory}</span>
-          <select
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className={SELECT_CLASS}
-          >
-            <option value="">{COPY.filterAll}</option>
-            {categories.map((c) => (
-              <option key={c.code} value={c.code}>{c.name}</option>
-            ))}
-          </select>
-        </label>
-        <label className="block space-y-1">
-          <span className="text-xs font-medium text-gray-600">{COPY.filterStatus}</span>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as InternalCaseStatus | '')}
-            className={SELECT_CLASS}
-          >
-            {STATUS_OPTIONS.map((opt) => (
-              <option key={opt.value || 'all'} value={opt.value}>{opt.label}</option>
-            ))}
-          </select>
-        </label>
-        {showLocationFilters && (
-          <>
-            <label className="block space-y-1">
-              <span className="text-xs font-medium text-gray-600">{COPY.filterProvince}</span>
-              <select
-                value={provinceFilter}
-                onChange={(e) => {
-                  setProvinceFilter(e.target.value);
-                  setWardFilter('');
-                }}
-                className={SELECT_CLASS}
-              >
-                <option value="">{COPY.filterAll}</option>
-                {visibleProvinces.map((p) => (
-                  <option key={p.code} value={p.code}>{p.name}</option>
-                ))}
-              </select>
-            </label>
-            <label className="block space-y-1">
-              <span className="text-xs font-medium text-gray-600">{COPY.filterWard}</span>
-              <select
-                value={wardFilter}
-                onChange={(e) => setWardFilter(e.target.value)}
-                disabled={!provinceFilter}
-                className={`${SELECT_CLASS} disabled:bg-gray-50 disabled:text-gray-400`}
-              >
-                <option value="">{COPY.filterAll}</option>
-                {wards.map((w) => (
-                  <option key={w.code} value={w.code}>{w.name}</option>
-                ))}
-              </select>
-            </label>
-          </>
-        )}
-      </div>
-      )}
+        <>
+          <div className="mb-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className={SELECT_CLASS}
+              aria-label={COPY.filterCategory}
+            >
+              <option value="">{COPY.filterAll} loại tội</option>
+              {categories.map((c) => (
+                <option key={c.code} value={c.code}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as InternalCaseStatus | '')}
+              className={SELECT_CLASS}
+              aria-label={COPY.filterStatus}
+            >
+              {STATUS_OPTIONS.map((opt) => (
+                <option key={opt.value || 'all'} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            {showLocationFilters && (
+              <>
+                <select
+                  value={provinceFilter}
+                  onChange={(e) => {
+                    setProvinceFilter(e.target.value);
+                    setWardFilter('');
+                  }}
+                  className={SELECT_CLASS}
+                  aria-label={COPY.filterProvince}
+                >
+                  <option value="">{COPY.filterAll}</option>
+                  {visibleProvinces.map((p) => (
+                    <option key={p.code} value={p.code}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  value={wardFilter}
+                  onChange={(e) => setWardFilter(e.target.value)}
+                  disabled={!provinceFilter}
+                  className={`${SELECT_CLASS} disabled:opacity-50`}
+                  aria-label={COPY.filterWard}
+                >
+                  <option value="">{COPY.filterAll}</option>
+                  {wards.map((w) => (
+                    <option key={w.code} value={w.code}>
+                      {w.name}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
+          </div>
 
-      {queueTab !== 'pending' && (
-      <div className="relative">
-        <Search className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={COPY.searchPlaceholder}
-          className="w-full rounded-md border border-[#D8DEE6] bg-white pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F] focus:border-transparent"
-        />
-      </div>
+          <div className="relative mb-4">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={COPY.searchPlaceholder}
+              className="h-9 bg-card pl-9"
+            />
+          </div>
+        </>
       )}
 
       {loading ? (
-        <div className="space-y-2">
+        <UnifiedList>
           <CardSkeleton />
           <CardSkeleton />
-        </div>
+        </UnifiedList>
       ) : error ? (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-6 text-center">
-          <p className="text-sm text-red-600">{error}</p>
+        <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-6 text-center">
+          <p className="text-sm text-destructive">{error}</p>
           <button
             type="button"
             onClick={() => setRetryKey((k) => k + 1)}
-            className="mt-3 text-sm text-red-700 underline"
+            className="mt-3 text-sm text-destructive underline"
           >
             {COPY.retry}
           </button>
         </div>
       ) : queueTab === 'pending' ? (
         pendingRouting.length === 0 ? (
-        <div className="rounded-lg border border-[#D8DEE6] bg-white p-10 text-center">
-          <FileText className="mx-auto mb-3 h-10 w-10 text-gray-300" />
-          <p className="text-sm text-gray-500">{COPY.emptyPending}</p>
-        </div>
+          <div className="rounded-lg border border-border bg-card p-10 text-center">
+            <FileText className="mx-auto mb-3 h-10 w-10 text-muted-foreground/40" />
+            <p className="text-sm text-muted-foreground">{COPY.emptyPending}</p>
+          </div>
         ) : (
-        <div className="space-y-2">
-          {pendingRouting.map((item) => (
-            <div
-              key={item.routingRequestId}
-              className="rounded-lg border border-[#D8DEE6] bg-white p-4 space-y-3"
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-xs font-semibold text-[#1E3A5F]">{item.caseCode}</span>
-                <span className="text-xs text-gray-600">
-                  {item.routingType === 'ESCALATE'
-                    ? `${COPY.routingEscalate}: ${item.fromUnitName} → ${item.toUnitName}`
-                    : `${COPY.routingFromUnit} ${item.fromUnitName} → ${COPY.routingToUnit} ${item.toUnitName}`}
-                </span>
-              </div>
-              <p className="text-sm text-gray-700">{item.reason}</p>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={routingActionId === item.routingRequestId}
-                  className="rounded bg-[#1E3A5F] px-3 py-1.5 text-sm text-white hover:bg-[#152d4a] disabled:opacity-50"
-                  onClick={() => {
-                    if (routingActionId) return;
-                    setRoutingActionId(item.routingRequestId);
-                    void acceptRoutingRequest(item.routingRequestId)
-                      .then(() => setRetryKey((k) => k + 1))
-                      .catch(() => setError(COPY.routingActionError))
-                      .finally(() => setRoutingActionId(null));
-                  }}
-                >
-                  {COPY.routingAccept}
-                </button>
-                <button
-                  type="button"
-                  disabled={routingActionId === item.routingRequestId}
-                  className="rounded border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-                  onClick={() => {
-                    if (routingActionId) return;
-                    if (!window.confirm('Từ chối yêu cầu chuyển phạm vi?')) return;
-                    setRoutingActionId(item.routingRequestId);
-                    void rejectRoutingRequest(item.routingRequestId)
-                      .then(() => setRetryKey((k) => k + 1))
-                      .catch(() => setError(COPY.routingActionError))
-                      .finally(() => setRoutingActionId(null));
-                  }}
-                >
-                  {COPY.routingReject}
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
+          <UnifiedList>
+            {pendingRouting.map((item, i) => (
+              <UnifiedListRow key={item.routingRequestId} isLast={i === pendingRouting.length - 1}>
+                <div className="min-w-0 flex-1 space-y-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <CaseCode>{item.caseCode}</CaseCode>
+                    <span className="text-xs text-muted-foreground">
+                      {item.routingType === 'ESCALATE'
+                        ? `${COPY.routingEscalate}: ${item.fromUnitName} → ${item.toUnitName}`
+                        : `${COPY.routingFromUnit} ${item.fromUnitName} → ${COPY.routingToUnit} ${item.toUnitName}`}
+                    </span>
+                  </div>
+                  <p className="text-sm text-foreground/80">{item.reason}</p>
+                  <div className="flex gap-2">
+                    <Button
+                      size="sm"
+                      disabled={routingActionId === item.routingRequestId}
+                      onClick={() => {
+                        setRoutingActionId(item.routingRequestId);
+                        void acceptRoutingRequest(item.routingRequestId)
+                          .then(() => setRetryKey((k) => k + 1))
+                          .catch(() => setError(COPY.routingActionError))
+                          .finally(() => setRoutingActionId(null));
+                      }}
+                    >
+                      {COPY.routingAccept}
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={routingActionId === item.routingRequestId}
+                      onClick={() => {
+                        setRejectTarget(item);
+                        setRejectReason('');
+                      }}
+                    >
+                      {COPY.routingReject}
+                    </Button>
+                  </div>
+                </div>
+              </UnifiedListRow>
+            ))}
+          </UnifiedList>
         )
       ) : cases.length === 0 ? (
-        <div className="rounded-lg border border-[#D8DEE6] bg-white p-10 text-center">
-          <FileText className="mx-auto mb-3 h-10 w-10 text-gray-300" />
-          <p className="text-sm text-gray-500">
+        <div className="rounded-lg border border-border bg-card p-10 text-center">
+          <FileText className="mx-auto mb-3 h-10 w-10 text-muted-foreground/40" />
+          <p className="text-sm text-muted-foreground">
             {queueTab === 'mine' ? COPY.emptyMine : COPY.emptyAll}
           </p>
         </div>
       ) : (
-        <div className="space-y-2">
-          {cases.map((c) => {
+        <UnifiedList>
+          {cases.map((c, i) => {
             const assignment = formatCaseAssignment(
               c.assignedOfficerId,
               c.assignedOfficerUsername,
               c.assignedUnitName,
               currentUserId,
             );
+            const location =
+              [c.wardCode, c.provinceCode].filter(Boolean).join(', ') || '—';
             return (
-              <div
+              <UnifiedListRow
                 key={c.id}
-                role="button"
-                tabIndex={0}
                 onClick={() => navigate(`/internal/cases/${c.id}`)}
-                onKeyDown={(e) =>
-                  e.key === 'Enter' && navigate(`/internal/cases/${c.id}`)
-                }
-                className="w-full rounded-lg border border-[#D8DEE6] bg-white p-4 cursor-pointer hover:border-[#1E3A5F]/40 hover:shadow-sm transition-all text-left"
+                isLast={i === cases.length - 1}
               >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 mb-1">
-                      <span className="font-mono text-xs font-semibold text-[#1E3A5F]">
-                        {c.caseCode}
-                      </span>
-                      <StatusBadge status={c.status} />
-                      {assignment.isMine && (
-                        <span className="text-xs font-medium text-[#1B6B3A] bg-[#1B6B3A]/10 px-2 py-0.5 rounded">
-                          {COPY.badgeMine}
-                        </span>
-                      )}
-                      {assignment.isUnassigned && (
-                        <span className="text-xs text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                          {COPY.badgeUnassigned}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-sm text-gray-800 line-clamp-2">{c.descriptionSummary}</p>
-                    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-500">
-                      <span>{c.categoryName}</span>
-                      <span>·</span>
-                      <span>{COPY.urgencyPrefix} {urgencyLabel(c.urgencyLevel)}</span>
-                      <span>·</span>
-                      <span>{formatInternalDate(c.reportedAt)}</span>
-                      {!assignment.isUnassigned && assignment.officerLabel && (
-                        <>
-                          <span>·</span>
-                          <span>
-                            {COPY.officerPrefix}{' '}
-                            <span className={assignment.isMine ? 'font-medium text-[#1B6B3A]' : ''}>
-                              {assignment.officerLabel}
-                            </span>
-                          </span>
-                        </>
-                      )}
-                      {assignment.unitLabel && (
-                        <>
-                          <span>·</span>
-                          <span>{assignment.unitLabel}</span>
-                        </>
-                      )}
-                      {c.isHappeningNow && (
-                        <>
-                          <span>·</span>
-                          <span className="text-red-600 font-medium">{COPY.happeningNow}</span>
-                        </>
-                      )}
-                    </div>
+                <StatusDot color={urgencyDotColor(c.urgencyLevel)} className="mt-1" />
+                <div className="min-w-0 flex-1">
+                  <div className="mb-1 flex flex-wrap items-center gap-1.5">
+                    <CaseCode>{c.caseCode}</CaseCode>
+                    <TintedStatusBadge badge={internalStatusTinted(c.status)} />
+                    {c.isHappeningNow && (
+                      <FlagChip variant="danger" dot>
+                        {COPY.happeningNow}
+                      </FlagChip>
+                    )}
+                    {assignment.isMine && <FlagChip>{COPY.badgeMine}</FlagChip>}
+                    {assignment.isUnassigned && (
+                      <FlagChip variant="accent">{COPY.badgeUnassigned}</FlagChip>
+                    )}
+                    {c.hasWeapon && <FlagChip variant="warning">{COPY.hasWeapon}</FlagChip>}
                   </div>
-                  <ChevronRight className="h-4 w-4 text-gray-400 shrink-0 mt-1" />
+                  <p className="mb-0.5 text-[13.5px] font-semibold text-foreground">
+                    {c.categoryName}
+                  </p>
+                  <p className="truncate text-[12.5px] text-muted-foreground">
+                    {c.descriptionSummary}
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground/80">
+                    <span>{location}</span>
+                    <span>·</span>
+                    <span>{formatInternalDate(c.reportedAt)}</span>
+                    {assignment.officerLabel && (
+                      <>
+                        <span>·</span>
+                        <span>{assignment.officerLabel}</span>
+                      </>
+                    )}
+                  </div>
                 </div>
-              </div>
+                <ChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-input" />
+              </UnifiedListRow>
             );
           })}
-        </div>
+        </UnifiedList>
       )}
 
       {!loading && !error && queueTab !== 'pending' && cases.length > 0 && (
-        <div className="flex flex-col items-center gap-2 sm:flex-row sm:justify-between">
-          <p className="text-xs text-gray-400">
-            Hiển thị {cases.length} / {totalElements} {COPY.showingCases}
-            {totalPages > 1 ? ` · Trang ${page + 1}/${totalPages}` : ''}
-          </p>
-          {totalPages > 1 && (
-            <div className="flex gap-2">
-              <button
-                type="button"
-                disabled={!canGoPrev}
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
-                className="rounded border border-[#D8DEE6] px-3 py-1 text-xs disabled:opacity-40"
-              >
-                {COPY.pagePrev}
-              </button>
-              <button
-                type="button"
-                disabled={!canGoNext}
-                onClick={() => setPage((p) => p + 1)}
-                className="rounded border border-[#D8DEE6] px-3 py-1 text-xs disabled:opacity-40"
-              >
-                {COPY.pageNext}
-              </button>
-            </div>
-          )}
+        <p className="mt-3.5 text-center text-[11.5px] text-muted-foreground/80">
+          Hiển thị {cases.length} / {totalElements} {COPY.showingCases}
+          {totalPages > 1 ? ` · Trang ${page + 1}/${totalPages}` : ''}
+        </p>
+      )}
+
+      {!loading && !error && queueTab !== 'pending' && totalPages > 1 && (
+        <div className="mt-2 flex justify-center gap-2">
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={page <= 0}
+            onClick={() => setPage((p) => Math.max(0, p - 1))}
+          >
+            {COPY.pagePrev}
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={page + 1 >= totalPages}
+            onClick={() => setPage((p) => p + 1)}
+          >
+            {COPY.pageNext}
+          </Button>
         </div>
       )}
+
+      <AlertDialog
+        open={rejectTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setRejectTarget(null);
+            setRejectReason('');
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{COPY.routingRejectTitle}</AlertDialogTitle>
+            <AlertDialogDescription>{COPY.routingRejectDescription}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="reject-reason">Lý do</Label>
+            <Textarea
+              id="reject-reason"
+              value={rejectReason}
+              onChange={(e) => setRejectReason(e.target.value)}
+              rows={3}
+              className="bg-input-background"
+            />
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Hủy</AlertDialogCancel>
+            <AlertDialogAction onClick={() => void handleRejectConfirm()}>
+              {COPY.routingReject}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -60,11 +60,11 @@ public class InitiateCaseRoutingRequestHandler {
 
 		PoliceUnitRow fromUnit = policeUnitRepository.requireById(caseRow.assignedUnitId());
 		PoliceUnitRow toUnit = policeUnitRepository.requireById(command.targetUnitId());
+		requireAllowedTarget(caseRow, fromUnit, toUnit);
 		RoutingType routingType = routingPolicy.classify(fromUnit, toUnit, caseRow);
 		InternalCaseStatus statusBefore = caseRow.internalStatus();
 
-		reportCaseRepository.updateStatus(
-				command.caseId(), InternalCaseStatus.WAITING_FOR_TRANSFER, command.version());
+		reportCaseRepository.beginWaitingForTransfer(command.caseId(), command.version());
 
 		UUID routingRequestId = UUID.randomUUID();
 		Instant now = Instant.now();
@@ -98,6 +98,16 @@ public class InitiateCaseRoutingRequestHandler {
 				now);
 
 		return routingRequestId;
+	}
+
+	private void requireAllowedTarget(ReportCaseRow caseRow, PoliceUnitRow fromUnit, PoliceUnitRow toUnit) {
+		var wardTargets = policeUnitRepository.listWardTransferTargets(caseRow.provinceCode(), fromUnit.id());
+		var provincialUnit = policeUnitRepository.findProvincialUnit(caseRow.provinceCode()).orElse(null);
+		boolean allowed = routingPolicy.listTargetsForCase(caseRow, fromUnit, wardTargets, provincialUnit).stream()
+				.anyMatch(target -> target.unit().id().equals(toUnit.id()));
+		if (!allowed) {
+			throw Errors.badRequest(Errors.INVALID_ROUTING_TARGET);
+		}
 	}
 
 	private void validateForInitiate(ReportCaseRow caseRow, UUID caseId) {

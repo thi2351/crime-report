@@ -1,7 +1,6 @@
 package com.crime_report.shared.exception;
 
 import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
 
 import java.util.List;
@@ -107,7 +106,11 @@ public final class Errors {
 			new ErrorItem("routingRequest", "forbidden", "You are not in the target unit for this routing request.");
 
 	public static final ErrorItem ROUTING_INVALID_STATUS =
-			new ErrorItem("reportCase", "invalid_status", "Routing is only allowed for verifying cases.");
+			new ErrorItem("reportCase", "invalid_status",
+					"Routing is not allowed for the current case status.");
+
+	public static final ErrorItem ROUTING_REQUEST_STATUS_INVALID =
+			new ErrorItem("status", "invalid", "Invalid routing request status filter.");
 
 	public static final ErrorItem ROUTING_TYPE_REQUIRED =
 			new ErrorItem("routingType", "required", "Routing type is required.");
