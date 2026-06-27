@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.business.command;
 
+import com.crime_report.shared.exception.CrimeCategoryErrors;
+
 import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.reportCase.docEntities.CrimeCategoryEntity;
 import com.crime_report.modules.reportCase.docEntities.repository.CrimeCategoryJpaRepository;
@@ -31,7 +33,7 @@ public class DeactivateCrimeCategoryHandler {
 	public void handle(DeactivateCrimeCategoryCommand command) {
 		var entity = categoryRepository.findById(command.categoryId())
 				.filter(c -> c.getDeletedAt() == null)
-				.orElseThrow(() -> Errors.notFound(Errors.CRIME_CATEGORY_NOT_FOUND));
+				.orElseThrow(() -> Errors.notFound(CrimeCategoryErrors.CRIME_CATEGORY_NOT_FOUND));
 
 		var actor = currentUserService.requireCurrentUser();
 		CrimeCategoryEntity before = snapshot(entity);

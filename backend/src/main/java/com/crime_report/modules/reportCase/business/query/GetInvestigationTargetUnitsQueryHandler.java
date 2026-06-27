@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.business.query;
 
+import com.crime_report.shared.exception.RoutingErrors;
+
 import java.util.List;
 import java.util.UUID;
 
@@ -43,7 +45,7 @@ public class GetInvestigationTargetUnitsQueryHandler {
 		caseAccessPolicy.requireAssignedOfficerForTransfer(user, caseRow);
 
 		ValidationErrors.create()
-				.addIf(caseRow.internalStatus() != InternalCaseStatus.VERIFYING, Errors.ROUTING_INVALID_STATUS)
+				.addIf(caseRow.internalStatus() != InternalCaseStatus.VERIFYING, RoutingErrors.ROUTING_INVALID_STATUS)
 				.throwIfAny();
 
 		return transferTargetResolver.findInvestigationTargets(caseRow).stream()

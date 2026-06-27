@@ -1,8 +1,13 @@
 package com.crime_report.modules.reportCase.domain;
 
+import com.crime_report.shared.exception.ReportCaseErrors;
+
 import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;
+
+import com.crime_report.shared.exception.Errors;
+import com.crime_report.shared.exception.ReportCaseErrors;
 
 public final class CaseStatusTransition {
 
@@ -29,8 +34,7 @@ public final class CaseStatusTransition {
 			validate(from, to);
 		}
 		catch (IllegalStateException ex) {
-			throw com.crime_report.shared.exception.Errors.badRequest(
-					com.crime_report.shared.exception.Errors.INVALID_STATUS_TRANSITION);
+			throw Errors.badRequest(ReportCaseErrors.INVALID_STATUS_TRANSITION);
 		}
 	}
 }

@@ -8,11 +8,13 @@ import com.crime_report.modules.reportCase.domain.CaseActivityActorKind;
 import com.crime_report.modules.reportCase.domain.CaseActivityEventType;
 import com.crime_report.modules.reportCase.domain.CaseActivitySubjectType;
 import com.crime_report.modules.reportCase.domain.CaseActivityVisibility;
+import com.crime_report.modules.reportCase.domain.CaseAssignmentRole;
 import com.crime_report.modules.reportCase.domain.CaseEventSeverity;
 import com.crime_report.modules.reportCase.domain.CaseEventSource;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.modules.reportCase.domain.PublicCaseStatus;
 import com.crime_report.modules.reportCase.domain.PublicStatusMapper;
+import com.crime_report.modules.reportCase.domain.QueueReason;
 import com.crime_report.modules.reportCase.domain.RoutingType;
 import org.springframework.stereotype.Service;
 
@@ -163,6 +165,60 @@ public class CaseActivityRecorder {
 				null,
 				null,
 				CaseActivityVisibility.INTERNAL,
+				occurredAt);
+	}
+
+	public void recordCaseQueued(
+			UUID caseId,
+			UUID unitId,
+			QueueReason queueReason,
+			Instant occurredAt) {
+		String unitName = unitId != null ? unitName(unitId) : null;
+		Map<String, Object> payload = new LinkedHashMap<>();
+		if (unitId != null) {
+			payload.put("targetUnitId", unitId.toString());
+		}
+		if (unitName != null) {
+			payload.put("targetUnitName", unitName);
+		}
+		payload.put("queueReason", queueReason.name());
+		record(
+				caseId,
+				CaseActivityEventType.CASE_QUEUED,
+				CaseActivityActorKind.SYSTEM,
+				null,
+				unitId,
+				SYSTEM_LABEL,
+				payload,
+				null,
+				null,
+				CaseActivityVisibility.INTERNAL,
+				occurredAt);
+	}
+
+	public void recordCaseClaimed(UUID caseId, CurrentUser officer, Instant occurredAt) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("userId", officer.id().toString());
+		payload.put("role", CaseAssignmentRole.PRIMARY.name());
+		payload.put("addedByUserId", officer.id().toString());
+		record(
+				caseId,
+				CaseActivityEventType.CASE_CLAIMED,
+				CaseActivityActorKind.OFFICER,
+				officer.id(),
+				null,
+				officer.username(),
+				payload,
+				Map.of("status", InternalCaseStatus.NEW.name()),
+				Map.of("status", InternalCaseStatus.VERIFYING.name()),
+				CaseActivityVisibility.INTERNAL,
+				occurredAt);
+		recordStatusChangedByOfficer(
+				caseId,
+				officer,
+				InternalCaseStatus.NEW,
+				InternalCaseStatus.VERIFYING,
+				null,
 				occurredAt);
 	}
 

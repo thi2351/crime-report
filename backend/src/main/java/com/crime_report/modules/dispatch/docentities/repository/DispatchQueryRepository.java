@@ -93,6 +93,21 @@ public class DispatchQueryRepository {
 		return findEligibleInvestigatorShiftsPostgres(unitId, ELIGIBLE_INVESTIGATOR_SHIFT_PREDICATE, unitId);
 	}
 
+	public boolean isOnDutyDutyOfficerAtUnit(UUID userId, UUID unitId) {
+		Long count = jdbc.queryForObject(
+				"""
+				SELECT COUNT(*) FROM duty_shifts
+				WHERE user_id = ? AND unit_id = ?
+				  AND role_on_duty = 'DUTY_OFFICER'
+				  AND starts_at <= CURRENT_TIMESTAMP
+				  AND CURRENT_TIMESTAMP < ends_at
+				""",
+				Long.class,
+				userId,
+				unitId);
+		return count != null && count > 0;
+	}
+
 	private List<EligibleDutyShift> findEligibleInvestigatorShiftsPostgres(
 			UUID unitId, String shiftPredicate, Object... shiftParams) {
 		return jdbc.query(

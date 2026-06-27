@@ -1,5 +1,7 @@
 package com.crime_report.modules.auth.service;
 
+import com.crime_report.shared.exception.AuthErrors;
+
 import com.crime_report.modules.auth.domain.CurrentUser;
 import com.crime_report.shared.exception.Errors;
 import org.springframework.security.core.Authentication;
@@ -32,6 +34,6 @@ public class CurrentUserService {
 	}
 
 	public CurrentUser requireCurrentUser() {
-		return getCurrentUser().orElseThrow(() -> Errors.unauthorized(Errors.AUTHENTICATION_REQUIRED));
+		return getCurrentUser().orElseThrow(() -> Errors.unauthorized(AuthErrors.AUTHENTICATION_REQUIRED));
 	}
 }

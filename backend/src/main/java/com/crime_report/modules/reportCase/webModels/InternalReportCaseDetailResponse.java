@@ -32,6 +32,7 @@ public record InternalReportCaseDetailResponse(
 
 	public record EvidenceItem(
 			UUID id,
+			String friendlyEvidenceId,
 			String fileName,
 			String mimeType,
 			String uploadStatus,

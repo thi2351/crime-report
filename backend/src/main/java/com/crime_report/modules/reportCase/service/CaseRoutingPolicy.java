@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.service;
 
+import com.crime_report.shared.exception.RoutingErrors;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -54,12 +56,12 @@ public class CaseRoutingPolicy {
 	public void requireRoutingAllowed(RoutingType routingType, InternalCaseStatus status) {
 		if (routingType == RoutingType.ESCALATE) {
 			if (!allowsEscalate(status)) {
-				throw Errors.badRequest(Errors.ROUTING_INVALID_STATUS);
+				throw Errors.badRequest(RoutingErrors.ROUTING_INVALID_STATUS);
 			}
 			return;
 		}
 		if (!allowsTransfer(status)) {
-			throw Errors.badRequest(Errors.ROUTING_INVALID_STATUS);
+			throw Errors.badRequest(RoutingErrors.ROUTING_INVALID_STATUS);
 		}
 	}
 
@@ -101,7 +103,7 @@ public class CaseRoutingPolicy {
 		requireValidTarget(fromUnit, toUnit, caseRow);
 		if (isProvincialUnit(toUnit)) {
 			if (!canEscalate(fromUnit, caseRow)) {
-				throw Errors.badRequest(Errors.INVALID_ROUTING_TARGET);
+				throw Errors.badRequest(RoutingErrors.INVALID_ROUTING_TARGET);
 			}
 			requireRoutingAllowed(RoutingType.ESCALATE, caseRow);
 			return RoutingType.ESCALATE;
@@ -112,23 +114,23 @@ public class CaseRoutingPolicy {
 
 	public void requireValidTarget(PoliceUnitRow fromUnit, PoliceUnitRow toUnit, ReportCaseRow caseRow) {
 		if (fromUnit == null || toUnit == null) {
-			throw Errors.badRequest(Errors.INVALID_ROUTING_TARGET);
+			throw Errors.badRequest(RoutingErrors.INVALID_ROUTING_TARGET);
 		}
 		if (fromUnit.id().equals(toUnit.id())) {
-			throw Errors.badRequest(Errors.INVALID_ROUTING_TARGET);
+			throw Errors.badRequest(RoutingErrors.INVALID_ROUTING_TARGET);
 		}
 		if (!caseRow.provinceCode().equals(fromUnit.provinceCode())
 				|| !caseRow.provinceCode().equals(toUnit.provinceCode())) {
-			throw Errors.badRequest(Errors.INVALID_ROUTING_TARGET);
+			throw Errors.badRequest(RoutingErrors.INVALID_ROUTING_TARGET);
 		}
 		if (isProvincialUnit(fromUnit) && !allowsEscalate(caseRow.internalStatus())) {
-			throw Errors.badRequest(Errors.INVALID_ROUTING_TARGET);
+			throw Errors.badRequest(RoutingErrors.INVALID_ROUTING_TARGET);
 		}
 		if (isProvincialUnit(toUnit)) {
 			return;
 		}
 		if (!isWardUnit(toUnit)) {
-			throw Errors.badRequest(Errors.INVALID_ROUTING_TARGET);
+			throw Errors.badRequest(RoutingErrors.INVALID_ROUTING_TARGET);
 		}
 	}
 
@@ -169,7 +171,7 @@ public class CaseRoutingPolicy {
 
 	public void requireTargetUnit(CurrentUser user, CaseRoutingRequestRow pending) {
 		if (!isTargetUnit(user, pending)) {
-			throw Errors.forbidden(Errors.ROUTING_NOT_TARGET_UNIT);
+			throw Errors.forbidden(RoutingErrors.ROUTING_NOT_TARGET_UNIT);
 		}
 	}
 

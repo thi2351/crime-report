@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.docEntities.repository;
 
+import com.crime_report.shared.exception.RoutingErrors;
+
 import com.crime_report.modules.reportCase.domain.CaseRoutingRequestRow;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.modules.reportCase.domain.RoutingRequestStatus;
@@ -108,7 +110,7 @@ public class CaseRoutingRequestJdbcRepository {
 	}
 
 	public CaseRoutingRequestRow requireById(UUID id) {
-		return findById(id).orElseThrow(() -> Errors.notFound(Errors.ROUTING_REQUEST_NOT_FOUND));
+		return findById(id).orElseThrow(() -> Errors.notFound(RoutingErrors.ROUTING_REQUEST_NOT_FOUND));
 	}
 
 	public Optional<CaseRoutingRequestRow> findById(UUID id) {
@@ -135,7 +137,7 @@ public class CaseRoutingRequestJdbcRepository {
 				id,
 				RoutingRequestStatus.PENDING.name());
 		if (updated == 0) {
-			throw Errors.badRequest(Errors.ROUTING_REQUEST_NOT_PENDING);
+			throw Errors.badRequest(RoutingErrors.ROUTING_REQUEST_NOT_PENDING);
 		}
 	}
 

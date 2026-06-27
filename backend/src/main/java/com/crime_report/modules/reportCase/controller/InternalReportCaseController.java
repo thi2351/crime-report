@@ -5,6 +5,8 @@ import com.crime_report.modules.reportCase.business.command.AssignCaseCommand;
 import com.crime_report.modules.reportCase.business.command.AssignCaseHandler;
 import com.crime_report.modules.reportCase.business.command.ChangeCaseStatusCommand;
 import com.crime_report.modules.reportCase.business.command.ChangeCaseStatusHandler;
+import com.crime_report.modules.reportCase.business.command.ClaimCaseCommand;
+import com.crime_report.modules.reportCase.business.command.ClaimCaseHandler;
 import com.crime_report.modules.reportCase.business.command.DecryptReporterIdentityCommand;
 import com.crime_report.modules.reportCase.business.command.DecryptReporterIdentityHandler;
 import com.crime_report.modules.reportCase.business.query.GetInternalReportCaseDetailQueryHandler;
@@ -48,6 +50,7 @@ public class InternalReportCaseController {
 	private final GetInternalReportCaseDetailQueryHandler detailHandler;
 	private final AssignCaseHandler assignHandler;
 	private final ChangeCaseStatusHandler changeStatusHandler;
+	private final ClaimCaseHandler claimCaseHandler;
 	private final DecryptReporterIdentityHandler decryptReporterIdentityHandler;
 	private final GetInvestigationTargetUnitsQueryHandler investigationTargetUnitsHandler;
 
@@ -57,6 +60,7 @@ public class InternalReportCaseController {
 			GetInternalReportCaseDetailQueryHandler detailHandler,
 			AssignCaseHandler assignHandler,
 			ChangeCaseStatusHandler changeStatusHandler,
+			ClaimCaseHandler claimCaseHandler,
 			DecryptReporterIdentityHandler decryptReporterIdentityHandler,
 			GetInvestigationTargetUnitsQueryHandler investigationTargetUnitsHandler) {
 		this.filterValidator = filterValidator;
@@ -64,6 +68,7 @@ public class InternalReportCaseController {
 		this.detailHandler = detailHandler;
 		this.assignHandler = assignHandler;
 		this.changeStatusHandler = changeStatusHandler;
+		this.claimCaseHandler = claimCaseHandler;
 		this.decryptReporterIdentityHandler = decryptReporterIdentityHandler;
 		this.investigationTargetUnitsHandler = investigationTargetUnitsHandler;
 	}
@@ -105,6 +110,12 @@ public class InternalReportCaseController {
 	@PatchMapping("/{caseId}/assignment")
 	public void assign(@PathVariable UUID caseId, @RequestBody AssignCaseRequest request) {
 		assignHandler.handle(new AssignCaseCommand(caseId, request.handlingUnitId(), request.version(), request.lockToken()));
+	}
+
+	/** PreAuthorize (handler): {@code hasAuthority('report_case:change_status')} — {@link ClaimCaseHandler} */
+	@PostMapping("/{caseId}/claim")
+	public InternalReportCaseDetailResponse claim(@PathVariable UUID caseId) {
+		return claimCaseHandler.handle(new ClaimCaseCommand(caseId));
 	}
 
 	/** PreAuthorize (handler): {@code hasAuthority('report_case:change_status') or hasAuthority('report_case:mark_spam')} — {@link ChangeCaseStatusHandler} */

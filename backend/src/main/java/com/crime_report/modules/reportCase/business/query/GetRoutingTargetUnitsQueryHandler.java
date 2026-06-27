@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.business.query;
 
+import com.crime_report.shared.exception.RoutingErrors;
+
 import java.util.List;
 import java.util.UUID;
 
@@ -79,8 +81,8 @@ public class GetRoutingTargetUnitsQueryHandler {
 
 	private void validateCanListTargets(ReportCaseRow caseRow, UUID caseId) {
 		ValidationErrors.create()
-				.addIf(caseRow.handlingUnitId() == null, Errors.ROUTING_SOURCE_UNIT_REQUIRED)
-				.addIf(hasPendingRouting(caseRow, caseId), Errors.ROUTING_REQUEST_PENDING)
+				.addIf(caseRow.handlingUnitId() == null, RoutingErrors.ROUTING_SOURCE_UNIT_REQUIRED)
+				.addIf(hasPendingRouting(caseRow, caseId), RoutingErrors.ROUTING_REQUEST_PENDING)
 				.throwIfAny();
 	}
 

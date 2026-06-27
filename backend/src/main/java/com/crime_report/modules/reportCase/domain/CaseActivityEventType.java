@@ -2,6 +2,8 @@ package com.crime_report.modules.reportCase.domain;
 
 public enum CaseActivityEventType {
 	CASE_SUBMITTED,
+	CASE_QUEUED,
+	CASE_CLAIMED,
 	STATUS_CHANGED,
 	CASE_OPENED,
 	OFFICER_ASSIGNED,

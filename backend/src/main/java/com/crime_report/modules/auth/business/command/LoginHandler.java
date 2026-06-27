@@ -1,5 +1,7 @@
 package com.crime_report.modules.auth.business.command;
 
+import com.crime_report.shared.exception.AuthErrors;
+
 import com.crime_report.modules.auth.docEntities.UserEntity;
 import com.crime_report.modules.auth.docEntities.repository.UserJpaRepository;
 import com.crime_report.modules.auth.service.AuthResponseMapper;
@@ -32,13 +34,13 @@ public class LoginHandler {
 	@Transactional(readOnly = true)
 	public AuthResponse handle(LoginCommand command) {
 		UserEntity user = userRepository.findByUsernameWithRoles(command.username())
-				.orElseThrow(() -> Errors.unauthorized(Errors.INVALID_CREDENTIALS));
+				.orElseThrow(() -> Errors.unauthorized(AuthErrors.INVALID_CREDENTIALS));
 
 		if (!user.isActive()) {
-			throw Errors.unauthorized(Errors.ACCOUNT_DISABLED);
+			throw Errors.unauthorized(AuthErrors.ACCOUNT_DISABLED);
 		}
 		if (!passwordEncoder.matches(command.password(), user.getPasswordHash())) {
-			throw Errors.unauthorized(Errors.INVALID_CREDENTIALS);
+			throw Errors.unauthorized(AuthErrors.INVALID_CREDENTIALS);
 		}
 
 		var tokens = jwtTokenService.issueTokens(user);

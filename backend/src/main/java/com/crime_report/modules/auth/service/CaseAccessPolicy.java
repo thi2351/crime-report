@@ -1,5 +1,8 @@
 package com.crime_report.modules.auth.service;
 
+import com.crime_report.shared.exception.EvidenceErrors;
+import com.crime_report.shared.exception.ReportCaseErrors;
+
 import java.util.UUID;
 
 import org.springframework.stereotype.Component;
@@ -34,11 +37,11 @@ public class CaseAccessPolicy {
 
 	public void requireCaseOwner(CurrentUser user, UUID caseId) {
 		if (!user.hasRole(RoleCode.CITIZEN)) {
-			throw Errors.notFound(Errors.REPORT_CASE_NOT_FOUND);
+			throw Errors.notFound(ReportCaseErrors.REPORT_CASE_NOT_FOUND);
 		}
 		String lookupKey = subjectLookupKeyDeriver.compute(user.id());
 		if (!citizenCaseLinkRepository.existsByCaseIdAndLookupKey(caseId, lookupKey)) {
-			throw Errors.notFound(Errors.REPORT_CASE_NOT_FOUND);
+			throw Errors.notFound(ReportCaseErrors.REPORT_CASE_NOT_FOUND);
 		}
 	}
 
@@ -54,7 +57,7 @@ public class CaseAccessPolicy {
 				return;
 			}
 		}
-		throw Errors.forbidden(Errors.JURISDICTION_DENIED);
+		throw Errors.forbidden(ReportCaseErrors.JURISDICTION_DENIED);
 	}
 
 	/**
@@ -63,7 +66,7 @@ public class CaseAccessPolicy {
 	public void requireCanViewEvidenceContent(CurrentUser user, ReportCaseRow caseRow, boolean visibleToCitizen) {
 		if (user.hasRole(RoleCode.CITIZEN)) {
 			if (!visibleToCitizen) {
-				throw Errors.notFound(Errors.EVIDENCE_NOT_FOUND);
+				throw Errors.notFound(EvidenceErrors.EVIDENCE_NOT_FOUND);
 			}
 			requireCaseOwner(user, caseRow.id());
 			return;
@@ -86,7 +89,7 @@ public class CaseAccessPolicy {
 
 	public void requireAssignedOfficerForTransfer(CurrentUser user, ReportCaseRow caseRow) {
 		if (caseRow.primaryOfficerId() == null || !caseRow.primaryOfficerId().equals(user.id())) {
-			throw Errors.forbidden(Errors.TRANSFER_NOT_ASSIGNED_OFFICER);
+			throw Errors.forbidden(ReportCaseErrors.TRANSFER_NOT_ASSIGNED_OFFICER);
 		}
 	}
 
@@ -105,6 +108,6 @@ public class CaseAccessPolicy {
 				}
 			}
 		}
-		throw Errors.notFound(Errors.REPORT_CASE_NOT_FOUND);
+		throw Errors.notFound(ReportCaseErrors.REPORT_CASE_NOT_FOUND);
 	}
 }

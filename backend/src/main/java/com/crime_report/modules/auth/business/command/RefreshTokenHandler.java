@@ -1,5 +1,7 @@
 package com.crime_report.modules.auth.business.command;
 
+import com.crime_report.shared.exception.AuthErrors;
+
 import com.crime_report.modules.auth.docEntities.UserEntity;
 import com.crime_report.modules.auth.docEntities.repository.UserJpaRepository;
 import com.crime_report.modules.auth.service.AuthResponseMapper;
@@ -33,7 +35,7 @@ public class RefreshTokenHandler {
 			UserEntity user = userRepository.findByIdWithRoles(userId)
 					.orElseThrow(Errors::userNotFound);
 			if (!user.isActive()) {
-				throw Errors.unauthorized(Errors.ACCOUNT_DISABLED);
+				throw Errors.unauthorized(AuthErrors.ACCOUNT_DISABLED);
 			}
 			String accessToken = jwtTokenService.refreshAccessToken(refreshToken, user);
 			var currentUser = jwtTokenService.toCurrentUser(user);

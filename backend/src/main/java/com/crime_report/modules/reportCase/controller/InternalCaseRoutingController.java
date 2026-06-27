@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.controller;
 
+import com.crime_report.shared.exception.RoutingErrors;
+
 import java.util.List;
 import java.util.UUID;
 
@@ -90,7 +92,7 @@ public class InternalCaseRoutingController {
 			routingStatus = RoutingRequestStatus.valueOf(status.toUpperCase());
 		}
 		catch (IllegalArgumentException ex) {
-			throw Errors.badRequest(Errors.ROUTING_REQUEST_STATUS_INVALID);
+			throw Errors.badRequest(RoutingErrors.ROUTING_REQUEST_STATUS_INVALID);
 		}
 		return listHandler.handle(routingStatus);
 	}

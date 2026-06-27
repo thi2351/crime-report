@@ -129,6 +129,7 @@ public class ReportCaseResponseMapper {
 	private static InternalReportCaseDetailResponse.EvidenceItem toInternalEvidenceItem(EvidenceFileEntity evidence) {
 		return new InternalReportCaseDetailResponse.EvidenceItem(
 				evidence.getId(),
+				evidence.getFriendlyEvidenceId(),
 				evidence.getFileName(),
 				evidence.getMimeType(),
 				evidence.getUploadStatus().name(),
@@ -140,7 +141,7 @@ public class ReportCaseResponseMapper {
 
 	private static CitizenReportCaseDetailResponse.EvidenceItem toCitizenEvidenceItem(EvidenceFileEntity evidence) {
 		return new CitizenReportCaseDetailResponse.EvidenceItem(
-				evidence.getId(),
+				evidence.getFriendlyEvidenceId(),
 				evidence.getFileName(),
 				evidence.getMimeType(),
 				evidence.getUploadStatus().name(),

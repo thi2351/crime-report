@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.service;
 
+import com.crime_report.shared.exception.ReportCaseErrors;
+
 import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.reportCase.business.query.GetInternalReportCasesQuery;
 import com.crime_report.modules.reportCase.docEntities.repository.CrimeCategoryJpaRepository;
@@ -93,7 +95,7 @@ public class InternalReportCaseListFilterValidator {
 		if ("desc".equalsIgnoreCase(sortDirection)) {
 			return SortDirection.DESC;
 		}
-		throw Errors.badRequest(Errors.INVALID_SORT_DIRECTION);
+		throw Errors.badRequest(ReportCaseErrors.INVALID_SORT_DIRECTION);
 	}
 
 	private static InternalCaseStatus parseStatus(String status) {
@@ -103,7 +105,7 @@ public class InternalReportCaseListFilterValidator {
 		try {
 			return InternalCaseStatus.valueOf(status.trim().toUpperCase());
 		} catch (IllegalArgumentException ex) {
-			throw Errors.badRequest(Errors.INVALID_INTERNAL_STATUS);
+			throw Errors.badRequest(ReportCaseErrors.INVALID_INTERNAL_STATUS);
 		}
 	}
 
@@ -114,7 +116,7 @@ public class InternalReportCaseListFilterValidator {
 		try {
 			return UrgencyLevel.valueOf(urgencyLevel.trim().toUpperCase());
 		} catch (IllegalArgumentException ex) {
-			throw Errors.badRequest(Errors.INVALID_URGENCY_LEVEL);
+			throw Errors.badRequest(ReportCaseErrors.INVALID_URGENCY_LEVEL);
 		}
 	}
 
@@ -135,7 +137,7 @@ public class InternalReportCaseListFilterValidator {
 
 	private static void validateReportedRange(Instant reportedFrom, Instant reportedTo) {
 		if (reportedFrom != null && reportedTo != null && reportedFrom.isAfter(reportedTo)) {
-			throw Errors.badRequest(Errors.INVALID_REPORTED_RANGE);
+			throw Errors.badRequest(ReportCaseErrors.INVALID_REPORTED_RANGE);
 		}
 	}
 }

@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.docEntities.repository;
 
+import com.crime_report.shared.exception.ReportCaseErrors;
+
 import com.crime_report.modules.reportCase.domain.PoliceUnitRow;
 import com.crime_report.modules.reportCase.domain.UnitLevel;
 import com.crime_report.modules.reportCase.domain.UnitType;
@@ -39,7 +41,7 @@ public class PoliceUnitJdbcRepository {
 				Long.class,
 				unitId);
 		if (count == null || count == 0) {
-			throw Errors.badRequest(Errors.POLICE_UNIT_NOT_FOUND);
+			throw Errors.badRequest(ReportCaseErrors.POLICE_UNIT_NOT_FOUND);
 		}
 	}
 
@@ -124,7 +126,7 @@ public class PoliceUnitJdbcRepository {
 	}
 
 	public PoliceUnitRow requireById(UUID unitId) {
-		return findById(unitId).orElseThrow(() -> Errors.badRequest(Errors.POLICE_UNIT_NOT_FOUND));
+		return findById(unitId).orElseThrow(() -> Errors.badRequest(ReportCaseErrors.POLICE_UNIT_NOT_FOUND));
 	}
 
 	public List<PoliceUnitRow> listAllActive() {

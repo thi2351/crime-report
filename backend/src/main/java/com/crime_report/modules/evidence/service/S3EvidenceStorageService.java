@@ -3,7 +3,6 @@ package com.crime_report.modules.evidence.service;
 import java.io.InputStream;
 import java.time.Duration;
 import java.util.Optional;
-import java.util.UUID;
 
 import com.crime_report.modules.evidence.config.S3EvidenceStorageProperties;
 import com.crime_report.modules.evidence.domain.EvidenceUploaderType;

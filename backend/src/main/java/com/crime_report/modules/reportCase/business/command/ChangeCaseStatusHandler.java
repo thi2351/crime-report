@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.business.command;
 
+import com.crime_report.shared.exception.ReportCaseErrors;
+
 import java.time.Instant;
 import java.util.UUID;
 
@@ -75,47 +77,49 @@ public class ChangeCaseStatusHandler {
 
 		InternalCaseStatus fromStatus = caseRow.internalStatus();
 		CaseStatusTransition.validateOrBadRequest(fromStatus, command.toStatus());
+		Instant now = Instant.now();
 		reportCaseRepository.updateStatus(command.caseId(), command.toStatus(), command.version());
-		recordStatusChange(user, command, fromStatus);
+		recordStatusChange(user, command, fromStatus, now);
 	}
 
 	private void handleTransferToInvestigation(
 			CurrentUser user, ReportCaseRow caseRow, ChangeCaseStatusCommand command) {
 		caseAccessPolicy.requireAssignedOfficerForTransfer(user, caseRow);
 		if (command.handlingUnitId() == null) {
-			throw Errors.badRequest(Errors.ASSIGNED_UNIT_REQUIRED);
+			throw Errors.badRequest(ReportCaseErrors.ASSIGNED_UNIT_REQUIRED);
 		}
 		policeUnitRepository.requireActive(command.handlingUnitId());
 
 		boolean allowedTarget = transferTargetResolver.findInvestigationTargets(caseRow).stream()
 				.anyMatch(unit -> unit.id().equals(command.handlingUnitId()));
 		if (!allowedTarget) {
-			throw Errors.badRequest(Errors.INVESTIGATION_TARGET_NOT_ALLOWED);
+			throw Errors.badRequest(ReportCaseErrors.INVESTIGATION_TARGET_NOT_ALLOWED);
 		}
 
 		if (dispatchQueryRepository.findEligibleInvestigatorShifts(command.handlingUnitId()).isEmpty()) {
-			throw Errors.badRequest(Errors.NO_ON_DUTY_INVESTIGATOR_AT_UNIT);
+			throw Errors.badRequest(ReportCaseErrors.NO_ON_DUTY_INVESTIGATOR_AT_UNIT);
 		}
 
 		InternalCaseStatus fromStatus = caseRow.internalStatus();
 		CaseStatusTransition.validateOrBadRequest(fromStatus, command.toStatus());
 
+		Instant now = Instant.now();
 		reportCaseRepository.transferToInvestigation(
 				command.caseId(), command.handlingUnitId(), command.version());
-		Instant now = Instant.now();
-		recordStatusChange(user, command, fromStatus);
+		recordStatusChange(user, command, fromStatus, now);
 		activityRecorder.recordInvestigationHandoff(
 				command.caseId(), user, command.handlingUnitId(), command.reason(), now);
 		postTransferUnitStaffEnqueuer.enqueueAfterCommit(command.caseId());
 	}
 
-	private void recordStatusChange(CurrentUser user, ChangeCaseStatusCommand command, InternalCaseStatus fromStatus) {
+	private void recordStatusChange(
+			CurrentUser user, ChangeCaseStatusCommand command, InternalCaseStatus fromStatus, Instant occurredAt) {
 		activityRecorder.recordStatusChangedByOfficer(
 				command.caseId(),
 				user,
 				fromStatus,
 				command.toStatus(),
 				command.reason(),
-				Instant.now());
+				occurredAt);
 	}
 }

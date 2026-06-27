@@ -1,5 +1,8 @@
 package com.crime_report.modules.reportCase.business.command;
 
+import com.crime_report.shared.exception.CrimeCategoryErrors;
+import com.crime_report.shared.exception.ReportCaseErrors;
+
 import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.reportCase.business.query.ListAdminCrimeCategoriesQueryHandler;
 import com.crime_report.modules.reportCase.docEntities.CrimeCategoryEntity;
@@ -34,13 +37,13 @@ public class UpdateCrimeCategoryHandler {
 	public AdminCategoryResponse handle(UpdateCrimeCategoryCommand command) {
 		var entity = categoryRepository.findById(command.categoryId())
 				.filter(c -> c.getDeletedAt() == null)
-				.orElseThrow(() -> Errors.notFound(Errors.CRIME_CATEGORY_NOT_FOUND));
+				.orElseThrow(() -> Errors.notFound(CrimeCategoryErrors.CRIME_CATEGORY_NOT_FOUND));
 
 		if (command.defaultUrgencyLevel() != null) {
 			try {
 				UrgencyLevel.valueOf(command.defaultUrgencyLevel().toUpperCase());
 			} catch (IllegalArgumentException e) {
-				throw Errors.badRequest(Errors.INVALID_URGENCY_LEVEL);
+				throw Errors.badRequest(ReportCaseErrors.INVALID_URGENCY_LEVEL);
 			}
 		}
 

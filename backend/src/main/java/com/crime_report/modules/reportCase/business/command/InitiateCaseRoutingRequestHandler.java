@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.business.command;
 
+import com.crime_report.shared.exception.RoutingErrors;
+
 import java.time.Instant;
 import java.util.UUID;
 
@@ -87,7 +89,7 @@ public class InitiateCaseRoutingRequestHandler {
 		}
 		catch (DataIntegrityViolationException ex) {
 			if (isPendingRoutingConflict(ex)) {
-				throw Errors.badRequest(Errors.ROUTING_REQUEST_PENDING);
+				throw Errors.badRequest(RoutingErrors.ROUTING_REQUEST_PENDING);
 			}
 			throw ex;
 		}
@@ -127,14 +129,14 @@ public class InitiateCaseRoutingRequestHandler {
 		boolean allowed = routingPolicy.listTargetsForCase(caseRow, fromUnit, wardTargets, provincialUnit).stream()
 				.anyMatch(target -> target.unit().id().equals(toUnit.id()));
 		if (!allowed) {
-			throw Errors.badRequest(Errors.INVALID_ROUTING_TARGET);
+			throw Errors.badRequest(RoutingErrors.INVALID_ROUTING_TARGET);
 		}
 	}
 
 	private void validateForInitiate(ReportCaseRow caseRow, UUID caseId) {
 		ValidationErrors.create()
-				.addIf(caseRow.handlingUnitId() == null, Errors.ROUTING_SOURCE_UNIT_REQUIRED)
-				.addIf(hasPendingRouting(caseRow, caseId), Errors.ROUTING_REQUEST_PENDING)
+				.addIf(caseRow.handlingUnitId() == null, RoutingErrors.ROUTING_SOURCE_UNIT_REQUIRED)
+				.addIf(hasPendingRouting(caseRow, caseId), RoutingErrors.ROUTING_REQUEST_PENDING)
 				.throwIfAny();
 	}
 

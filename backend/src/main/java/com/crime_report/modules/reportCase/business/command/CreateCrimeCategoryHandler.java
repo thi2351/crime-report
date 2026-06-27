@@ -1,5 +1,8 @@
 package com.crime_report.modules.reportCase.business.command;
 
+import com.crime_report.shared.exception.CrimeCategoryErrors;
+import com.crime_report.shared.exception.ReportCaseErrors;
+
 import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.reportCase.business.query.ListAdminCrimeCategoriesQueryHandler;
 import com.crime_report.modules.reportCase.docEntities.CrimeCategoryEntity;
@@ -34,7 +37,7 @@ public class CreateCrimeCategoryHandler {
 	@PreAuthorize("hasAuthority('crime_category:manage')")
 	public AdminCategoryResponse handle(CreateCrimeCategoryCommand command) {
 		if (categoryRepository.existsByCode(command.code().toUpperCase())) {
-			throw Errors.badRequest(Errors.CRIME_CATEGORY_DUPLICATE_CODE);
+			throw Errors.badRequest(CrimeCategoryErrors.CRIME_CATEGORY_DUPLICATE_CODE);
 		}
 		validateUrgencyLevel(command.defaultUrgencyLevel());
 
@@ -63,7 +66,7 @@ public class CreateCrimeCategoryHandler {
 		try {
 			UrgencyLevel.valueOf(level.toUpperCase());
 		} catch (IllegalArgumentException e) {
-			throw Errors.badRequest(Errors.INVALID_URGENCY_LEVEL);
+			throw Errors.badRequest(ReportCaseErrors.INVALID_URGENCY_LEVEL);
 		}
 	}
 }

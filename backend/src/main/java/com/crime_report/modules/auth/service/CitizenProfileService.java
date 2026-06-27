@@ -1,5 +1,7 @@
 package com.crime_report.modules.auth.service;
 
+import com.crime_report.shared.exception.ReportCaseErrors;
+
 import com.crime_report.modules.auth.docEntities.repository.UserJpaRepository;
 import com.crime_report.modules.auth.domain.AccountType;
 import com.crime_report.modules.auth.domain.CitizenContactProfile;
@@ -20,10 +22,10 @@ public class CitizenProfileService {
 	public CitizenContactProfile requireContactProfile(UUID userId) {
 		var user = userRepository.findById(userId).orElseThrow(Errors::userNotFound);
 		if (!AccountType.CITIZEN.value().equals(user.getAccountType())) {
-			throw Errors.forbidden(Errors.JURISDICTION_DENIED);
+			throw Errors.forbidden(ReportCaseErrors.JURISDICTION_DENIED);
 		}
 		if (isBlank(user.getFullName()) || isBlank(user.getPhoneNumber())) {
-			throw Errors.badRequest(Errors.CITIZEN_PROFILE_INCOMPLETE);
+			throw Errors.badRequest(ReportCaseErrors.CITIZEN_PROFILE_INCOMPLETE);
 		}
 		return new CitizenContactProfile(
 				user.getFullName(),

@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.business.command;
 
+import com.crime_report.shared.exception.ReportCaseErrors;
+
 import com.crime_report.modules.anonymity.business.command.EncryptReporterIdentityCommand;
 import com.crime_report.modules.anonymity.business.command.EncryptReporterIdentityHandler;
 import com.crime_report.modules.auth.service.CitizenProfileService;
@@ -73,7 +75,7 @@ public class SubmitReportCaseHandler {
 
 		var category = categoryRepository.findByCode(command.categoryCode())
 				.filter(c -> c.isActive() && c.getDeletedAt() == null)
-				.orElseThrow(() -> Errors.badRequest(Errors.UNKNOWN_CRIME_CATEGORY));
+				.orElseThrow(() -> Errors.badRequest(ReportCaseErrors.UNKNOWN_CRIME_CATEGORY));
 
 		var location = locationReferenceValidator.requireValid(command.provinceCode(), command.wardCode());
 
@@ -126,7 +128,7 @@ public class SubmitReportCaseHandler {
 												f.fileName(), f.mimeType(), f.fileSize()))
 										.toList()))
 						.stream()
-						.map(u -> new SubmitReportCaseResult.EvidenceUploadUrl(u.evidenceId(), u.uploadUrl()))
+						.map(u -> new SubmitReportCaseResult.EvidenceUploadUrl(u.friendlyEvidenceId(), u.uploadUrl()))
 						.toList();
 
 		var publicStatus = PublicStatusMapper.toPublic(InternalCaseStatus.NEW);

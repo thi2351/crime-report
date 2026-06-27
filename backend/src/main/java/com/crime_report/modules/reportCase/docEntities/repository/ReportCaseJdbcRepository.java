@@ -1,5 +1,8 @@
 package com.crime_report.modules.reportCase.docEntities.repository;
 
+import com.crime_report.shared.exception.ReportCaseErrors;
+import com.crime_report.shared.exception.RoutingErrors;
+
 import com.crime_report.modules.auth.domain.CurrentUser;
 import com.crime_report.modules.auth.service.JurisdictionMatcher;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
@@ -254,7 +257,7 @@ public class ReportCaseJdbcRepository {
 	}
 
 	public ReportCaseRow requireById(UUID id) {
-		return findById(id).orElseThrow(() -> Errors.notFound(Errors.REPORT_CASE_NOT_FOUND));
+		return findById(id).orElseThrow(() -> Errors.notFound(ReportCaseErrors.REPORT_CASE_NOT_FOUND));
 	}
 
 	public ReportCaseRow requireByCaseCode(String caseCode) {
@@ -272,11 +275,11 @@ public class ReportCaseJdbcRepository {
 				ROW_MAPPER,
 				caseCode);
 		return rows.stream().findFirst()
-				.orElseThrow(() -> Errors.notFound(Errors.REPORT_CASE_NOT_FOUND));
+				.orElseThrow(() -> Errors.notFound(ReportCaseErrors.REPORT_CASE_NOT_FOUND));
 	}
 
 	public ReportCaseWithCategoryRow requireDetailById(UUID id) {
-		return findDetailById(id).orElseThrow(() -> Errors.notFound(Errors.REPORT_CASE_NOT_FOUND));
+		return findDetailById(id).orElseThrow(() -> Errors.notFound(ReportCaseErrors.REPORT_CASE_NOT_FOUND));
 	}
 
 	public Optional<ReportCaseWithCategoryRow> findDetailById(UUID id) {
@@ -314,7 +317,7 @@ public class ReportCaseJdbcRepository {
 				caseId,
 				expectedVersion);
 		if (updated == 0) {
-			throw Errors.badRequest(Errors.REPORT_CASE_VERSION_CONFLICT);
+			throw Errors.badRequest(ReportCaseErrors.REPORT_CASE_VERSION_CONFLICT);
 		}
 	}
 
@@ -340,9 +343,9 @@ public class ReportCaseJdbcRepository {
 					Integer.class,
 					caseId);
 			if (currentVersion == null || currentVersion != expectedVersion) {
-				throw Errors.badRequest(Errors.REPORT_CASE_VERSION_CONFLICT);
+				throw Errors.badRequest(ReportCaseErrors.REPORT_CASE_VERSION_CONFLICT);
 			}
-			throw Errors.badRequest(Errors.ROUTING_INVALID_STATUS);
+			throw Errors.badRequest(RoutingErrors.ROUTING_INVALID_STATUS);
 		}
 	}
 
@@ -361,41 +364,86 @@ public class ReportCaseJdbcRepository {
 				caseId,
 				expectedVersion);
 		if (updated == 0) {
-			throw Errors.badRequest(Errors.REPORT_CASE_VERSION_CONFLICT);
+			throw Errors.badRequest(ReportCaseErrors.REPORT_CASE_VERSION_CONFLICT);
 		}
 	}
 
-	public int assignAutoDispatch(UUID caseId, UUID officerId, UUID unitId) {
+	public int routeToUnitQueue(
+			UUID caseId,
+			UUID targetUnitId,
+			InternalCaseStatus postRouteStatus,
+			Instant occurredAt) {
 		return jdbc.update(
 				"""
 				UPDATE report_cases
-				SET primary_officer_id = ?, handling_unit_id = ?,
+				SET handling_unit_id = ?,
+				    primary_officer_id = NULL,
 				    receiving_unit_id = COALESCE(receiving_unit_id, ?),
-				    auto_assigned = TRUE, updated_at = ?
-				WHERE id = ? AND primary_officer_id IS NULL AND deleted_at IS NULL
+				    status = ?,
+				    auto_assigned = FALSE,
+				    version = version + 1,
+				    updated_at = ?
+				WHERE id = ? AND deleted_at IS NULL
+				  AND (handling_unit_id IS DISTINCT FROM ? OR primary_officer_id IS NOT NULL)
 				""",
-				officerId,
-				unitId,
-				unitId,
-				Timestamp.from(Instant.now()),
-				caseId);
+				targetUnitId,
+				targetUnitId,
+				postRouteStatus.name(),
+				Timestamp.from(occurredAt),
+				caseId,
+				targetUnitId);
 	}
 
-	/** Reassigns to a province on-duty officer when a ward escalates the case upward. */
-	public int assignProvinceEscalation(UUID caseId, UUID officerId, UUID unitId) {
+	public void routeToUnitQueueAfterRouting(
+			UUID caseId,
+			UUID targetUnitId,
+			String wardCode,
+			InternalCaseStatus postRouteStatus,
+			Instant occurredAt) {
+		int updated = jdbc.update(
+				"""
+				UPDATE report_cases
+				SET handling_unit_id = ?,
+				    ward_code = ?,
+				    primary_officer_id = NULL,
+				    auto_assigned = FALSE,
+				    status = ?,
+				    version = version + 1,
+				    updated_at = ?
+				WHERE id = ? AND status = ? AND deleted_at IS NULL
+				""",
+				targetUnitId,
+				wardCode,
+				postRouteStatus.name(),
+				Timestamp.from(occurredAt),
+				caseId,
+				InternalCaseStatus.WAITING_FOR_TRANSFER.name());
+		if (updated == 0) {
+			throw Errors.badRequest(RoutingErrors.ROUTING_INVALID_STATUS);
+		}
+	}
+
+	public int claimForVerification(UUID caseId, UUID officerId, UUID handlingUnitId, Instant occurredAt) {
 		return jdbc.update(
 				"""
 				UPDATE report_cases
-				SET primary_officer_id = ?, handling_unit_id = ?,
-				    receiving_unit_id = COALESCE(receiving_unit_id, ?),
-				    auto_assigned = TRUE, updated_at = ?
-				WHERE id = ? AND deleted_at IS NULL
+				SET primary_officer_id = ?,
+				    status = ?,
+				    auto_assigned = FALSE,
+				    version = version + 1,
+				    updated_at = ?
+				WHERE id = ?
+				  AND status = ?
+				  AND primary_officer_id IS NULL
+				  AND handling_unit_id = ?
+				  AND deleted_at IS NULL
 				""",
 				officerId,
-				unitId,
-				unitId,
-				Timestamp.from(Instant.now()),
-				caseId);
+				InternalCaseStatus.VERIFYING.name(),
+				Timestamp.from(occurredAt),
+				caseId,
+				InternalCaseStatus.NEW.name(),
+				handlingUnitId);
 	}
 
 	public int assignUnitStaff(UUID caseId, UUID officerId, UUID unitId) {
@@ -415,26 +463,6 @@ public class ReportCaseJdbcRepository {
 				caseId,
 				InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION.name(),
 				unitId);
-	}
-
-	public void applyRoutingFromUnit(UUID caseId, UUID unitId, String wardCode, InternalCaseStatus status) {
-		Instant now = Instant.now();
-		int updated = jdbc.update(
-				"""
-				UPDATE report_cases
-				SET handling_unit_id = ?, ward_code = ?, primary_officer_id = NULL,
-				    status = ?, version = version + 1, updated_at = ?
-				WHERE id = ? AND status = ? AND deleted_at IS NULL
-				""",
-				unitId,
-				wardCode,
-				status.name(),
-				Timestamp.from(now),
-				caseId,
-				InternalCaseStatus.WAITING_FOR_TRANSFER.name());
-		if (updated == 0) {
-			throw Errors.badRequest(Errors.ROUTING_INVALID_STATUS);
-		}
 	}
 
 	public java.util.Optional<String> findCategoryCodeByCaseId(UUID caseId) {
