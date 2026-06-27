@@ -192,6 +192,7 @@ class CaseAccessPolicyTest {
 				"addr",
 				assignedUnitId,
 				assignedOfficerId,
+				assignedUnitId,
 				1,
 				now);
 	}
@@ -224,6 +225,7 @@ class CaseAccessPolicyTest {
 			provinceCode,
 			wardCode,
 			"addr",
+				null,
 				null,
 				null,
 				1,

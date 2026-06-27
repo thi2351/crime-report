@@ -53,7 +53,7 @@ public class InternalReportCaseListFilterValidator {
 		var user = currentUserService.requireCurrentUser();
 		var locationFilter = locationFilterPolicy.validateAndNormalize(user, provinceCode, wardCode);
 		validateReportedRange(reportedFrom, reportedTo);
-		UUID assignedOfficerId = Boolean.TRUE.equals(assignedToMe) ? user.id() : null;
+		UUID primaryOfficerId = Boolean.TRUE.equals(assignedToMe) ? user.id() : null;
 		String searchText = normalizeSearch(search);
 
 		return new GetInternalReportCasesQuery(
@@ -67,7 +67,7 @@ public class InternalReportCaseListFilterValidator {
 						locationFilter.wardCode(),
 						reportedFrom,
 						reportedTo,
-						assignedOfficerId,
+						primaryOfficerId,
 						searchText));
 	}
 

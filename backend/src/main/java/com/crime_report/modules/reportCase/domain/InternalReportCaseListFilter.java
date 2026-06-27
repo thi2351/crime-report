@@ -17,6 +17,6 @@ public record InternalReportCaseListFilter(
 		Instant reportedFrom,
 		Instant reportedTo,
 		/** Set from JWT when {@code assignedToMe=true}; never from client-supplied officer id. */
-		UUID assignedOfficerId,
+		UUID primaryOfficerId,
 		String searchText) {
 }

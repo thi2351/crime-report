@@ -17,11 +17,12 @@ public record ReportCaseRow(
 		Integer urgencyScore,
 		String urgencyLevel,
 		String urgencyStatus,
-	String provinceCode,
-	String wardCode,
+		String provinceCode,
+		String wardCode,
 		String addressText,
-		UUID assignedUnitId,
-		UUID assignedOfficerId,
+		UUID handlingUnitId,
+		UUID primaryOfficerId,
+		UUID receivingUnitId,
 		int version,
 		Instant createdAt) {
 

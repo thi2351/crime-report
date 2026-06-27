@@ -26,10 +26,10 @@ export type InternalCaseSummary = {
   hasWeapon: boolean;
   isHappeningNow: boolean;
   hasInjuredPeople: boolean;
-  assignedUnitId: string | null;
-  assignedOfficerId: string | null;
-  assignedOfficerUsername: string | null;
-  assignedUnitName: string | null;
+  handlingUnitId: string | null;
+  primaryOfficerId: string | null;
+  primaryOfficerUsername: string | null;
+  handlingUnitName: string | null;
 };
 
 export type InternalCaseLocation = {
@@ -71,10 +71,11 @@ export type InternalCaseDetail = {
   urgencyLevel: string | null;
   urgencyStatus: string | null;
   location: InternalCaseLocation;
-  assignedUnitId: string | null;
-  assignedOfficerId: string | null;
-  assignedOfficerUsername: string | null;
-  assignedUnitName: string | null;
+  handlingUnitId: string | null;
+  primaryOfficerId: string | null;
+  receivingUnitId: string | null;
+  primaryOfficerUsername: string | null;
+  handlingUnitName: string | null;
   version: number;
   evidenceSummary: {
     totalFiles: number;
@@ -133,7 +134,7 @@ export type PoliceUnitSummary = {
 
 export type ChangeInternalCaseStatusParams = {
   toStatus: InternalCaseStatus;
-  assignedUnitId?: string | null;
+  handlingUnitId?: string | null;
   reason?: string | null;
   version: number;
   lockToken?: string | null;
@@ -177,6 +178,7 @@ export type PendingRoutingRequest = {
 
 export type RoutingTargetUnits = {
   targets: RoutingTargetOption[];
+  recommendedInvestigationUnits?: PoliceUnitSummary[];
 };
 
 export function getRoutingTargetUnits(caseId: string): Promise<RoutingTargetUnits> {

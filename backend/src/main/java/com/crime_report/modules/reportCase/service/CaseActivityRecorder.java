@@ -2,7 +2,7 @@ package com.crime_report.modules.reportCase.service;
 
 import com.crime_report.modules.auth.docEntities.repository.UserJpaRepository;
 import com.crime_report.modules.auth.domain.CurrentUser;
-import com.crime_report.modules.reportCase.business.command.CaseEventCommand;
+import com.crime_report.modules.reportCase.docEntities.repository.CaseEventJdbcRepository;
 import com.crime_report.modules.reportCase.docEntities.repository.PoliceUnitJdbcRepository;
 import com.crime_report.modules.reportCase.domain.CaseActivityActorKind;
 import com.crime_report.modules.reportCase.domain.CaseActivityEventType;
@@ -11,6 +11,8 @@ import com.crime_report.modules.reportCase.domain.CaseActivityVisibility;
 import com.crime_report.modules.reportCase.domain.CaseEventSeverity;
 import com.crime_report.modules.reportCase.domain.CaseEventSource;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
+import com.crime_report.modules.reportCase.domain.PublicCaseStatus;
+import com.crime_report.modules.reportCase.domain.PublicStatusMapper;
 import com.crime_report.modules.reportCase.domain.RoutingType;
 import org.springframework.stereotype.Service;
 
@@ -25,15 +27,15 @@ public class CaseActivityRecorder {
 	private static final String CITIZEN_LABEL = "Người báo tin";
 	private static final String SYSTEM_LABEL = "Hệ thống";
 
-	private final CaseEventService caseEventService;
+	private final CaseEventJdbcRepository eventRepository;
 	private final UserJpaRepository userRepository;
 	private final PoliceUnitJdbcRepository policeUnitRepository;
 
 	public CaseActivityRecorder(
-			CaseEventService caseEventService,
+			CaseEventJdbcRepository eventRepository,
 			UserJpaRepository userRepository,
 			PoliceUnitJdbcRepository policeUnitRepository) {
-		this.caseEventService = caseEventService;
+		this.eventRepository = eventRepository;
 		this.userRepository = userRepository;
 		this.policeUnitRepository = policeUnitRepository;
 	}
@@ -46,7 +48,6 @@ public class CaseActivityRecorder {
 				citizenId,
 				null,
 				CITIZEN_LABEL,
-				CaseActivitySummaryBuilder.caseSubmitted(),
 				payload("toStatus", InternalCaseStatus.NEW.name()),
 				null,
 				Map.of("status", InternalCaseStatus.NEW.name()),
@@ -89,11 +90,10 @@ public class CaseActivityRecorder {
 				actorUserId,
 				null,
 				actorLabel,
-				CaseActivitySummaryBuilder.statusChanged(from, to),
 				payload,
 				previousState,
 				newState,
-				CaseActivitySummaryBuilder.visibilityForStatusChange(from, to),
+				visibilityForStatusChange(from, to),
 				occurredAt);
 	}
 
@@ -106,7 +106,6 @@ public class CaseActivityRecorder {
 				officer.id(),
 				null,
 				actorLabel,
-				CaseActivitySummaryBuilder.caseOpened(actorLabel),
 				payload("fromStatus", InternalCaseStatus.NEW.name(), "toStatus", InternalCaseStatus.VERIFYING.name()),
 				Map.of("status", InternalCaseStatus.NEW.name()),
 				Map.of("status", InternalCaseStatus.VERIFYING.name()),
@@ -160,7 +159,6 @@ public class CaseActivityRecorder {
 				officer.id(),
 				targetUnitId,
 				officer.username(),
-				CaseActivitySummaryBuilder.investigationHandoff(officer.username(), unitName, null),
 				payload,
 				null,
 				null,
@@ -188,7 +186,6 @@ public class CaseActivityRecorder {
 				officerId,
 				unitId,
 				SYSTEM_LABEL,
-				CaseActivitySummaryBuilder.officerAssigned(officerUsername, unitName),
 				payload,
 				null,
 				null,
@@ -204,9 +201,7 @@ public class CaseActivityRecorder {
 			UUID toUnitId,
 			String reason,
 			Instant occurredAt) {
-		String fromUnitName = unitName(fromUnitId);
-		String toUnitName = unitName(toUnitId);
-		Map<String, Object> payload = transferPayload(fromUnitId, toUnitId, fromUnitName, toUnitName, null, null);
+		Map<String, Object> payload = transferPayload(fromUnitId, toUnitId, unitName(fromUnitId), unitName(toUnitId), null, null);
 		payload.put("routingType", routingType.name());
 		payload.put("reason", reason);
 		record(
@@ -216,8 +211,6 @@ public class CaseActivityRecorder {
 				initiator.id(),
 				fromUnitId,
 				initiator.username(),
-				CaseActivitySummaryBuilder.routingRequested(
-						initiator.username(), routingType, fromUnitName, toUnitName),
 				payload,
 				null,
 				null,
@@ -233,11 +226,13 @@ public class CaseActivityRecorder {
 			UUID toUnitId,
 			UUID targetOfficerId,
 			Instant occurredAt) {
-		String fromUnitName = unitName(fromUnitId);
-		String toUnitName = unitName(toUnitId);
-		String targetOfficerUsername = username(targetOfficerId);
 		Map<String, Object> payload = transferPayload(
-				fromUnitId, toUnitId, fromUnitName, toUnitName, targetOfficerId, targetOfficerUsername);
+				fromUnitId,
+				toUnitId,
+				unitName(fromUnitId),
+				unitName(toUnitId),
+				targetOfficerId,
+				username(targetOfficerId));
 		payload.put("routingType", routingType.name());
 		record(
 				caseId,
@@ -246,8 +241,6 @@ public class CaseActivityRecorder {
 				resolver.id(),
 				toUnitId,
 				resolver.username(),
-				CaseActivitySummaryBuilder.routingAccepted(
-						resolver.username(), routingType, toUnitName, targetOfficerUsername),
 				payload,
 				null,
 				null,
@@ -263,9 +256,7 @@ public class CaseActivityRecorder {
 			UUID toUnitId,
 			String reason,
 			Instant occurredAt) {
-		String fromUnitName = unitName(fromUnitId);
-		String toUnitName = unitName(toUnitId);
-		Map<String, Object> payload = transferPayload(fromUnitId, toUnitId, fromUnitName, toUnitName, null, null);
+		Map<String, Object> payload = transferPayload(fromUnitId, toUnitId, unitName(fromUnitId), unitName(toUnitId), null, null);
 		payload.put("routingType", routingType.name());
 		if (reason != null && !reason.isBlank()) {
 			payload.put("reason", reason);
@@ -277,8 +268,6 @@ public class CaseActivityRecorder {
 				resolver.id(),
 				fromUnitId,
 				resolver.username(),
-				CaseActivitySummaryBuilder.routingRejected(
-						resolver.username(), routingType, fromUnitName, toUnitName),
 				payload,
 				null,
 				null,
@@ -303,7 +292,6 @@ public class CaseActivityRecorder {
 				actorUserId,
 				null,
 				actorLabel,
-				CaseActivitySummaryBuilder.evidenceUploaded(actorLabel, fileName),
 				payload,
 				null,
 				null,
@@ -336,7 +324,6 @@ public class CaseActivityRecorder {
 				actor.id(),
 				null,
 				actor.username(),
-				CaseActivitySummaryBuilder.fieldUpdated(actor.username(), subjectType),
 				payload,
 				null,
 				null,
@@ -383,7 +370,6 @@ public class CaseActivityRecorder {
 			UUID actorUserId,
 			UUID actorUnitId,
 			String actorLabel,
-			String summary,
 			Map<String, Object> payload,
 			Map<String, Object> previousState,
 			Map<String, Object> newState,
@@ -392,23 +378,44 @@ public class CaseActivityRecorder {
 		CaseEventSource source = actorKind == CaseActivityActorKind.SYSTEM
 				? CaseEventSource.SYSTEM
 				: CaseEventSource.WEB_APP;
-		caseEventService.recordEvent(new CaseEventCommand(
+		eventRepository.insert(
+				UUID.randomUUID(),
 				caseId,
 				eventType,
 				actorKind,
 				actorUserId,
 				actorUnitId,
+				actorKind.name(),
 				actorLabel,
 				source,
 				CaseEventSeverity.INFO,
-				summary,
-				payload,
-				previousState,
-				newState,
-				null,
+				eventType.name(),
+				CaseActivityPayloadMapper.toJson(payload),
+				CaseActivityPayloadMapper.toJson(previousState),
+				CaseActivityPayloadMapper.toJson(newState),
 				visibility,
 				true,
-				occurredAt));
+				occurredAt);
+	}
+
+	private static CaseActivityVisibility visibilityForStatusChange(InternalCaseStatus from, InternalCaseStatus to) {
+		if (from == null && to == InternalCaseStatus.NEW) {
+			return CaseActivityVisibility.PUBLIC;
+		}
+		if (from == null) {
+			return CaseActivityVisibility.PUBLIC;
+		}
+		if (from == InternalCaseStatus.VERIFYING && to == InternalCaseStatus.WAITING_FOR_TRANSFER) {
+			return CaseActivityVisibility.INTERNAL;
+		}
+		if (from == InternalCaseStatus.WAITING_FOR_TRANSFER && to == InternalCaseStatus.VERIFYING) {
+			return CaseActivityVisibility.INTERNAL;
+		}
+		PublicCaseStatus publicFrom = PublicStatusMapper.toPublic(from);
+		PublicCaseStatus publicTo = PublicStatusMapper.toPublic(to);
+		return publicFrom == publicTo
+				? CaseActivityVisibility.INTERNAL
+				: CaseActivityVisibility.PUBLIC;
 	}
 
 	private static Map<String, Object> payload(String key, String value) {

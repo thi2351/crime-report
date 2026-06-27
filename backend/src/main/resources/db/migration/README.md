@@ -10,6 +10,9 @@ Squashed from 18 incremental dev migrations:
 | V4 | `V4__demo_seed.sql` | Local demo users, Bến Thành + Xóm Chiếu units/shifts (**not for production**) |
 | V5 | `V5__demo_regional_roster.sql` | HCM regional roster + CATP `officer.p12` (**not for production**) |
 | V6 | `V6__case_events.sql` | Case event timeline table + backfill from status/dispatch/routing history |
+| V10 | `V10__police_unit_taxonomy.sql` | Police unit `unit_level`, `parent_unit_id`, normalized `unit_type` (GENERAL_POLICE / INVESTIGATION_OFFICE) |
+| V11 | `V11__police_unit_crime_categories.sql` | Unit–crime category junction + PA05/CID demo investigation units |
+| V12 | `V12__case_handling_receiving_columns.sql` | `report_cases`: `handling_unit_id`, `primary_officer_id`, `receiving_unit_id` (rename from `assigned_*`) |
 
 ## Fresh local database
 
@@ -17,7 +20,7 @@ Squashed from 18 incremental dev migrations:
 cd infra
 docker compose down -v
 docker compose up -d postgres
-# Flyway runs V1→V6 on empty DB when API starts
+# Flyway runs V1→V12 on empty DB when API starts
 ```
 
 ## Existing database (old V1–V18 chain)

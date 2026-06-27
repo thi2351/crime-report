@@ -103,7 +103,7 @@ class GetInternalReportCaseDetailDispatchIntegrationTest {
 		var detail = detailHandler.handle(caseId);
 
 		assertThat(detail.id()).isEqualTo(caseId);
-		assertThat(detail.assignedOfficerId()).isEqualTo(OFFICER_DEMO_ID);
+		assertThat(detail.primaryOfficerId()).isEqualTo(OFFICER_DEMO_ID);
 		assertThat(detail.status()).isEqualTo(InternalCaseStatus.VERIFYING.name());
 		assertThat(detail.activityLog()).anySatisfy(entry ->
 				assertThat(entry.eventType()).isIn("CASE_OPENED", "STATUS_CHANGED"));

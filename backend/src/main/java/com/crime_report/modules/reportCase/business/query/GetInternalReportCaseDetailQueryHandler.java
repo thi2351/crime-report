@@ -81,7 +81,7 @@ public class GetInternalReportCaseDetailQueryHandler {
 		if (caseRow.internalStatus() != InternalCaseStatus.NEW) {
 			return false;
 		}
-		if (caseRow.assignedOfficerId() == null || !caseRow.assignedOfficerId().equals(user.id())) {
+		if (caseRow.primaryOfficerId() == null || !caseRow.primaryOfficerId().equals(user.id())) {
 			return false;
 		}
 

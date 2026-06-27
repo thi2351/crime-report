@@ -25,7 +25,7 @@ function getJwtPayload(): Record<string, unknown> | null {
   }
 }
 
-/** JWT `sub` claim = internal user UUID (matches assignedOfficerId). */
+/** JWT `sub` claim = internal user UUID (matches primaryOfficerId). */
 export function getAccessTokenSubject(): string | null {
   const payload = getJwtPayload();
   const sub = payload?.sub;

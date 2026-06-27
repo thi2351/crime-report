@@ -1,7 +1,6 @@
 package com.crime_report.modules.reportCase.business.query;
 
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -10,10 +9,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.crime_report.modules.auth.service.CaseAccessPolicy;
 import com.crime_report.modules.auth.service.CurrentUserService;
-import com.crime_report.modules.dispatch.docentities.repository.DispatchQueryRepository;
-import com.crime_report.modules.reportCase.docEntities.repository.PoliceUnitJdbcRepository;
 import com.crime_report.modules.reportCase.docEntities.repository.ReportCaseJdbcRepository;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
+import com.crime_report.modules.reportCase.service.TransferTargetResolver;
 import com.crime_report.modules.reportCase.webModels.PoliceUnitSummaryResponse;
 import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.validation.ValidationErrors;
@@ -24,20 +22,17 @@ public class GetInvestigationTargetUnitsQueryHandler {
 	private final ReportCaseJdbcRepository reportCaseRepository;
 	private final CurrentUserService currentUserService;
 	private final CaseAccessPolicy caseAccessPolicy;
-	private final PoliceUnitJdbcRepository policeUnitRepository;
-	private final DispatchQueryRepository dispatchQueryRepository;
+	private final TransferTargetResolver transferTargetResolver;
 
 	public GetInvestigationTargetUnitsQueryHandler(
 			ReportCaseJdbcRepository reportCaseRepository,
 			CurrentUserService currentUserService,
 			CaseAccessPolicy caseAccessPolicy,
-			PoliceUnitJdbcRepository policeUnitRepository,
-			DispatchQueryRepository dispatchQueryRepository) {
+			TransferTargetResolver transferTargetResolver) {
 		this.reportCaseRepository = reportCaseRepository;
 		this.currentUserService = currentUserService;
 		this.caseAccessPolicy = caseAccessPolicy;
-		this.policeUnitRepository = policeUnitRepository;
-		this.dispatchQueryRepository = dispatchQueryRepository;
+		this.transferTargetResolver = transferTargetResolver;
 	}
 
 	@Transactional(readOnly = true)
@@ -51,11 +46,7 @@ public class GetInvestigationTargetUnitsQueryHandler {
 				.addIf(caseRow.internalStatus() != InternalCaseStatus.VERIFYING, Errors.ROUTING_INVALID_STATUS)
 				.throwIfAny();
 
-		Set<UUID> staffedUnitIds =
-				dispatchQueryRepository.findUnitIdsWithOnDutyInvestigators(caseRow.provinceCode());
-
-		return policeUnitRepository.listActiveInScope(caseRow.provinceCode(), null).stream()
-				.filter(unit -> staffedUnitIds.contains(unit.id()))
+		return transferTargetResolver.findInvestigationTargets(caseRow).stream()
 				.map(PoliceUnitSummaryResponse::from)
 				.toList();
 	}

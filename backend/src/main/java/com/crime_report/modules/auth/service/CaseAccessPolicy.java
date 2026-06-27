@@ -85,7 +85,7 @@ public class CaseAccessPolicy {
 	}
 
 	public void requireAssignedOfficerForTransfer(CurrentUser user, ReportCaseRow caseRow) {
-		if (caseRow.assignedOfficerId() == null || !caseRow.assignedOfficerId().equals(user.id())) {
+		if (caseRow.primaryOfficerId() == null || !caseRow.primaryOfficerId().equals(user.id())) {
 			throw Errors.forbidden(Errors.TRANSFER_NOT_ASSIGNED_OFFICER);
 		}
 	}
@@ -94,13 +94,13 @@ public class CaseAccessPolicy {
 	 * Case is assigned to this officer directly, or to a police unit linked on the officer's jurisdiction.
 	 */
 	public void requireAssignedCase(CurrentUser user, ReportCaseRow caseRow) {
-		if (caseRow.assignedOfficerId() != null && caseRow.assignedOfficerId().equals(user.id())) {
+		if (caseRow.primaryOfficerId() != null && caseRow.primaryOfficerId().equals(user.id())) {
 			return;
 		}
-		UUID assignedUnitId = caseRow.assignedUnitId();
-		if (assignedUnitId != null) {
+		UUID handlingUnitId = caseRow.handlingUnitId();
+		if (handlingUnitId != null) {
 			for (var jurisdiction : user.jurisdictions()) {
-				if (assignedUnitId.equals(jurisdiction.unitId())) {
+				if (handlingUnitId.equals(jurisdiction.unitId())) {
 					return;
 				}
 			}

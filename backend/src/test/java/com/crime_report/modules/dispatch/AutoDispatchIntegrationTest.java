@@ -254,12 +254,12 @@ class AutoDispatchIntegrationTest {
 	private AssignmentRow loadAssignment(UUID caseId) {
 		return jdbc.queryForObject(
 				"""
-				SELECT assigned_officer_id, assigned_unit_id, auto_assigned, status
+				SELECT primary_officer_id, handling_unit_id, auto_assigned, status
 				FROM report_cases WHERE id = ?
 				""",
 				(rs, rowNum) -> new AssignmentRow(
-						rs.getObject("assigned_officer_id", UUID.class),
-						rs.getObject("assigned_unit_id", UUID.class),
+						rs.getObject("primary_officer_id", UUID.class),
+						rs.getObject("handling_unit_id", UUID.class),
 						rs.getBoolean("auto_assigned"),
 						rs.getString("status")),
 				caseId);
@@ -280,9 +280,9 @@ class AutoDispatchIntegrationTest {
 				INSERT INTO report_cases (
 				    id, case_code, category_id, description, reported_at, status,
 				    has_weapon, is_happening_now, has_injured_people,
-				    province_code, ward_code, assigned_officer_id, assigned_unit_id,
+				    province_code, ward_code, primary_officer_id, handling_unit_id, receiving_unit_id,
 				    version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
@@ -296,6 +296,7 @@ class AutoDispatchIntegrationTest {
 				provinceCode,
 				wardCode,
 				officerId,
+				UNIT_W7948,
 				UNIT_W7948,
 				1,
 				Timestamp.from(reportedAt),

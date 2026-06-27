@@ -18,9 +18,9 @@ INSERT INTO officer_jurisdictions (id, user_id, scope_level, province_code, ward
 
 -- Police units (PostGIS)
 INSERT INTO police_units (id, code, name, unit_type, province_code, ward_code, location, is_active, created_at, updated_at) VALUES
-    ('f0000001-0000-4000-8000-000000000001', 'UNIT-W7948', 'CAP Phường Bến Thành', 'WARD_POLICE',
+    ('f0000001-0000-4000-8000-000000000001', 'UNIT-W7948', 'CAP Phường Bến Thành', 'GENERAL_POLICE',
      '12', '7948', ST_SetSRID(ST_MakePoint(106.6979, 10.7720), 4326)::geography, TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-    ('f0000001-0000-4000-8000-000000000002', 'UNIT-P12', 'CATP TP.HCM', 'PROVINCIAL_POLICE',
+    ('f0000001-0000-4000-8000-000000000002', 'UNIT-P12', 'CATP TP.HCM', 'GENERAL_POLICE',
      '12', NULL, ST_SetSRID(ST_MakePoint(106.6600, 10.7769), 4326)::geography, TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
 
 -- Link existing officer.demo jurisdiction to ward unit
@@ -81,9 +81,9 @@ WHERE username = 'citizen.demo';
 
 -- Additional ward police units (V4 has UNIT-W7948 + UNIT-P12 provincial)
 INSERT INTO police_units (id, code, name, unit_type, province_code, ward_code, location, is_active, created_at, updated_at) VALUES
-    ('f0000001-0000-4000-8000-000000000003', 'UNIT-W2572', 'CAP Phường Bàn Cờ', 'WARD_POLICE',
+    ('f0000001-0000-4000-8000-000000000003', 'UNIT-W2572', 'CAP Phường Bàn Cờ', 'GENERAL_POLICE',
      '12', '2572', ST_SetSRID(ST_MakePoint(106.6880, 10.7750), 4326)::geography, TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-    ('f0000001-0000-4000-8000-000000000004', 'UNIT-W7692', 'CAP Phường Sài Gòn', 'WARD_POLICE',
+    ('f0000001-0000-4000-8000-000000000004', 'UNIT-W7692', 'CAP Phường Sài Gòn', 'GENERAL_POLICE',
      '12', '7692', ST_SetSRID(ST_MakePoint(106.6950, 10.7780), 4326)::geography, TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
 
 -- Demo duty shifts: fixed 1-year window (2026-01-01 → 2027-01-01 UTC)
@@ -146,7 +146,7 @@ INSERT INTO duty_shifts (
 
 -- Demo: ward 524 unit + officer for unit-transfer acceptance flows
 INSERT INTO police_units (id, code, name, unit_type, province_code, ward_code, location, is_active, created_at, updated_at) VALUES
-    ('f0000001-0000-4000-8000-000000000005', 'UNIT-W524', 'CAP Phường Xóm Chiếu', 'WARD_POLICE',
+    ('f0000001-0000-4000-8000-000000000005', 'UNIT-W524', 'CAP Phường Xóm Chiếu', 'GENERAL_POLICE',
      '12', '524', ST_SetSRID(ST_MakePoint(106.7050, 10.7620), 4326)::geography, TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
 
 INSERT INTO users (id, username, email, password_hash, account_type, is_active, created_at, updated_at) VALUES

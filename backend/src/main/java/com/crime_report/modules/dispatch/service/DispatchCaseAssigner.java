@@ -13,6 +13,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Random;
 import java.util.UUID;
+import java.util.function.BiFunction;
 
 @Service
 public class DispatchCaseAssigner {
@@ -39,43 +40,16 @@ public class DispatchCaseAssigner {
 	@Transactional
 	public void assign(UUID caseId) {
 		var caseRow = reportCaseRepository.findById(caseId).orElse(null);
-		if (caseRow == null || caseRow.assignedOfficerId() != null) {
+		if (caseRow == null || caseRow.primaryOfficerId() != null) {
 			return;
 		}
 
-		List<EligibleDutyShift> candidates = dispatchQueryRepository.findEligibleDutyShifts(
-				caseRow.provinceCode(), caseRow.wardCode());
-		if (candidates.isEmpty()) {
-			dispatchAuditRepository.insert(
-					UUID.randomUUID(),
-					caseId,
-					null,
-					null,
-					null,
-					DispatchAuditReason.NO_WARD_ON_DUTY.name(),
-					null,
-					Instant.now());
-			return;
-		}
-
-		EligibleDutyShift selected = pickMinimumLoad(candidates);
-		int updated = reportCaseRepository.assignAutoDispatch(caseId, selected.userId(), selected.unitId());
-		if (updated == 0) {
-			return;
-		}
-
-		Instant now = Instant.now();
-		dispatchAuditRepository.insert(
-				UUID.randomUUID(),
+		assignFromCandidates(
 				caseId,
-				selected.shiftId(),
-				selected.userId(),
-				selected.unitId(),
-				DispatchAuditReason.LOAD_BALANCED.name(),
-				selected.openCaseCount(),
-				now);
-		activityRecorder.recordOfficerAssigned(
-				caseId, selected.userId(), selected.unitId(), DispatchAuditReason.LOAD_BALANCED.name(), now);
+				dispatchQueryRepository.findEligibleDutyShifts(caseRow.provinceCode(), caseRow.wardCode()),
+				DispatchAuditReason.NO_WARD_ON_DUTY,
+				DispatchAuditReason.LOAD_BALANCED,
+				(id, shift) -> reportCaseRepository.assignAutoDispatch(id, shift.userId(), shift.unitId()));
 	}
 
 	/**
@@ -89,8 +63,20 @@ public class DispatchCaseAssigner {
 			return;
 		}
 
-		List<EligibleDutyShift> candidates = dispatchQueryRepository.findEligibleProvinceDutyShifts(
-				caseRow.provinceCode());
+		assignFromCandidates(
+				caseId,
+				dispatchQueryRepository.findEligibleProvinceDutyShifts(caseRow.provinceCode()),
+				DispatchAuditReason.NO_PROVINCE_ON_DUTY,
+				DispatchAuditReason.PROVINCE_ESCALATION_LOAD_BALANCED,
+				(id, shift) -> reportCaseRepository.assignProvinceEscalation(id, shift.userId(), shift.unitId()));
+	}
+
+	private void assignFromCandidates(
+			UUID caseId,
+			List<EligibleDutyShift> candidates,
+			DispatchAuditReason emptyReason,
+			DispatchAuditReason successReason,
+			BiFunction<UUID, EligibleDutyShift, Integer> assignFn) {
 		if (candidates.isEmpty()) {
 			dispatchAuditRepository.insert(
 					UUID.randomUUID(),
@@ -98,16 +84,14 @@ public class DispatchCaseAssigner {
 					null,
 					null,
 					null,
-					DispatchAuditReason.NO_PROVINCE_ON_DUTY.name(),
+					emptyReason.name(),
 					null,
 					Instant.now());
 			return;
 		}
 
-		EligibleDutyShift selected = pickMinimumLoad(candidates);
-		int updated = reportCaseRepository.assignProvinceEscalation(
-				caseId, selected.userId(), selected.unitId());
-		if (updated == 0) {
+		EligibleDutyShift selected = DispatchLoadBalancer.pickMinimumLoad(candidates, dispatchRandom);
+		if (assignFn.apply(caseId, selected) == 0) {
 			return;
 		}
 
@@ -118,22 +102,10 @@ public class DispatchCaseAssigner {
 				selected.shiftId(),
 				selected.userId(),
 				selected.unitId(),
-				DispatchAuditReason.PROVINCE_ESCALATION_LOAD_BALANCED.name(),
+				successReason.name(),
 				selected.openCaseCount(),
 				now);
 		activityRecorder.recordOfficerAssigned(
-				caseId,
-				selected.userId(),
-				selected.unitId(),
-				DispatchAuditReason.PROVINCE_ESCALATION_LOAD_BALANCED.name(),
-				now);
-	}
-
-	private EligibleDutyShift pickMinimumLoad(List<EligibleDutyShift> shifts) {
-		int minLoad = shifts.stream().mapToInt(EligibleDutyShift::openCaseCount).min().orElseThrow();
-		List<EligibleDutyShift> tied = shifts.stream()
-				.filter(shift -> shift.openCaseCount() == minLoad)
-				.toList();
-		return tied.get(dispatchRandom.nextInt(tied.size()));
+				caseId, selected.userId(), selected.unitId(), successReason.name(), now);
 	}
 }

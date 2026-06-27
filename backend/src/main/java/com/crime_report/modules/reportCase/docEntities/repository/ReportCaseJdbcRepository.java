@@ -34,8 +34,8 @@ public class ReportCaseJdbcRepository {
 					mapReportCaseRow(rs),
 					rs.getString("category_code"),
 					rs.getString("category_name"),
-					rs.getString("assigned_officer_username"),
-					rs.getString("assigned_unit_name"));
+					rs.getString("primary_officer_username"),
+					rs.getString("handling_unit_name"));
 
 	private static final RowMapper<ReportCaseWithCategoryRow> CITIZEN_LIST_ROW_MAPPER = (rs, rowNum) ->
 			new ReportCaseWithCategoryRow(
@@ -244,7 +244,7 @@ public class ReportCaseJdbcRepository {
 				       has_weapon, is_happening_now, has_injured_people,
 				       urgency_score, urgency_level, urgency_status,
 				       province_code, ward_code, address_text,
-				       assigned_unit_id, assigned_officer_id, version, created_at
+				       handling_unit_id, primary_officer_id, receiving_unit_id, version, created_at
 				FROM report_cases
 				WHERE id = ? AND deleted_at IS NULL
 				""",
@@ -265,7 +265,7 @@ public class ReportCaseJdbcRepository {
 				       has_weapon, is_happening_now, has_injured_people,
 				       urgency_score, urgency_level, urgency_status,
 				       province_code, ward_code, address_text,
-				       assigned_unit_id, assigned_officer_id, version, created_at
+				       handling_unit_id, primary_officer_id, receiving_unit_id, version, created_at
 				FROM report_cases
 				WHERE case_code = ? AND deleted_at IS NULL
 				""",
@@ -351,7 +351,7 @@ public class ReportCaseJdbcRepository {
 		int updated = jdbc.update(
 				"""
 				UPDATE report_cases
-				SET status = ?, assigned_unit_id = ?, assigned_officer_id = NULL, auto_assigned = FALSE,
+				SET status = ?, handling_unit_id = ?, primary_officer_id = NULL, auto_assigned = FALSE,
 				    version = version + 1, updated_at = ?
 				WHERE id = ? AND version = ? AND deleted_at IS NULL
 				""",
@@ -369,10 +369,13 @@ public class ReportCaseJdbcRepository {
 		return jdbc.update(
 				"""
 				UPDATE report_cases
-				SET assigned_officer_id = ?, assigned_unit_id = ?, auto_assigned = TRUE, updated_at = ?
-				WHERE id = ? AND assigned_officer_id IS NULL AND deleted_at IS NULL
+				SET primary_officer_id = ?, handling_unit_id = ?,
+				    receiving_unit_id = COALESCE(receiving_unit_id, ?),
+				    auto_assigned = TRUE, updated_at = ?
+				WHERE id = ? AND primary_officer_id IS NULL AND deleted_at IS NULL
 				""",
 				officerId,
+				unitId,
 				unitId,
 				Timestamp.from(Instant.now()),
 				caseId);
@@ -383,10 +386,13 @@ public class ReportCaseJdbcRepository {
 		return jdbc.update(
 				"""
 				UPDATE report_cases
-				SET assigned_officer_id = ?, assigned_unit_id = ?, auto_assigned = TRUE, updated_at = ?
+				SET primary_officer_id = ?, handling_unit_id = ?,
+				    receiving_unit_id = COALESCE(receiving_unit_id, ?),
+				    auto_assigned = TRUE, updated_at = ?
 				WHERE id = ? AND deleted_at IS NULL
 				""",
 				officerId,
+				unitId,
 				unitId,
 				Timestamp.from(Instant.now()),
 				caseId);
@@ -396,11 +402,11 @@ public class ReportCaseJdbcRepository {
 		return jdbc.update(
 				"""
 				UPDATE report_cases
-				SET assigned_officer_id = ?, assigned_unit_id = ?, auto_assigned = TRUE, updated_at = ?
+				SET primary_officer_id = ?, handling_unit_id = ?, auto_assigned = TRUE, updated_at = ?
 				WHERE id = ?
 				  AND status = ?
-				  AND assigned_officer_id IS NULL
-				  AND assigned_unit_id = ?
+				  AND primary_officer_id IS NULL
+				  AND handling_unit_id = ?
 				  AND deleted_at IS NULL
 				""",
 				officerId,
@@ -416,7 +422,7 @@ public class ReportCaseJdbcRepository {
 		int updated = jdbc.update(
 				"""
 				UPDATE report_cases
-				SET assigned_unit_id = ?, ward_code = ?, assigned_officer_id = NULL,
+				SET handling_unit_id = ?, ward_code = ?, primary_officer_id = NULL,
 				    status = ?, version = version + 1, updated_at = ?
 				WHERE id = ? AND status = ? AND deleted_at IS NULL
 				""",
@@ -544,9 +550,9 @@ public class ReportCaseJdbcRepository {
 			where.append(" AND rc.reported_at <= ?");
 			params.add(Timestamp.from(filter.reportedTo()));
 		}
-		if (filter.assignedOfficerId() != null) {
-			where.append(" AND rc.assigned_officer_id = ?");
-			params.add(filter.assignedOfficerId());
+		if (filter.primaryOfficerId() != null) {
+			where.append(" AND rc.primary_officer_id = ?");
+			params.add(filter.primaryOfficerId());
 		}
 		if (filter.searchText() != null) {
 			String pattern = "%" + filter.searchText() + "%";
@@ -605,7 +611,7 @@ public class ReportCaseJdbcRepository {
 				       rc.has_weapon, rc.is_happening_now, rc.has_injured_people,
 				       rc.urgency_score, rc.urgency_level, rc.urgency_status,
 				       rc.province_code, rc.ward_code, rc.address_text,
-				       rc.assigned_unit_id, rc.assigned_officer_id, rc.version, rc.created_at,
+				       rc.handling_unit_id, rc.primary_officer_id, rc.receiving_unit_id, rc.version, rc.created_at,
 				       cc.code AS category_code, cc.name AS category_name
 				""";
 	}
@@ -617,10 +623,10 @@ public class ReportCaseJdbcRepository {
 				       rc.has_weapon, rc.is_happening_now, rc.has_injured_people,
 				       rc.urgency_score, rc.urgency_level, rc.urgency_status,
 				       rc.province_code, rc.ward_code, rc.address_text,
-				       rc.assigned_unit_id, rc.assigned_officer_id, rc.version, rc.created_at,
+				       rc.handling_unit_id, rc.primary_officer_id, rc.receiving_unit_id, rc.version, rc.created_at,
 				       cc.code AS category_code, cc.name AS category_name,
-				       au.username AS assigned_officer_username,
-				       pu.name AS assigned_unit_name
+				       au.username AS primary_officer_username,
+				       pu.name AS handling_unit_name
 				""";
 	}
 
@@ -628,8 +634,8 @@ public class ReportCaseJdbcRepository {
 		return """
 				 FROM report_cases rc
 				 INNER JOIN crime_categories cc ON cc.id = rc.category_id
-				 LEFT JOIN users au ON au.id = rc.assigned_officer_id
-				 LEFT JOIN police_units pu ON pu.id = rc.assigned_unit_id
+				 LEFT JOIN users au ON au.id = rc.primary_officer_id
+				 LEFT JOIN police_units pu ON pu.id = rc.handling_unit_id
 				""";
 	}
 
@@ -659,8 +665,9 @@ public class ReportCaseJdbcRepository {
 				rs.getString("province_code"),
 				rs.getString("ward_code"),
 				rs.getString("address_text"),
-				rs.getObject("assigned_unit_id", UUID.class),
-				rs.getObject("assigned_officer_id", UUID.class),
+				rs.getObject("handling_unit_id", UUID.class),
+				rs.getObject("primary_officer_id", UUID.class),
+				rs.getObject("receiving_unit_id", UUID.class),
 				rs.getInt("version"),
 				toInstant(rs.getTimestamp("created_at")));
 	}

@@ -245,7 +245,7 @@ class GetInternalReportCasesIntegrationTest {
 				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
 				    province_code, ward_code, address_text,
-				    assigned_officer_id, version, created_at, updated_at
+				    primary_officer_id, version, created_at, updated_at
 				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				""",
 				caseId,

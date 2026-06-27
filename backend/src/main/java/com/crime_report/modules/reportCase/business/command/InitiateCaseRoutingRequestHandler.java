@@ -63,7 +63,7 @@ public class InitiateCaseRoutingRequestHandler {
 
 		validateForInitiate(caseRow, command.caseId());
 
-		PoliceUnitRow fromUnit = policeUnitRepository.requireById(caseRow.assignedUnitId());
+		PoliceUnitRow fromUnit = policeUnitRepository.requireById(caseRow.handlingUnitId());
 		PoliceUnitRow toUnit = policeUnitRepository.requireById(command.targetUnitId());
 		requireAllowedTarget(caseRow, fromUnit, toUnit);
 		RoutingType routingType = routingPolicy.classify(fromUnit, toUnit, caseRow);
@@ -133,7 +133,7 @@ public class InitiateCaseRoutingRequestHandler {
 
 	private void validateForInitiate(ReportCaseRow caseRow, UUID caseId) {
 		ValidationErrors.create()
-				.addIf(caseRow.assignedUnitId() == null, Errors.ROUTING_SOURCE_UNIT_REQUIRED)
+				.addIf(caseRow.handlingUnitId() == null, Errors.ROUTING_SOURCE_UNIT_REQUIRED)
 				.addIf(hasPendingRouting(caseRow, caseId), Errors.ROUTING_REQUEST_PENDING)
 				.throwIfAny();
 	}

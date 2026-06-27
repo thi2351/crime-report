@@ -7,8 +7,8 @@ public record ReportCaseWithCategoryRow(
 		ReportCaseRow reportCase,
 		String categoryCode,
 		String categoryName,
-		String assignedOfficerUsername,
-		String assignedUnitName) {
+		String primaryOfficerUsername,
+		String handlingUnitName) {
 
 	public ReportCaseWithCategoryRow(ReportCaseRow reportCase, String categoryCode, String categoryName) {
 		this(reportCase, categoryCode, categoryName, null, null);

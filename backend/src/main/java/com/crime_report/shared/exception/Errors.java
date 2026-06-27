@@ -76,14 +76,18 @@ public final class Errors {
 			new ErrorItem("status", "invalid_transition", "Invalid case status transition.");
 
 	public static final ErrorItem ASSIGNED_UNIT_REQUIRED =
-			new ErrorItem("assignedUnitId", "required", "Investigation unit is required for transfer.");
+			new ErrorItem("handlingUnitId", "required", "Investigation unit is required for transfer.");
 
 	public static final ErrorItem NO_ON_DUTY_INVESTIGATOR_AT_UNIT =
-			new ErrorItem("assignedUnitId", "no_on_duty_investigator",
+			new ErrorItem("handlingUnitId", "no_on_duty_investigator",
 					"No on-duty investigator is available at the selected unit.");
 
+	public static final ErrorItem INVESTIGATION_TARGET_NOT_ALLOWED =
+			new ErrorItem("handlingUnitId", "not_allowed",
+					"The selected unit is not a valid investigation target for this case category.");
+
 	public static final ErrorItem POLICE_UNIT_NOT_FOUND =
-			new ErrorItem("assignedUnitId", "not_found", "Police unit not found or inactive.");
+			new ErrorItem("handlingUnitId", "not_found", "Police unit not found or inactive.");
 
 	public static final ErrorItem TRANSFER_NOT_ASSIGNED_OFFICER =
 			new ErrorItem("reportCase", "forbidden", "Only the assigned officer may transfer this case.");

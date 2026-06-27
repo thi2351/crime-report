@@ -41,20 +41,13 @@ public class UnitStaffCaseAssigner {
 	public void assign(UUID caseId) {
 		var caseRow = reportCaseRepository.findById(caseId).orElse(null);
 		if (caseRow == null
-				|| caseRow.assignedUnitId() == null
-				|| caseRow.internalStatus() != InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION) {
+				|| caseRow.handlingUnitId() == null
+				|| caseRow.internalStatus() != InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION
+				|| caseRow.primaryOfficerId() != null) {
 			return;
 		}
 
-		if (caseRow.assignedOfficerId() != null) {
-			if (dispatchAuditRepository.existsByCaseIdAndReason(
-					caseId, DispatchAuditReason.UNIT_AUTO_STAFFED.name())) {
-				return;
-			}
-			return;
-		}
-
-		UUID unitId = caseRow.assignedUnitId();
+		UUID unitId = caseRow.handlingUnitId();
 		List<EligibleDutyShift> candidates = dispatchQueryRepository.findEligibleInvestigatorShifts(unitId);
 		if (candidates.isEmpty()) {
 			dispatchAuditRepository.insert(
@@ -69,9 +62,8 @@ public class UnitStaffCaseAssigner {
 			return;
 		}
 
-		EligibleDutyShift selected = pickMinimumLoad(candidates);
-		int updated = reportCaseRepository.assignUnitStaff(caseId, selected.userId(), unitId);
-		if (updated == 0) {
+		EligibleDutyShift selected = DispatchLoadBalancer.pickMinimumLoad(candidates, dispatchRandom);
+		if (reportCaseRepository.assignUnitStaff(caseId, selected.userId(), unitId) == 0) {
 			return;
 		}
 
@@ -87,13 +79,5 @@ public class UnitStaffCaseAssigner {
 				now);
 		activityRecorder.recordOfficerAssigned(
 				caseId, selected.userId(), unitId, DispatchAuditReason.UNIT_AUTO_STAFFED.name(), now);
-	}
-
-	private EligibleDutyShift pickMinimumLoad(List<EligibleDutyShift> shifts) {
-		int minLoad = shifts.stream().mapToInt(EligibleDutyShift::openCaseCount).min().orElseThrow();
-		List<EligibleDutyShift> tied = shifts.stream()
-				.filter(shift -> shift.openCaseCount() == minLoad)
-				.toList();
-		return tied.get(dispatchRandom.nextInt(tied.size()));
 	}
 }

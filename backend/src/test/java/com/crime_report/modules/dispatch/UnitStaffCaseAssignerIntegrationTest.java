@@ -64,7 +64,7 @@ class UnitStaffCaseAssignerIntegrationTest {
 		unitStaffCaseAssigner.assign(caseId);
 
 		UUID officerId = jdbc.queryForObject(
-				"SELECT assigned_officer_id FROM report_cases WHERE id = ?", UUID.class, caseId);
+				"SELECT primary_officer_id FROM report_cases WHERE id = ?", UUID.class, caseId);
 		String reason = jdbc.queryForObject(
 				"SELECT reason FROM case_dispatch_audits WHERE case_id = ? ORDER BY created_at DESC LIMIT 1",
 				String.class,
@@ -97,7 +97,7 @@ class UnitStaffCaseAssignerIntegrationTest {
 		unitStaffCaseAssigner.assign(caseId);
 
 		UUID officerId = jdbc.queryForObject(
-				"SELECT assigned_officer_id FROM report_cases WHERE id = ?", UUID.class, caseId);
+				"SELECT primary_officer_id FROM report_cases WHERE id = ?", UUID.class, caseId);
 		String reason = jdbc.queryForObject(
 				"SELECT reason FROM case_dispatch_audits WHERE case_id = ? ORDER BY created_at DESC LIMIT 1",
 				String.class,
@@ -115,7 +115,7 @@ class UnitStaffCaseAssignerIntegrationTest {
 		unitStaffCaseAssigner.assign(caseId);
 
 		UUID officerId = jdbc.queryForObject(
-				"SELECT assigned_officer_id FROM report_cases WHERE id = ?", UUID.class, caseId);
+				"SELECT primary_officer_id FROM report_cases WHERE id = ?", UUID.class, caseId);
 		String reason = jdbc.queryForObject(
 				"SELECT reason FROM case_dispatch_audits WHERE case_id = ? ORDER BY created_at DESC LIMIT 1",
 				String.class,
@@ -198,7 +198,7 @@ class UnitStaffCaseAssignerIntegrationTest {
 		unitStaffCaseAssigner.assign(caseId);
 
 		UUID officerId = jdbc.queryForObject(
-				"SELECT assigned_officer_id FROM report_cases WHERE id = ?", UUID.class, caseId);
+				"SELECT primary_officer_id FROM report_cases WHERE id = ?", UUID.class, caseId);
 
 		assertThat(officerId).isEqualTo(secondSocialInvestigatorId);
 		assertThat(officerId).isNotEqualTo(INVESTIGATOR_BANCO_SOCIAL);
@@ -211,12 +211,12 @@ class UnitStaffCaseAssignerIntegrationTest {
 
 		unitStaffCaseAssigner.assign(caseId);
 		UUID firstOfficer = jdbc.queryForObject(
-				"SELECT assigned_officer_id FROM report_cases WHERE id = ?", UUID.class, caseId);
+				"SELECT primary_officer_id FROM report_cases WHERE id = ?", UUID.class, caseId);
 
 		unitStaffCaseAssigner.assign(caseId);
 
 		assertThat(jdbc.queryForObject(
-				"SELECT assigned_officer_id FROM report_cases WHERE id = ?", UUID.class, caseId))
+				"SELECT primary_officer_id FROM report_cases WHERE id = ?", UUID.class, caseId))
 				.isEqualTo(firstOfficer);
 		assertThat(jdbc.queryForObject(
 				"""
@@ -236,7 +236,7 @@ class UnitStaffCaseAssignerIntegrationTest {
 		unitStaffCaseAssigner.assign(caseId);
 
 		UUID assignedOfficerId = jdbc.queryForObject(
-				"SELECT assigned_officer_id FROM report_cases WHERE id = ?", UUID.class, caseId);
+				"SELECT primary_officer_id FROM report_cases WHERE id = ?", UUID.class, caseId);
 		String username = jdbc.queryForObject(
 				"SELECT username FROM users WHERE id = ?", String.class, assignedOfficerId);
 
@@ -246,7 +246,7 @@ class UnitStaffCaseAssignerIntegrationTest {
 		var page = listHandler.handle(query);
 
 		assertThat(page.content()).extracting(r -> r.caseCode()).contains("RC-STAFF-QUEUE");
-		assertThat(page.content().get(0).assignedOfficerId()).isEqualTo(assignedOfficerId);
+		assertThat(page.content().get(0).primaryOfficerId()).isEqualTo(assignedOfficerId);
 	}
 
 	private void authenticate(String username) {
@@ -272,8 +272,8 @@ class UnitStaffCaseAssignerIntegrationTest {
 				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
 				    province_code, ward_code, address_text,
-				    assigned_unit_id, assigned_officer_id, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				    handling_unit_id, primary_officer_id, receiving_unit_id, version, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
@@ -293,6 +293,7 @@ class UnitStaffCaseAssignerIntegrationTest {
 				"Test address",
 				unitId,
 				assignedOfficerId,
+				unitId,
 				1,
 				Timestamp.from(reportedAt),
 				Timestamp.from(reportedAt));

@@ -87,10 +87,11 @@ class GetInternalReportCaseDetailIntegrationTest {
 		assertThat(detail.categoryCode()).isEqualTo("SOCIAL_ORDER");
 		assertThat(detail.urgencyLevel()).isEqualTo("MEDIUM");
 		assertThat(detail.location().wardCode()).isEqualTo("7948");
-		assertThat(detail.assignedUnitId()).isEqualTo(assignedUnitId);
-		assertThat(detail.assignedOfficerId()).isEqualTo(OFFICER_DEMO_ID);
-		assertThat(detail.assignedOfficerUsername()).isEqualTo("officer.demo");
-		assertThat(detail.assignedUnitName()).isEqualTo("CAP Phường Bến Thành");
+		assertThat(detail.handlingUnitId()).isEqualTo(assignedUnitId);
+		assertThat(detail.primaryOfficerId()).isEqualTo(OFFICER_DEMO_ID);
+		assertThat(detail.primaryOfficerUsername()).isEqualTo("officer.demo");
+		assertThat(detail.handlingUnitName()).isEqualTo("CAP Phường Bến Thành");
+		assertThat(detail.receivingUnitId()).isEqualTo(assignedUnitId);
 		assertThat(detail.version()).isEqualTo(1);
 		assertThat(detail.activityLog()).hasSize(2);
 		assertThat(detail.activityLog().get(1).details()).anySatisfy(item -> {
@@ -229,8 +230,8 @@ class GetInternalReportCaseDetailIntegrationTest {
 				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
 				    province_code, ward_code, address_text,
-				    assigned_unit_id, assigned_officer_id, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				    handling_unit_id, primary_officer_id, receiving_unit_id, version, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
@@ -250,6 +251,7 @@ class GetInternalReportCaseDetailIntegrationTest {
 				"Test address",
 				assignedUnitId,
 				assignedOfficerId,
+				assignedUnitId,
 				1,
 				Timestamp.from(reportedAt),
 				Timestamp.from(reportedAt));

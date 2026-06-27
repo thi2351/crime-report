@@ -203,7 +203,7 @@ class CaseRoutingRequestIntegrationTest {
 				"""
 				SELECT COUNT(*) FROM report_cases rc
 				WHERE rc.id = ?
-				  AND rc.assigned_officer_id = ?
+				  AND rc.primary_officer_id = ?
 				""",
 				Long.class,
 				caseId,
@@ -223,8 +223,8 @@ class CaseRoutingRequestIntegrationTest {
 				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
 				    province_code, ward_code, address_text,
-				    assigned_unit_id, assigned_officer_id, auto_assigned, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				    handling_unit_id, primary_officer_id, receiving_unit_id, auto_assigned, version, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				"RC-ROUTE-INV",
@@ -244,6 +244,7 @@ class CaseRoutingRequestIntegrationTest {
 				"Test",
 				UNIT_W7948,
 				investigatorId,
+				UNIT_W7948,
 				false,
 				1,
 				Timestamp.from(now),
@@ -273,8 +274,8 @@ class CaseRoutingRequestIntegrationTest {
 				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
 				    province_code, ward_code, address_text,
-				    assigned_unit_id, assigned_officer_id, auto_assigned, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				    handling_unit_id, primary_officer_id, receiving_unit_id, auto_assigned, version, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				"RC-ROUTE-INV-ACCEPT",
@@ -294,6 +295,7 @@ class CaseRoutingRequestIntegrationTest {
 				"Test",
 				UNIT_W7948,
 				investigatorId,
+				UNIT_W7948,
 				false,
 				1,
 				Timestamp.from(now),
@@ -334,8 +336,8 @@ class CaseRoutingRequestIntegrationTest {
 				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
 				    province_code, ward_code, address_text,
-				    assigned_unit_id, assigned_officer_id, auto_assigned, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				    handling_unit_id, primary_officer_id, receiving_unit_id, auto_assigned, version, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
@@ -355,6 +357,7 @@ class CaseRoutingRequestIntegrationTest {
 				"Test",
 				ward.equals("7948") ? UNIT_W7948 : UNIT_W524,
 				officerId,
+				ward.equals("7948") ? UNIT_W7948 : UNIT_W524,
 				false,
 				version,
 				Timestamp.from(now),
@@ -378,12 +381,12 @@ class CaseRoutingRequestIntegrationTest {
 
 	private UUID loadAssignedUnitId(UUID caseId) {
 		return jdbc.queryForObject(
-				"SELECT assigned_unit_id FROM report_cases WHERE id = ?", UUID.class, caseId);
+				"SELECT handling_unit_id FROM report_cases WHERE id = ?", UUID.class, caseId);
 	}
 
 	private UUID loadOfficerId(UUID caseId) {
 		return jdbc.queryForObject(
-				"SELECT assigned_officer_id FROM report_cases WHERE id = ?", UUID.class, caseId);
+				"SELECT primary_officer_id FROM report_cases WHERE id = ?", UUID.class, caseId);
 	}
 
 	private String loadCaseStatus(UUID caseId) {

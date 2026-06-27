@@ -17,8 +17,9 @@ CREATE TABLE IF NOT EXISTS report_cases (
     ward_code VARCHAR(50),
     address_text VARCHAR(1000),
     reporter_identity_id UUID,
-    assigned_unit_id UUID,
-    assigned_officer_id UUID,
+    handling_unit_id UUID,
+    primary_officer_id UUID,
+    receiving_unit_id UUID,
     auto_assigned BOOLEAN NOT NULL DEFAULT FALSE,
     version INTEGER NOT NULL DEFAULT 1,
     created_at TIMESTAMP NOT NULL,
@@ -56,6 +57,8 @@ CREATE TABLE IF NOT EXISTS police_units (
     code VARCHAR(100) NOT NULL UNIQUE,
     name VARCHAR(255) NOT NULL,
     unit_type VARCHAR(50) NOT NULL,
+    unit_level VARCHAR(50) NOT NULL,
+    parent_unit_id UUID,
     province_code VARCHAR(50) NOT NULL,
     district_code VARCHAR(50),
     ward_code VARCHAR(50),
@@ -65,6 +68,15 @@ CREATE TABLE IF NOT EXISTS police_units (
     created_at TIMESTAMP NOT NULL,
     updated_at TIMESTAMP NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS police_unit_crime_categories (
+    unit_id UUID NOT NULL,
+    category_id UUID NOT NULL,
+    PRIMARY KEY (unit_id, category_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_police_unit_crime_categories_category
+    ON police_unit_crime_categories (category_id);
 
 CREATE TABLE IF NOT EXISTS duty_shifts (
     id UUID PRIMARY KEY,

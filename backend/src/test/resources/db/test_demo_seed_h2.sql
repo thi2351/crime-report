@@ -17,10 +17,10 @@ INSERT INTO officer_jurisdictions (id, user_id, scope_level, province_code, ward
      'WARD', '12', '7948', CURRENT_TIMESTAMP);
 
 -- Police units (H2-compatible — no PostGIS)
-INSERT INTO police_units (id, code, name, unit_type, province_code, ward_code, latitude, longitude, is_active, created_at, updated_at) VALUES
-    ('f0000001-0000-4000-8000-000000000001', 'UNIT-W7948', 'CAP Phường Bến Thành', 'WARD_POLICE',
+INSERT INTO police_units (id, code, name, unit_type, unit_level, parent_unit_id, province_code, ward_code, latitude, longitude, is_active, created_at, updated_at) VALUES
+    ('f0000001-0000-4000-8000-000000000001', 'UNIT-W7948', 'CAP Phường Bến Thành', 'GENERAL_POLICE', 'WARD', NULL,
      '12', '7948', 10.7720, 106.6979, TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-    ('f0000001-0000-4000-8000-000000000002', 'UNIT-P12', 'CATP TP.HCM', 'PROVINCIAL_POLICE',
+    ('f0000001-0000-4000-8000-000000000002', 'UNIT-P12', 'CATP TP.HCM', 'GENERAL_POLICE', 'PROVINCE', NULL,
      '12', NULL, 10.7769, 106.6600, TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
 
 -- Link existing officer.demo jurisdiction to ward unit
@@ -74,10 +74,10 @@ INSERT INTO user_roles (user_id, role_id) VALUES
 
 -- Story 8.1 H2 mirror: extra ward units + duty_shifts + officer.demo2 (fixes H2 V4 drift)
 
-INSERT INTO police_units (id, code, name, unit_type, province_code, ward_code, latitude, longitude, is_active, created_at, updated_at) VALUES
-    ('f0000001-0000-4000-8000-000000000003', 'UNIT-W2572', 'CAP Phường Bàn Cờ', 'WARD_POLICE',
+INSERT INTO police_units (id, code, name, unit_type, unit_level, parent_unit_id, province_code, ward_code, latitude, longitude, is_active, created_at, updated_at) VALUES
+    ('f0000001-0000-4000-8000-000000000003', 'UNIT-W2572', 'CAP Phường Bàn Cờ', 'GENERAL_POLICE', 'WARD', NULL,
      '12', '2572', 10.7750, 106.6880, TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-    ('f0000001-0000-4000-8000-000000000004', 'UNIT-W7692', 'CAP Phường Sài Gòn', 'WARD_POLICE',
+    ('f0000001-0000-4000-8000-000000000004', 'UNIT-W7692', 'CAP Phường Sài Gòn', 'GENERAL_POLICE', 'WARD', NULL,
      '12', '7692', 10.7780, 106.6950, TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
 
 -- officer.demo2 + jurisdictions (PostgreSQL V4 uses b005; H2 V4 uses b005 for commander.province.demo)
@@ -158,8 +158,8 @@ INSERT INTO duty_shifts (
 
 -- Story 10.12 H2 mirror: ward 524 demo officer for routing tests
 
-INSERT INTO police_units (id, code, name, unit_type, province_code, ward_code, latitude, longitude, is_active, created_at, updated_at) VALUES
-    ('f0000001-0000-4000-8000-000000000005', 'UNIT-W524', 'CAP Phường Xóm Chiếu', 'WARD_POLICE',
+INSERT INTO police_units (id, code, name, unit_type, unit_level, parent_unit_id, province_code, ward_code, latitude, longitude, is_active, created_at, updated_at) VALUES
+    ('f0000001-0000-4000-8000-000000000005', 'UNIT-W524', 'CAP Phường Xóm Chiếu', 'GENERAL_POLICE', 'WARD', NULL,
      '12', '524', 10.7620, 106.7050, TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
 
 INSERT INTO users (id, username, email, password_hash, account_type, is_active, created_at, updated_at) VALUES
@@ -354,3 +354,36 @@ INSERT INTO duty_shifts (
 
 UPDATE users SET full_name = 'Phạm Văn CATP' WHERE username = 'officer.p12';
 
+-- Story 11.2: specialized investigation units + crime category links + ward hierarchy
+
+INSERT INTO police_units (id, code, name, unit_type, unit_level, parent_unit_id, province_code, ward_code, latitude, longitude, is_active, created_at, updated_at) VALUES
+    ('f0000001-0000-4000-8000-000000000006', 'UNIT-PA05', 'PA05 — Phòng ANM TT', 'INVESTIGATION_OFFICE', 'PROVINCE', 'f0000001-0000-4000-8000-000000000002',
+     '12', NULL, 10.7770, 106.6650, TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+    ('f0000001-0000-4000-8000-000000000007', 'UNIT-CID-P12', 'PC-CĐT TP.HCM', 'INVESTIGATION_OFFICE', 'PROVINCE', 'f0000001-0000-4000-8000-000000000002',
+     '12', NULL, 10.7780, 106.6620, TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
+
+INSERT INTO police_unit_crime_categories (unit_id, category_id) VALUES
+    ('f0000001-0000-4000-8000-000000000006', 'e0000001-0000-4000-8000-000000000004'),
+    ('f0000001-0000-4000-8000-000000000007', 'e0000001-0000-4000-8000-000000000002'),
+    ('f0000001-0000-4000-8000-000000000007', 'e0000001-0000-4000-8000-000000000003');
+
+INSERT INTO duty_shifts (
+    id, user_id, unit_id, role_on_duty, province_code, ward_code,
+    starts_at, ends_at, created_at
+) VALUES
+    ('e0000001-0000-4000-8000-000000000020',
+     'b0000001-0000-4000-8000-000000000018',
+     'f0000001-0000-4000-8000-000000000006',
+     'INVESTIGATOR', '12', NULL,
+     TIMESTAMP WITH TIME ZONE '2026-01-01 00:00:00+00', TIMESTAMP WITH TIME ZONE '2027-01-01 00:00:00+00', CURRENT_TIMESTAMP),
+    ('e0000001-0000-4000-8000-000000000021',
+     'b0000001-0000-4000-8000-000000000017',
+     'f0000001-0000-4000-8000-000000000007',
+     'INVESTIGATOR', '12', NULL,
+     TIMESTAMP WITH TIME ZONE '2026-01-01 00:00:00+00', TIMESTAMP WITH TIME ZONE '2027-01-01 00:00:00+00', CURRENT_TIMESTAMP);
+
+UPDATE police_units
+SET parent_unit_id = 'f0000001-0000-4000-8000-000000000002'
+WHERE unit_level = 'WARD'
+  AND province_code = '12'
+  AND parent_unit_id IS NULL;

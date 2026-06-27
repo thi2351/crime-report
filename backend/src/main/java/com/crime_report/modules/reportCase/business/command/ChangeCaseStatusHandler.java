@@ -19,6 +19,7 @@ import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.modules.reportCase.domain.ReportCaseRow;
 import com.crime_report.modules.reportCase.service.CaseActivityRecorder;
 import com.crime_report.modules.reportCase.service.PostTransferUnitStaffEnqueuer;
+import com.crime_report.modules.reportCase.service.TransferTargetResolver;
 import com.crime_report.shared.exception.Errors;
 
 @Service
@@ -30,6 +31,7 @@ public class ChangeCaseStatusHandler {
 	private final CurrentUserService currentUserService;
 	private final CaseAccessPolicy caseAccessPolicy;
 	private final DispatchQueryRepository dispatchQueryRepository;
+	private final TransferTargetResolver transferTargetResolver;
 	private final CaseActivityRecorder activityRecorder;
 
 	public ChangeCaseStatusHandler(
@@ -39,6 +41,7 @@ public class ChangeCaseStatusHandler {
 			CurrentUserService currentUserService,
 			CaseAccessPolicy caseAccessPolicy,
 			DispatchQueryRepository dispatchQueryRepository,
+			TransferTargetResolver transferTargetResolver,
 			CaseActivityRecorder activityRecorder) {
 		this.reportCaseRepository = reportCaseRepository;
 		this.policeUnitRepository = policeUnitRepository;
@@ -46,6 +49,7 @@ public class ChangeCaseStatusHandler {
 		this.currentUserService = currentUserService;
 		this.caseAccessPolicy = caseAccessPolicy;
 		this.dispatchQueryRepository = dispatchQueryRepository;
+		this.transferTargetResolver = transferTargetResolver;
 		this.activityRecorder = activityRecorder;
 	}
 
@@ -78,12 +82,18 @@ public class ChangeCaseStatusHandler {
 	private void handleTransferToInvestigation(
 			CurrentUser user, ReportCaseRow caseRow, ChangeCaseStatusCommand command) {
 		caseAccessPolicy.requireAssignedOfficerForTransfer(user, caseRow);
-		if (command.assignedUnitId() == null) {
+		if (command.handlingUnitId() == null) {
 			throw Errors.badRequest(Errors.ASSIGNED_UNIT_REQUIRED);
 		}
-		policeUnitRepository.requireActive(command.assignedUnitId());
+		policeUnitRepository.requireActive(command.handlingUnitId());
 
-		if (dispatchQueryRepository.findEligibleInvestigatorShifts(command.assignedUnitId()).isEmpty()) {
+		boolean allowedTarget = transferTargetResolver.findInvestigationTargets(caseRow).stream()
+				.anyMatch(unit -> unit.id().equals(command.handlingUnitId()));
+		if (!allowedTarget) {
+			throw Errors.badRequest(Errors.INVESTIGATION_TARGET_NOT_ALLOWED);
+		}
+
+		if (dispatchQueryRepository.findEligibleInvestigatorShifts(command.handlingUnitId()).isEmpty()) {
 			throw Errors.badRequest(Errors.NO_ON_DUTY_INVESTIGATOR_AT_UNIT);
 		}
 
@@ -91,11 +101,11 @@ public class ChangeCaseStatusHandler {
 		CaseStatusTransition.validateOrBadRequest(fromStatus, command.toStatus());
 
 		reportCaseRepository.transferToInvestigation(
-				command.caseId(), command.assignedUnitId(), command.version());
+				command.caseId(), command.handlingUnitId(), command.version());
 		Instant now = Instant.now();
 		recordStatusChange(user, command, fromStatus);
 		activityRecorder.recordInvestigationHandoff(
-				command.caseId(), user, command.assignedUnitId(), command.reason(), now);
+				command.caseId(), user, command.handlingUnitId(), command.reason(), now);
 		postTransferUnitStaffEnqueuer.enqueueAfterCommit(command.caseId());
 	}
 

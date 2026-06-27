@@ -222,7 +222,7 @@ class ConfirmInternalEvidenceUploadIntegrationTest {
 		jdbc.update(
 				"""
 				UPDATE report_cases
-				SET status = ?, assigned_officer_id = ?, assigned_unit_id = ?
+				SET status = ?, primary_officer_id = ?, handling_unit_id = ?
 				WHERE id = ?
 				""",
 				InternalCaseStatus.VERIFYING.name(),
@@ -278,8 +278,8 @@ class ConfirmInternalEvidenceUploadIntegrationTest {
 				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
 				    province_code, ward_code, address_text,
-				    assigned_unit_id, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				    handling_unit_id, receiving_unit_id, version, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
@@ -297,6 +297,7 @@ class ConfirmInternalEvidenceUploadIntegrationTest {
 				"12",
 				"7948",
 				"123 Demo Street",
+				WARD_UNIT_ID,
 				WARD_UNIT_ID,
 				1,
 				Timestamp.from(now),

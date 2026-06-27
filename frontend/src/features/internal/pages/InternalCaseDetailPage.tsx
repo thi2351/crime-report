@@ -52,7 +52,7 @@ const COPY = {
   transferError: 'Không thể chuyển vụ việc. Thử lại.',
   transferNoInvestigatorAtUnit: 'Đơn vị đã chọn không có điều tra viên trực.',
   transferNoUnitsAvailable:
-    'Không có đơn vị nào trong tỉnh có điều tra viên trực — không thể chuyển sang điều tra lúc này.',
+    'Không có đơn vị điều tra chuyên trách cho danh mục này trong tỉnh.',
   transferNotAssigned: 'Chỉ cán bộ được gán mới có thể chuyển vụ việc này.',
   transferWrongOfficer:
     'Vụ việc đang gán cho {officer}.',
@@ -153,15 +153,15 @@ function InternalEvidenceViewRow({ item }: { item: InternalEvidenceItem }) {
 }
 
 function canUploadEvidence(detail: InternalCaseDetail, currentUserId: string | null): boolean {
-  if (!currentUserId || !detail.assignedOfficerId) return false;
-  if (detail.assignedOfficerId !== currentUserId) return false;
+  if (!currentUserId || !detail.primaryOfficerId) return false;
+  if (detail.primaryOfficerId !== currentUserId) return false;
   if (detail.status !== 'NEW' && detail.status !== 'VERIFYING') return false;
   return getStoredUser()?.permissions?.includes('evidence:upload_assigned') ?? false;
 }
 
 function canTransferToInvestigation(detail: InternalCaseDetail, currentUserId: string | null): boolean {
-  if (!currentUserId || !detail.assignedOfficerId) return false;
-  if (detail.assignedOfficerId !== currentUserId) return false;
+  if (!currentUserId || !detail.primaryOfficerId) return false;
+  if (detail.primaryOfficerId !== currentUserId) return false;
   if (detail.status !== 'VERIFYING') return false;
   return getStoredUser()?.permissions?.includes('report_case:change_status') ?? false;
 }
@@ -173,19 +173,19 @@ function transferBlockedHint(detail: InternalCaseDetail, currentUserId: string |
   if (detail.status !== 'VERIFYING') {
     return null;
   }
-  if (!detail.assignedOfficerId || !currentUserId) {
+  if (!detail.primaryOfficerId || !currentUserId) {
     return null;
   }
-  if (detail.assignedOfficerId !== currentUserId) {
-    const officer = detail.assignedOfficerUsername ?? 'cán bộ được gán';
+  if (detail.primaryOfficerId !== currentUserId) {
+    const officer = detail.primaryOfficerUsername ?? 'cán bộ được gán';
     return COPY.transferWrongOfficer.replace('{officer}', officer);
   }
   return null;
 }
 
 function canAdjustRouting(detail: InternalCaseDetail, currentUserId: string | null): boolean {
-  if (!currentUserId || !detail.assignedOfficerId) return false;
-  if (detail.assignedOfficerId !== currentUserId) return false;
+  if (!currentUserId || !detail.primaryOfficerId) return false;
+  if (detail.primaryOfficerId !== currentUserId) return false;
   if (detail.status === 'WAITING_FOR_TRANSFER') return false;
   if (detail.status !== 'VERIFYING' && detail.status !== 'TRANSFERRED_TO_INVESTIGATION') return false;
   return getStoredUser()?.permissions?.includes('report_case:reroute') ?? false;
@@ -380,7 +380,7 @@ function TransferToInvestigationPanel({
     try {
       await changeInternalCaseStatus(caseId, {
         toStatus: 'TRANSFERRED_TO_INVESTIGATION',
-        assignedUnitId: selectedUnitId,
+        handlingUnitId: selectedUnitId,
         reason: 'Chuyển sang điều tra',
         version: detail.version,
       });
@@ -632,9 +632,9 @@ export function InternalCaseDetailPage() {
   }
 
   const assignment = formatCaseAssignment(
-    detail.assignedOfficerId,
-    detail.assignedOfficerUsername,
-    detail.assignedUnitName,
+    detail.primaryOfficerId,
+    detail.primaryOfficerUsername,
+    detail.handlingUnitName,
     currentUserId,
   );
   const transferHint = transferBlockedHint(detail, currentUserId);
@@ -746,14 +746,14 @@ export function InternalCaseDetailPage() {
               <>
                 <div className="mb-2.5 flex items-center gap-2">
                   <UserAvatar
-                    name={detail.assignedOfficerUsername ?? assignment.officerLabel ?? '?'}
+                    name={detail.primaryOfficerUsername ?? assignment.officerLabel ?? '?'}
                     size="md"
                   />
                   <div>
                     <p className="text-[13px] font-semibold">{assignment.officerLabel}</p>
-                    {detail.assignedOfficerUsername && (
+                    {detail.primaryOfficerUsername && (
                       <p className="text-[11px] text-muted-foreground">
-                        {detail.assignedOfficerUsername}
+                        {detail.primaryOfficerUsername}
                       </p>
                     )}
                   </div>

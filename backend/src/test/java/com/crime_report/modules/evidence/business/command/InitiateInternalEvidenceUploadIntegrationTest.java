@@ -99,8 +99,8 @@ class InitiateInternalEvidenceUploadIntegrationTest {
 				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
 				    province_code, ward_code, address_text,
-				    assigned_unit_id, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				    handling_unit_id, receiving_unit_id, version, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
@@ -118,6 +118,7 @@ class InitiateInternalEvidenceUploadIntegrationTest {
 				"12",
 				"7948",
 				"123 Demo Street",
+				WARD_UNIT_ID,
 				WARD_UNIT_ID,
 				1,
 				Timestamp.from(now),

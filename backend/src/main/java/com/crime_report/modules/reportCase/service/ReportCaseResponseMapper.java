@@ -79,10 +79,10 @@ public class ReportCaseResponseMapper {
 				reportCase.hasWeapon(),
 				reportCase.isHappeningNow(),
 				reportCase.hasInjuredPeople(),
-				reportCase.assignedUnitId(),
-				reportCase.assignedOfficerId(),
-				row.assignedOfficerUsername(),
-				row.assignedUnitName());
+				reportCase.handlingUnitId(),
+				reportCase.primaryOfficerId(),
+				row.primaryOfficerUsername(),
+				row.handlingUnitName());
 	}
 
 	public InternalReportCaseDetailResponse toInternalDetail(
@@ -107,10 +107,11 @@ public class ReportCaseResponseMapper {
 				reportCase.urgencyLevel(),
 				reportCase.urgencyStatus(),
 				toLocation(reportCase),
-				reportCase.assignedUnitId(),
-				reportCase.assignedOfficerId(),
-				row.assignedOfficerUsername(),
-				row.assignedUnitName(),
+				reportCase.handlingUnitId(),
+				reportCase.primaryOfficerId(),
+				reportCase.receivingUnitId(),
+				row.primaryOfficerUsername(),
+				row.handlingUnitName(),
 				reportCase.version(),
 				evidenceSummary,
 				activityLog,

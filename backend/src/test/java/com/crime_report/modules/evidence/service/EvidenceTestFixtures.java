@@ -32,6 +32,7 @@ final class EvidenceTestFixtures {
 				"addr",
 				null,
 				null,
+				null,
 				1,
 				now);
 	}
@@ -57,6 +58,7 @@ final class EvidenceTestFixtures {
 				"addr",
 				unitId,
 				officerId,
+				unitId,
 				1,
 				now);
 	}

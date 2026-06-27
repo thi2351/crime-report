@@ -6,10 +6,8 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
 import java.sql.SQLException;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 import java.util.UUID;
 
 @Repository
@@ -22,7 +20,7 @@ public class DispatchQueryRepository {
 			rs.getInt("open_count"));
 
 	private static final String OPEN_CASE_LOAD_PREDICATE = """
-		    WHERE rc.assigned_officer_id = ds.user_id
+		    WHERE rc.primary_officer_id = ds.user_id
 		      AND rc.province_code = ds.province_code
 		      AND rc.ward_code = ds.ward_code
 		      AND rc.status IN ('NEW', 'VERIFYING')
@@ -30,7 +28,7 @@ public class DispatchQueryRepository {
 		""";
 
 	private static final String OPEN_CASE_LOAD_PROVINCE_PREDICATE = """
-		    WHERE rc.assigned_officer_id = ds.user_id
+		    WHERE rc.primary_officer_id = ds.user_id
 		      AND rc.province_code = ds.province_code
 		      AND rc.status IN ('NEW', 'VERIFYING')
 		      AND rc.deleted_at IS NULL
@@ -53,8 +51,8 @@ public class DispatchQueryRepository {
 		""";
 
 	private static final String INVESTIGATION_OPEN_CASE_LOAD_PREDICATE = """
-		    WHERE rc.assigned_officer_id = ds.user_id
-		      AND rc.assigned_unit_id = ds.unit_id
+		    WHERE rc.primary_officer_id = ds.user_id
+		      AND rc.handling_unit_id = ds.unit_id
 		      AND rc.status = 'TRANSFERRED_TO_INVESTIGATION'
 		      AND rc.deleted_at IS NULL
 		""";
@@ -93,24 +91,6 @@ public class DispatchQueryRepository {
 			return findEligibleInvestigatorShiftsH2(unitId, ELIGIBLE_INVESTIGATOR_SHIFT_PREDICATE, unitId);
 		}
 		return findEligibleInvestigatorShiftsPostgres(unitId, ELIGIBLE_INVESTIGATOR_SHIFT_PREDICATE, unitId);
-	}
-
-	/** Unit IDs in {@code provinceCode} that currently have at least one on-duty investigator. */
-	public Set<UUID> findUnitIdsWithOnDutyInvestigators(String provinceCode) {
-		List<UUID> ids = jdbc.query(
-				"""
-				SELECT DISTINCT ds.unit_id
-				FROM duty_shifts ds
-				INNER JOIN police_units pu ON pu.id = ds.unit_id
-				WHERE pu.province_code = ?
-				  AND pu.is_active = TRUE
-				  AND ds.role_on_duty = 'INVESTIGATOR'
-				  AND ds.starts_at <= CURRENT_TIMESTAMP
-				  AND CURRENT_TIMESTAMP < ds.ends_at
-				""",
-				(rs, rowNum) -> rs.getObject("unit_id", UUID.class),
-				provinceCode);
-		return new HashSet<>(ids);
 	}
 
 	private List<EligibleDutyShift> findEligibleInvestigatorShiftsPostgres(

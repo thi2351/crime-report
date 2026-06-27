@@ -112,7 +112,7 @@ class GetInternalReportCasesDispatchIntegrationTest {
 				.anySatisfy(row -> {
 					assertThat(row.id()).isEqualTo(caseId);
 					assertThat(row.status()).isEqualTo(InternalCaseStatus.NEW.name());
-					assertThat(row.assignedOfficerId()).isEqualTo(OFFICER_DEMO_ID);
+					assertThat(row.primaryOfficerId()).isEqualTo(OFFICER_DEMO_ID);
 				});
 	}
 

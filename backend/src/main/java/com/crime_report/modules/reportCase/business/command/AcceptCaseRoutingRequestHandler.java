@@ -118,7 +118,7 @@ public class AcceptCaseRoutingRequestHandler {
 				request.routingType(),
 				request.fromUnitId(),
 				request.toUnitId(),
-				updatedCase.assignedOfficerId(),
+				updatedCase.primaryOfficerId(),
 				now);
 		if (statusAfterAccept != InternalCaseStatus.WAITING_FOR_TRANSFER) {
 			activityRecorder.recordStatusChangedByOfficer(

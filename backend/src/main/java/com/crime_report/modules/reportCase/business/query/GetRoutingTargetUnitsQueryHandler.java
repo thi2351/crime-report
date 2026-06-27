@@ -15,6 +15,8 @@ import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.modules.reportCase.domain.PoliceUnitRow;
 import com.crime_report.modules.reportCase.domain.ReportCaseRow;
 import com.crime_report.modules.reportCase.service.CaseRoutingPolicy;
+import com.crime_report.modules.reportCase.service.TransferTargetResolver;
+import com.crime_report.modules.reportCase.webModels.PoliceUnitSummaryResponse;
 import com.crime_report.modules.reportCase.webModels.RoutingTargetOptionResponse;
 import com.crime_report.modules.reportCase.webModels.RoutingTargetUnitsResponse;
 import com.crime_report.shared.exception.Errors;
@@ -29,6 +31,7 @@ public class GetRoutingTargetUnitsQueryHandler {
 	private final CurrentUserService currentUserService;
 	private final CaseAccessPolicy caseAccessPolicy;
 	private final CaseRoutingPolicy routingPolicy;
+	private final TransferTargetResolver transferTargetResolver;
 
 	public GetRoutingTargetUnitsQueryHandler(
 			ReportCaseJdbcRepository reportCaseRepository,
@@ -36,13 +39,15 @@ public class GetRoutingTargetUnitsQueryHandler {
 			PoliceUnitJdbcRepository policeUnitRepository,
 			CurrentUserService currentUserService,
 			CaseAccessPolicy caseAccessPolicy,
-			CaseRoutingPolicy routingPolicy) {
+			CaseRoutingPolicy routingPolicy,
+			TransferTargetResolver transferTargetResolver) {
 		this.reportCaseRepository = reportCaseRepository;
 		this.routingRequestRepository = routingRequestRepository;
 		this.policeUnitRepository = policeUnitRepository;
 		this.currentUserService = currentUserService;
 		this.caseAccessPolicy = caseAccessPolicy;
 		this.routingPolicy = routingPolicy;
+		this.transferTargetResolver = transferTargetResolver;
 	}
 
 	@Transactional(readOnly = true)
@@ -53,7 +58,7 @@ public class GetRoutingTargetUnitsQueryHandler {
 
 		validateCanListTargets(caseRow, caseId);
 
-		PoliceUnitRow fromUnit = policeUnitRepository.requireById(caseRow.assignedUnitId());
+		PoliceUnitRow fromUnit = policeUnitRepository.requireById(caseRow.handlingUnitId());
 		var wardTargets = policeUnitRepository.listWardTransferTargets(caseRow.provinceCode(), fromUnit.id());
 		var provincialUnit = policeUnitRepository.findProvincialUnit(caseRow.provinceCode()).orElse(null);
 
@@ -63,12 +68,18 @@ public class GetRoutingTargetUnitsQueryHandler {
 				.map(target -> RoutingTargetOptionResponse.from(target.unit(), target.routingType()))
 				.toList();
 
-		return new RoutingTargetUnitsResponse(targets);
+		List<PoliceUnitSummaryResponse> recommendedInvestigationUnits = transferTargetResolver
+				.findInvestigationTargets(caseRow)
+				.stream()
+				.map(PoliceUnitSummaryResponse::from)
+				.toList();
+
+		return new RoutingTargetUnitsResponse(targets, recommendedInvestigationUnits);
 	}
 
 	private void validateCanListTargets(ReportCaseRow caseRow, UUID caseId) {
 		ValidationErrors.create()
-				.addIf(caseRow.assignedUnitId() == null, Errors.ROUTING_SOURCE_UNIT_REQUIRED)
+				.addIf(caseRow.handlingUnitId() == null, Errors.ROUTING_SOURCE_UNIT_REQUIRED)
 				.addIf(hasPendingRouting(caseRow, caseId), Errors.ROUTING_REQUEST_PENDING)
 				.throwIfAny();
 	}

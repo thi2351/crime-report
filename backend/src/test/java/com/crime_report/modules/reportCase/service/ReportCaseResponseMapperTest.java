@@ -47,6 +47,7 @@ class ReportCaseResponseMapperTest {
 			"123 Street",
 				UUID.randomUUID(),
 				UUID.randomUUID(),
+				null,
 				2,
 				now);
 
@@ -95,6 +96,7 @@ class ReportCaseResponseMapperTest {
 			"456 Officer Street",
 				UUID.randomUUID(),
 				UUID.randomUUID(),
+				null,
 				3,
 				now);
 
@@ -126,8 +128,8 @@ class ReportCaseResponseMapperTest {
 		assertThat(response.urgencyLevel()).isEqualTo("HIGH");
 		assertThat(response.location().wardCode()).isEqualTo("7948");
 		assertThat(response.version()).isEqualTo(3);
-		assertThat(response.assignedOfficerUsername()).isEqualTo("officer.demo");
-		assertThat(response.assignedUnitName()).isEqualTo("CAP Phường Bến Thành");
+		assertThat(response.primaryOfficerUsername()).isEqualTo("officer.demo");
+		assertThat(response.handlingUnitName()).isEqualTo("CAP Phường Bến Thành");
 		assertThat(response.evidenceSummary()).isEqualTo(summary);
 		assertThat(response.activityLog()).isEqualTo(activityLog);
 		assertThat(response.evidence()).hasSize(2);

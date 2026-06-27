@@ -475,9 +475,9 @@ export function OfficerCasesPage() {
         <UnifiedList>
           {cases.map((c, i) => {
             const assignment = formatCaseAssignment(
-              c.assignedOfficerId,
-              c.assignedOfficerUsername,
-              c.assignedUnitName,
+              c.primaryOfficerId,
+              c.primaryOfficerUsername,
+              c.handlingUnitName,
               currentUserId,
             );
             const location =

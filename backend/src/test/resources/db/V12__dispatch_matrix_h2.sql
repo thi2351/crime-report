@@ -1,9 +1,9 @@
 -- Story 8.1 H2 mirror: extra ward units + duty_shifts + officer.demo2 (fixes H2 V4 drift)
 
-INSERT INTO police_units (id, code, name, unit_type, province_code, ward_code, latitude, longitude, is_active, created_at, updated_at) VALUES
-    ('f0000001-0000-4000-8000-000000000003', 'UNIT-W2572', 'CAP Phường Bàn Cờ', 'WARD_POLICE',
+INSERT INTO police_units (id, code, name, unit_type, unit_level, parent_unit_id, province_code, ward_code, latitude, longitude, is_active, created_at, updated_at) VALUES
+    ('f0000001-0000-4000-8000-000000000003', 'UNIT-W2572', 'CAP Phường Bàn Cờ', 'GENERAL_POLICE', 'WARD', NULL,
      '12', '2572', 10.7750, 106.6880, TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-    ('f0000001-0000-4000-8000-000000000004', 'UNIT-W7692', 'CAP Phường Sài Gòn', 'WARD_POLICE',
+    ('f0000001-0000-4000-8000-000000000004', 'UNIT-W7692', 'CAP Phường Sài Gòn', 'GENERAL_POLICE', 'WARD', NULL,
      '12', '7692', 10.7780, 106.6950, TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
 
 -- officer.demo2 + jurisdictions (PostgreSQL V4 uses b005; H2 V4 uses b005 for commander.province.demo)

@@ -10,5 +10,5 @@ public record ChangeCaseStatusCommand(
 		String reason,
 		int version,
 		String lockToken,
-		UUID assignedUnitId) {
+		UUID handlingUnitId) {
 }

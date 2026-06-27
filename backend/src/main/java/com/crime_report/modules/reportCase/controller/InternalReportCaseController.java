@@ -104,7 +104,7 @@ public class InternalReportCaseController {
 	/** PreAuthorize (handler): {@code hasAuthority('report_case:assign')} — {@link AssignCaseHandler} */
 	@PatchMapping("/{caseId}/assignment")
 	public void assign(@PathVariable UUID caseId, @RequestBody AssignCaseRequest request) {
-		assignHandler.handle(new AssignCaseCommand(caseId, request.assignedUnitId(), request.version(), request.lockToken()));
+		assignHandler.handle(new AssignCaseCommand(caseId, request.handlingUnitId(), request.version(), request.lockToken()));
 	}
 
 	/** PreAuthorize (handler): {@code hasAuthority('report_case:change_status') or hasAuthority('report_case:mark_spam')} — {@link ChangeCaseStatusHandler} */
@@ -112,7 +112,7 @@ public class InternalReportCaseController {
 	public void changeStatus(@PathVariable UUID caseId, @RequestBody ChangeCaseStatusRequest request) {
 		changeStatusHandler.handle(new ChangeCaseStatusCommand(
 				caseId, request.toStatus(), request.reason(), request.version(), request.lockToken(),
-				request.assignedUnitId()));
+				request.handlingUnitId()));
 	}
 
 	/**

@@ -148,22 +148,21 @@ export type AssignmentDisplay = {
   isUnassigned: boolean;
 };
 
-export function formatCaseAssignment(
-  assignedOfficerId: string | null | undefined,
-  assignedOfficerUsername: string | null | undefined,
-  assignedUnitName: string | null | undefined,
+export function formatCaseAssignment(primaryOfficerId: string | null | undefined,
+  primaryOfficerUsername: string | null | undefined,
+  handlingUnitName: string | null | undefined,
   currentUserId: string | null | undefined,
 ): AssignmentDisplay {
-  const isUnassigned = !assignedOfficerId;
-  const isMine = Boolean(currentUserId && assignedOfficerId === currentUserId);
+  const isUnassigned = !primaryOfficerId;
+  const isMine = Boolean(currentUserId && primaryOfficerId === currentUserId);
   const officerLabel = isUnassigned
     ? null
     : isMine
       ? ASSIGNMENT_LABEL_SELF
-      : assignedOfficerUsername ?? ASSIGNMENT_LABEL_UNKNOWN_OFFICER;
+      : primaryOfficerUsername ?? ASSIGNMENT_LABEL_UNKNOWN_OFFICER;
   return {
     officerLabel,
-    unitLabel: assignedUnitName ?? null,
+    unitLabel: handlingUnitName ?? null,
     isMine,
     isUnassigned,
   };
