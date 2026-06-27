@@ -38,17 +38,11 @@ public class S3EvidenceStorageService implements EvidenceStorageService {
 	}
 
 	@Override
-	public String buildStorageKey(UUID caseId, UUID evidenceId, String fileName) {
-		return "cases/" + caseId + "/" + evidenceId + "/" + fileName;
-	}
-
-	@Override
-	public String createPresignedPutUrl(String storageKey, int expirySeconds, EvidenceUploaderType uploaderType) {
-		return createPresignedPutUrl(storageKey, expirySeconds);
-	}
-
-	@Override
-	public String createPresignedPutUrl(String storageKey, int expirySeconds) {
+	public String createPresignedPutUrl(
+			String storageKey,
+			String friendlyEvidenceId,
+			int expirySeconds,
+			EvidenceUploaderType uploaderType) {
 		try {
 			PutObjectRequest putRequest = PutObjectRequest.builder()
 					.bucket(bucket)

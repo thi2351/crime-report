@@ -1,5 +1,7 @@
 package com.crime_report.modules.evidence.business.command;
 
+import com.crime_report.shared.exception.EvidenceErrors;
+
 import com.crime_report.modules.auth.service.CaseAccessPolicy;
 import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.evidence.docEntities.repository.EvidenceFileJpaRepository;
@@ -10,7 +12,6 @@ import com.crime_report.modules.evidence.service.EvidenceStoredObjectVerificatio
 import com.crime_report.modules.reportCase.service.CaseActivityRecorder;
 import com.crime_report.shared.exception.ErrorItem;
 import com.crime_report.shared.exception.Errors;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,14 +46,12 @@ public class ConfirmEvidenceUploadHandler {
 	}
 
 	@Transactional
-	@PreAuthorize("hasAuthority('evidence:confirm_own')")
 	public ConfirmEvidenceUploadResult handle(ConfirmEvidenceUploadCommand command) {
 		var user = currentUserService.requireCurrentUser();
-		var evidence = evidenceRepository.findById(command.evidenceId())
-				.orElseThrow(() -> Errors.notFound(Errors.EVIDENCE_NOT_FOUND));
+		var evidence = evidenceRepository.requireByFriendlyEvidenceId(command.friendlyEvidenceId());
 
 		if (evidence.getUploaderType() != EvidenceUploaderType.CITIZEN) {
-			throw Errors.forbidden(Errors.EVIDENCE_UPLOAD_NOT_ALLOWED);
+			throw Errors.forbidden(EvidenceErrors.EVIDENCE_UPLOAD_NOT_ALLOWED);
 		}
 
 		caseAccessPolicy.requireCaseOwner(user, evidence.getCaseId());
@@ -60,7 +59,7 @@ public class ConfirmEvidenceUploadHandler {
 
 		if (evidence.getUploadStatus() == EvidenceUploadStatus.Uploaded) {
 			return new ConfirmEvidenceUploadResult(
-					evidence.getId(),
+					evidence.getFriendlyEvidenceId(),
 					evidence.getUploadStatus(),
 					evidence.getUploadedAt());
 		}
@@ -80,6 +79,6 @@ public class ConfirmEvidenceUploadHandler {
 
 		activityRecorder.recordEvidenceUploadedByCitizen(evidence.getCaseId(), user.id(), evidence.getFileName(), now);
 
-		return new ConfirmEvidenceUploadResult(evidence.getId(), evidence.getUploadStatus(), now);
+		return new ConfirmEvidenceUploadResult(evidence.getFriendlyEvidenceId(), evidence.getUploadStatus(), now);
 	}
 }

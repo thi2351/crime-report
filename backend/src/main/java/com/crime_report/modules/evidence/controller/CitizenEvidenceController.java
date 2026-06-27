@@ -20,6 +20,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -32,11 +33,11 @@ import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBo
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.UUID;
 
 /**
- * HTTP gate: {@code SecurityConfig} requires role {@code CITIZEN} for {@code /api/citizen/**}.
- * Fine-grained {@code @PreAuthorize} is enforced on handlers; documented per endpoint below.
+ * Citizen evidence HTTP API.
+ * <p>
+ * {@code @PreAuthorize} lives here at the HTTP boundary. Handlers enforce ownership and case rules only.
  */
 @RestController
 @RequestMapping("/api/citizen/evidences")
@@ -61,7 +62,7 @@ public class CitizenEvidenceController {
 		this.getContentHandler = getContentHandler;
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('evidence:cancel_pending_own')} — {@link CancelPendingUploadsHandler} */
+	@PreAuthorize("hasAuthority('evidence:cancel_pending_own')")
 	@PostMapping("/cancel-pending-uploads")
 	public CancelPendingUploadsResponse cancelPendingUploads(
 			@Valid @RequestBody CancelPendingUploadsRequest request) {
@@ -69,31 +70,31 @@ public class CitizenEvidenceController {
 		return new CancelPendingUploadsResponse(count);
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('evidence:cancel_pending_own')} — {@link CancelPendingUploadsHandler} */
+	@PreAuthorize("hasAuthority('evidence:cancel_pending_own')")
 	@PostMapping("/by-case/{caseCode}/cancel-pending-uploads")
 	public CancelPendingUploadsResponse cancelPendingUploadsByCaseCode(
 			@PathVariable String caseCode,
 			@RequestBody(required = false) CancelPendingUploadsByCaseCodeRequest request) {
-		List<UUID> evidenceIds = request != null ? request.evidenceIds() : null;
-		int count = cancelPendingUploadsHandler.cancelByCaseCode(caseCode, evidenceIds);
+		List<String> friendlyEvidenceIds = request != null ? request.friendlyEvidenceIds() : null;
+		int count = cancelPendingUploadsHandler.cancelByCaseCode(caseCode, friendlyEvidenceIds);
 		return new CancelPendingUploadsResponse(count);
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('evidence:cancel_pending_own')} — {@link CancelPendingUploadsHandler} */
-	@PostMapping("/{evidenceId}/cancel")
-	public CancelEvidenceUploadResponse cancelEvidence(@PathVariable UUID evidenceId) {
+	@PreAuthorize("hasAuthority('evidence:cancel_pending_own')")
+	@PostMapping("/{friendlyEvidenceId}/cancel")
+	public CancelEvidenceUploadResponse cancelEvidence(@PathVariable String friendlyEvidenceId) {
 		return CancelEvidenceUploadResponse.from(
-				cancelPendingUploadsHandler.cancelSingle(evidenceId));
+				cancelPendingUploadsHandler.cancelSingle(friendlyEvidenceId));
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('evidence:confirm_own')} — {@link ConfirmEvidenceUploadHandler} */
-	@PostMapping("/{evidenceId}/confirm-upload")
-	public ConfirmEvidenceUploadResponse confirmUpload(@PathVariable UUID evidenceId) {
+	@PreAuthorize("hasAuthority('evidence:confirm_own')")
+	@PostMapping("/{friendlyEvidenceId}/confirm-upload")
+	public ConfirmEvidenceUploadResponse confirmUpload(@PathVariable String friendlyEvidenceId) {
 		return ConfirmEvidenceUploadResponse.from(
-				confirmHandler.handle(new ConfirmEvidenceUploadCommand(evidenceId)));
+				confirmHandler.handle(new ConfirmEvidenceUploadCommand(friendlyEvidenceId)));
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('evidence:upload_own')} — {@link InitiateCitizenEvidenceUploadHandler} */
+	@PreAuthorize("hasAuthority('evidence:upload_own')")
 	@PostMapping("/by-case/{caseCode}/initiate")
 	public InitiateEvidenceUploadResponse initiateUpload(
 			@PathVariable String caseCode,
@@ -101,10 +102,10 @@ public class CitizenEvidenceController {
 		return initiateUploadHandler.handle(caseCode, request);
 	}
 
-	/** PreAuthorize (handler): {@code report_case:read_own or report_case:read} — {@link GetEvidenceContentHandler} */
-	@GetMapping("/{evidenceId}/content")
-	public ResponseEntity<StreamingResponseBody> viewContent(@PathVariable UUID evidenceId) {
-		var result = getContentHandler.handle(evidenceId);
+	@PreAuthorize("hasAuthority('report_case:read_own') or hasAuthority('report_case:read')")
+	@GetMapping("/{friendlyEvidenceId}/content")
+	public ResponseEntity<StreamingResponseBody> viewContent(@PathVariable String friendlyEvidenceId) {
+		var result = getContentHandler.handle(friendlyEvidenceId);
 		MediaType mediaType = MediaType.parseMediaType(
 				result.mimeType() != null && !result.mimeType().isBlank()
 						? result.mimeType()
@@ -126,16 +127,16 @@ public class CitizenEvidenceController {
 				});
 	}
 
-	/** Authenticated PUT — JWT required; {@link UploadEvidenceContentHandler#handleCitizen} */
-	@PutMapping("/{evidenceId}/content")
+	@PreAuthorize("hasAuthority('evidence:upload_own')")
+	@PutMapping("/{friendlyEvidenceId}/content")
 	public ResponseEntity<Void> uploadContent(
-			@PathVariable UUID evidenceId,
+			@PathVariable String friendlyEvidenceId,
 			HttpServletRequest request) throws IOException {
 		long contentLength = request.getContentLengthLong();
 		if (contentLength < 0) {
 			contentLength = 0;
 		}
-		uploadContentHandler.handleCitizen(evidenceId, request.getInputStream(), contentLength);
+		uploadContentHandler.handleCitizen(friendlyEvidenceId, request.getInputStream(), contentLength);
 		return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
 	}
 }

@@ -18,7 +18,7 @@ public class EvidenceUploadOrchestrator {
 	public record EvidenceFileMetadata(String fileName, String mimeType, long fileSize) {
 	}
 
-	public record EvidenceUploadUrl(String evidenceId, String uploadUrl) {
+	public record EvidenceUploadUrl(String friendlyEvidenceId, String uploadUrl) {
 	}
 
 	public record PendingUploadRequest(
@@ -59,12 +59,14 @@ public class EvidenceUploadOrchestrator {
 
 		for (EvidenceFileMetadata file : request.files()) {
 			UUID evidenceId = UUID.randomUUID();
+			String friendlyEvidenceId = file.fileName();
 			String storageKey = storageService.buildStorageKey(request.caseId(), evidenceId, file.fileName());
 			String uploadUrl = storageService.createPresignedPutUrl(
-					storageKey, expirySeconds, request.uploaderType());
+					storageKey, friendlyEvidenceId, expirySeconds, request.uploaderType());
 
 			EvidenceFileEntity entity = new EvidenceFileEntity();
 			entity.setId(evidenceId);
+			entity.setFriendlyEvidenceId(friendlyEvidenceId);
 			entity.setCaseId(request.caseId());
 			entity.setFileName(file.fileName());
 			entity.setFileType(EvidenceStorageService.resolveFileType(file.mimeType()));
@@ -81,7 +83,7 @@ public class EvidenceUploadOrchestrator {
 			entity.setUpdatedAt(now);
 			evidenceRepository.save(entity);
 
-			urls.add(new EvidenceUploadUrl(evidenceId.toString(), uploadUrl));
+			urls.add(new EvidenceUploadUrl(friendlyEvidenceId, uploadUrl));
 		}
 
 		return urls;

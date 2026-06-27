@@ -1,5 +1,7 @@
 package com.crime_report.modules.evidence.service;
 
+import com.crime_report.shared.exception.EvidenceErrors;
+
 import com.crime_report.modules.auth.domain.CurrentUser;
 import com.crime_report.modules.auth.domain.RoleCode;
 import com.crime_report.modules.auth.service.CaseAccessPolicy;
@@ -38,7 +40,7 @@ public class CaseEvidenceUploadPolicy {
 	public ReportCaseRow requireInternalUploadCase(CurrentUser user, UUID caseId) {
 		var caseRow = reportCaseRepository.requireById(caseId);
 		if (!user.hasRole(RoleCode.DUTY_OFFICER) && !user.hasRole(RoleCode.INVESTIGATOR)) {
-			throw Errors.forbidden(Errors.EVIDENCE_UPLOAD_NOT_ALLOWED);
+			throw Errors.forbidden(EvidenceErrors.EVIDENCE_UPLOAD_NOT_ALLOWED);
 		}
 		caseAccessPolicy.requireJurisdiction(user, caseRow);
 		caseAccessPolicy.requireAssignedCase(user, caseRow);
@@ -51,13 +53,13 @@ public class CaseEvidenceUploadPolicy {
 		if (status != InternalCaseStatus.NEW
 				&& status != InternalCaseStatus.VERIFYING
 				&& status != InternalCaseStatus.WAITING_FOR_TRANSFER) {
-			throw Errors.badRequest(Errors.CASE_CLOSED_FOR_EVIDENCE);
+			throw Errors.badRequest(EvidenceErrors.CASE_CLOSED_FOR_EVIDENCE);
 		}
 	}
 
 	public void requireInitiator(CurrentUser user, UUID uploadedByUserId) {
 		if (uploadedByUserId == null || !uploadedByUserId.equals(user.id())) {
-			throw Errors.forbidden(Errors.EVIDENCE_UPLOAD_USER_MISMATCH);
+			throw Errors.forbidden(EvidenceErrors.EVIDENCE_UPLOAD_USER_MISMATCH);
 		}
 	}
 
@@ -68,7 +70,7 @@ public class CaseEvidenceUploadPolicy {
 
 	private static ReportCaseRow requireOpenCase(ReportCaseRow caseRow) {
 		if (caseRow.internalStatus().isClosedForEvidenceUpload()) {
-			throw Errors.badRequest(Errors.CASE_CLOSED_FOR_EVIDENCE);
+			throw Errors.badRequest(EvidenceErrors.CASE_CLOSED_FOR_EVIDENCE);
 		}
 		return caseRow;
 	}

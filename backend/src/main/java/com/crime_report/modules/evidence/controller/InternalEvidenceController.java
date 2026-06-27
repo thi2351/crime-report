@@ -15,6 +15,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -28,6 +29,11 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
+/**
+ * Internal evidence HTTP API.
+ * <p>
+ * {@code @PreAuthorize} lives here at the HTTP boundary. Handlers enforce assignment and case rules only.
+ */
 @RestController
 @RequestMapping("/api/internal/evidences")
 public class InternalEvidenceController {
@@ -48,7 +54,7 @@ public class InternalEvidenceController {
 		this.getContentHandler = getContentHandler;
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('evidence:upload_assigned')} */
+	@PreAuthorize("hasAuthority('evidence:upload_assigned')")
 	@PostMapping("/by-case/{caseId}/initiate")
 	public InitiateEvidenceUploadResponse initiateUpload(
 			@PathVariable UUID caseId,
@@ -56,10 +62,10 @@ public class InternalEvidenceController {
 		return initiateUploadHandler.handle(caseId, request);
 	}
 
-	/** PreAuthorize (handler): {@code report_case:read_own or report_case:read} — {@link GetEvidenceContentHandler} */
-	@GetMapping("/{evidenceId}/content")
-	public ResponseEntity<StreamingResponseBody> viewContent(@PathVariable UUID evidenceId) {
-		var result = getContentHandler.handle(evidenceId);
+	@PreAuthorize("hasAuthority('report_case:read_own') or hasAuthority('report_case:read')")
+	@GetMapping("/{friendlyEvidenceId}/content")
+	public ResponseEntity<StreamingResponseBody> viewContent(@PathVariable String friendlyEvidenceId) {
+		var result = getContentHandler.handle(friendlyEvidenceId);
 		MediaType mediaType = parseSafeMediaType(result.mimeType());
 		HttpHeaders headers = new HttpHeaders();
 		headers.setContentType(mediaType);
@@ -78,23 +84,23 @@ public class InternalEvidenceController {
 				});
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('evidence:upload_assigned')} */
-	@PostMapping("/{evidenceId}/confirm-upload")
-	public ConfirmEvidenceUploadResponse confirmUpload(@PathVariable UUID evidenceId) {
+	@PreAuthorize("hasAuthority('evidence:upload_assigned')")
+	@PostMapping("/{friendlyEvidenceId}/confirm-upload")
+	public ConfirmEvidenceUploadResponse confirmUpload(@PathVariable String friendlyEvidenceId) {
 		return ConfirmEvidenceUploadResponse.from(
-				confirmUploadHandler.handle(new ConfirmEvidenceUploadCommand(evidenceId)));
+				confirmUploadHandler.handle(new ConfirmEvidenceUploadCommand(friendlyEvidenceId)));
 	}
 
-	/** Authenticated PUT — JWT required; {@link UploadEvidenceContentHandler#handleInternal} */
-	@PutMapping("/{evidenceId}/content")
+	@PreAuthorize("hasAuthority('evidence:upload_assigned')")
+	@PutMapping("/{friendlyEvidenceId}/content")
 	public ResponseEntity<Void> uploadContent(
-			@PathVariable UUID evidenceId,
+			@PathVariable String friendlyEvidenceId,
 			HttpServletRequest request) throws IOException {
 		long contentLength = request.getContentLengthLong();
 		if (contentLength < 0) {
 			contentLength = 0;
 		}
-		uploadContentHandler.handleInternal(evidenceId, request.getInputStream(), contentLength);
+		uploadContentHandler.handleInternal(friendlyEvidenceId, request.getInputStream(), contentLength);
 		return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
 	}
 

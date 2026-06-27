@@ -6,7 +6,6 @@ import com.crime_report.modules.evidence.service.CaseEvidenceUploadPolicy;
 import com.crime_report.modules.evidence.service.EvidenceUploadOrchestrator;
 import com.crime_report.modules.evidence.webModels.InitiateEvidenceUploadRequest;
 import com.crime_report.modules.evidence.webModels.InitiateEvidenceUploadResponse;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,7 +26,6 @@ public class InitiateCitizenEvidenceUploadHandler {
 	}
 
 	@Transactional
-	@PreAuthorize("hasAuthority('evidence:upload_own')")
 	public InitiateEvidenceUploadResponse handle(String caseCode, InitiateEvidenceUploadRequest request) {
 		var user = currentUserService.requireCurrentUser();
 		var caseRow = uploadPolicy.requireCitizenUploadCase(user, caseCode);

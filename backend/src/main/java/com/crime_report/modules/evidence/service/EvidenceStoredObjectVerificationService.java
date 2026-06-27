@@ -1,5 +1,7 @@
 package com.crime_report.modules.evidence.service;
 
+import com.crime_report.shared.exception.EvidenceErrors;
+
 import com.crime_report.modules.evidence.docEntities.EvidenceFileEntity;
 import com.crime_report.shared.exception.Errors;
 import org.springframework.stereotype.Service;
@@ -15,15 +17,15 @@ public class EvidenceStoredObjectVerificationService {
 
 	public void verifyForConfirm(EvidenceFileEntity evidence) {
 		var metadata = storageService.getObjectMetadata(evidence.getStorageKey())
-				.orElseThrow(() -> Errors.badRequest(Errors.EVIDENCE_OBJECT_NOT_FOUND));
+				.orElseThrow(() -> Errors.badRequest(EvidenceErrors.EVIDENCE_OBJECT_NOT_FOUND));
 
 		if (evidence.getFileSize() > 0 && metadata.contentLength() != evidence.getFileSize()) {
-			throw Errors.badRequest(Errors.EVIDENCE_SIZE_MISMATCH);
+			throw Errors.badRequest(EvidenceErrors.EVIDENCE_SIZE_MISMATCH);
 		}
 
 		if (hasText(metadata.contentType()) && hasText(evidence.getMimeType())
 				&& !mimeTypesMatch(evidence.getMimeType(), metadata.contentType())) {
-			throw Errors.badRequest(Errors.EVIDENCE_MIME_MISMATCH);
+			throw Errors.badRequest(EvidenceErrors.EVIDENCE_MIME_MISMATCH);
 		}
 	}
 

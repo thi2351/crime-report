@@ -8,10 +8,10 @@ public record InitiateEvidenceUploadResponse(List<EvidenceUploadUrlItem> uploadU
 
 	public static InitiateEvidenceUploadResponse from(List<EvidenceUploadOrchestrator.EvidenceUploadUrl> urls) {
 		return new InitiateEvidenceUploadResponse(urls.stream()
-				.map(u -> new EvidenceUploadUrlItem(u.evidenceId(), u.uploadUrl()))
+				.map(u -> new EvidenceUploadUrlItem(u.friendlyEvidenceId(), u.uploadUrl()))
 				.toList());
 	}
 
-	public record EvidenceUploadUrlItem(String evidenceId, String uploadUrl) {
+	public record EvidenceUploadUrlItem(String friendlyEvidenceId, String uploadUrl) {
 	}
 }
