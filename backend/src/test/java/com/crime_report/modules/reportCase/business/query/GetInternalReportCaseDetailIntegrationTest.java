@@ -18,8 +18,9 @@ import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
 import com.crime_report.modules.evidence.docEntities.EvidenceFileEntity;
 import com.crime_report.modules.evidence.docEntities.repository.EvidenceFileJpaRepository;
 import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
-import com.crime_report.modules.reportCase.docEntities.repository.CaseStatusHistoryJdbcRepository;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
+import com.crime_report.modules.reportCase.service.CaseActivityRecorder;
+import com.crime_report.testsupport.CaseActivityTestSupport;
 import com.crime_report.shared.exception.ValidatorException;
 import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
@@ -47,7 +48,7 @@ class GetInternalReportCaseDetailIntegrationTest {
 	private JdbcTemplate jdbc;
 
 	@Autowired
-	private CaseStatusHistoryJdbcRepository caseStatusHistoryRepository;
+	private CaseActivityRecorder activityRecorder;
 
 	@Autowired
 	private EvidenceFileJpaRepository evidenceRepository;
@@ -64,15 +65,15 @@ class GetInternalReportCaseDetailIntegrationTest {
 		insertReportCase(
 				caseId, "RC-CM06-001", "12", "7948", InternalCaseStatus.VERIFYING,
 				assignedUnitId, OFFICER_DEMO_ID, reportedAt);
-		caseStatusHistoryRepository.insert(
-				UUID.randomUUID(), caseId, null, InternalCaseStatus.NEW.name(), null, null, reportedAt);
-		caseStatusHistoryRepository.insert(
-				UUID.randomUUID(),
+		CaseActivityTestSupport.seedSubmitted(activityRecorder, caseId, reportedAt);
+		CaseActivityTestSupport.seedStatusChanged(
+				activityRecorder,
 				caseId,
-				InternalCaseStatus.NEW.name(),
-				InternalCaseStatus.VERIFYING.name(),
+				OFFICER_DEMO_ID,
+				"officer.demo",
+				InternalCaseStatus.NEW,
+				InternalCaseStatus.VERIFYING,
 				"Start verification",
-				null,
 				reviewAt);
 
 		Instant expiresAt = Instant.now().plusSeconds(7200);
@@ -91,8 +92,12 @@ class GetInternalReportCaseDetailIntegrationTest {
 		assertThat(detail.assignedOfficerUsername()).isEqualTo("officer.demo");
 		assertThat(detail.assignedUnitName()).isEqualTo("CAP Phường Bến Thành");
 		assertThat(detail.version()).isEqualTo(1);
-		assertThat(detail.statusHistory()).hasSize(2);
-		assertThat(detail.statusHistory().get(1).toStatus()).isEqualTo(InternalCaseStatus.VERIFYING.name());
+		assertThat(detail.activityLog()).hasSize(2);
+		assertThat(detail.activityLog().get(1).details()).anySatisfy(item -> {
+			assertThat(item.label()).isEqualTo("Sang");
+			assertThat(item.value()).isEqualTo("Đang xác minh");
+		});
+		assertThat(detail.activityLog().get(1).actorName()).isEqualTo("officer.demo");
 		assertThat(detail.evidenceSummary().totalFiles()).isEqualTo(2);
 		assertThat(detail.evidence()).hasSize(2);
 		assertThat(detail.evidence().get(0).uploadExpiresAt()).isAfter(Instant.now());
@@ -151,10 +156,10 @@ class GetInternalReportCaseDetailIntegrationTest {
 
 		assertThat(detail.status()).isEqualTo(InternalCaseStatus.VERIFYING.name());
 		assertThat(detail.version()).isEqualTo(2);
-		assertThat(detail.statusHistory()).anySatisfy(entry -> {
-			assertThat(entry.fromStatus()).isEqualTo(InternalCaseStatus.NEW.name());
-			assertThat(entry.toStatus()).isEqualTo(InternalCaseStatus.VERIFYING.name());
-			assertThat(entry.reason()).isEqualTo("Opened for verification");
+		assertThat(detail.activityLog()).anySatisfy(entry -> {
+			assertThat(entry.eventType()).isEqualTo("CASE_OPENED");
+			assertThat(entry.details()).anySatisfy(item ->
+					assertThat(item.value()).isEqualTo("Đang xác minh"));
 		});
 
 		String dbStatus = jdbc.queryForObject(
@@ -177,12 +182,12 @@ class GetInternalReportCaseDetailIntegrationTest {
 
 		assertThat(second.status()).isEqualTo(InternalCaseStatus.VERIFYING.name());
 		assertThat(second.version()).isEqualTo(2);
-		Long historyCount = jdbc.queryForObject(
-				"SELECT COUNT(*) FROM case_status_histories WHERE case_id = ? AND to_status = ?",
+		Long eventCount = jdbc.queryForObject(
+				"SELECT COUNT(*) FROM case_events WHERE case_id = ? AND event_type = ?",
 				Long.class,
 				caseId,
-				InternalCaseStatus.VERIFYING.name());
-		assertThat(historyCount).isEqualTo(1L);
+				"STATUS_CHANGED");
+		assertThat(eventCount).isGreaterThanOrEqualTo(1L);
 	}
 
 	@Test

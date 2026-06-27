@@ -258,7 +258,6 @@ CREATE TABLE duty_shifts (
     ward_code TEXT,
     starts_at TIMESTAMPTZ NOT NULL,
     ends_at TIMESTAMPTZ NOT NULL,
-    desk_type TEXT,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT duty_shifts_time_range CHECK (ends_at > starts_at)
 );

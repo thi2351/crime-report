@@ -3,7 +3,7 @@ package com.crime_report.modules.reportCase.business.command;
 import com.crime_report.modules.auth.business.command.LoginCommand;
 import com.crime_report.modules.auth.business.command.LoginHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
-import com.crime_report.modules.reportCase.business.query.GetInternalPoliceUnitsQueryHandler;
+import com.crime_report.modules.reportCase.business.query.GetInvestigationTargetUnitsQueryHandler;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.shared.exception.ValidatorException;
 import com.crime_report.shared.job.JobPayload;
@@ -37,6 +37,7 @@ class TransferToInvestigationIntegrationTest {
 	private static final UUID OFFICER_DEMO_ID = UUID.fromString("b0000001-0000-4000-8000-000000000002");
 	private static final UUID WARD_UNIT_ID = UUID.fromString("f0000001-0000-4000-8000-000000000001");
 	private static final UUID PROVINCE_UNIT_ID = UUID.fromString("f0000001-0000-4000-8000-000000000002");
+	private static final UUID SAIGON_UNIT_ID = UUID.fromString("f0000001-0000-4000-8000-000000000004");
 
 	@MockitoBean
 	private JobQueue jobQueue;
@@ -48,7 +49,7 @@ class TransferToInvestigationIntegrationTest {
 	private ChangeCaseStatusHandler changeCaseStatusHandler;
 
 	@Autowired
-	private GetInternalPoliceUnitsQueryHandler policeUnitsHandler;
+	private GetInvestigationTargetUnitsQueryHandler investigationTargetUnitsHandler;
 
 	@Autowired
 	private JwtDecoder jwtDecoder;
@@ -82,21 +83,28 @@ class TransferToInvestigationIntegrationTest {
 		UUID officerId = jdbc.queryForObject(
 				"SELECT assigned_officer_id FROM report_cases WHERE id = ?", UUID.class, caseId);
 		Integer version = jdbc.queryForObject("SELECT version FROM report_cases WHERE id = ?", Integer.class, caseId);
-		Long historyCount = jdbc.queryForObject(
+		Long statusEventCount = jdbc.queryForObject(
 				"""
-				SELECT COUNT(*) FROM case_status_histories
-				WHERE case_id = ? AND from_status = ? AND to_status = ?
+				SELECT COUNT(*) FROM case_events
+				WHERE case_id = ? AND event_type = 'STATUS_CHANGED'
+				  AND payload LIKE '%"toStatus":"TRANSFERRED_TO_INVESTIGATION"%'
 				""",
 				Long.class,
-				caseId,
-				InternalCaseStatus.VERIFYING.name(),
-				InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION.name());
+				caseId);
+		Long handoffEventCount = jdbc.queryForObject(
+				"""
+				SELECT COUNT(*) FROM case_events
+				WHERE case_id = ? AND event_type = 'INVESTIGATION_HANDOFF'
+				""",
+				Long.class,
+				caseId);
 
 		assertThat(status).isEqualTo(InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION.name());
 		assertThat(unitId).isEqualTo(PROVINCE_UNIT_ID);
 		assertThat(officerId).isNull();
 		assertThat(version).isEqualTo(2);
-		assertThat(historyCount).isEqualTo(1L);
+		assertThat(statusEventCount).isEqualTo(1L);
+		assertThat(handoffEventCount).isEqualTo(1L);
 
 		ArgumentCaptor<JobPayload> payloadCaptor = ArgumentCaptor.forClass(JobPayload.class);
 		verify(jobQueue).enqueue(payloadCaptor.capture());
@@ -193,10 +201,57 @@ class TransferToInvestigationIntegrationTest {
 	}
 
 	@Test
+	void investigationTargetUnitsListsUnitsWithOnDutyInvestigators() {
+		authenticate("officer.demo");
+
+		UUID caseId = UUID.randomUUID();
+		Instant reportedAt = Instant.parse("2026-04-01T10:00:00Z");
+		insertReportCase(caseId, "RC-XFER-TARGETS", InternalCaseStatus.VERIFYING, WARD_UNIT_ID, OFFICER_DEMO_ID, 1, reportedAt);
+
+		var units = investigationTargetUnitsHandler.handle(caseId);
+
+		assertThat(units).extracting(u -> u.code())
+				.contains("UNIT-W7948", "UNIT-P12", "UNIT-W2572", "UNIT-W7692");
+	}
+
+	@Test
+	void transferRejectedWhenNoOnDutyInvestigatorAtTargetUnit() {
+		authenticate("officer.demo");
+
+		jdbc.update(
+				"UPDATE duty_shifts SET ends_at = ? WHERE unit_id = ?",
+				Timestamp.from(Instant.parse("2020-01-01T00:00:00Z")),
+				SAIGON_UNIT_ID);
+
+		UUID caseId = UUID.randomUUID();
+		Instant now = Instant.parse("2026-04-01T10:00:00Z");
+		insertReportCase(caseId, "RC-XFER-NOINV", InternalCaseStatus.VERIFYING, WARD_UNIT_ID, OFFICER_DEMO_ID, 1, now);
+
+		var command = new ChangeCaseStatusCommand(
+				caseId,
+				InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION,
+				"Transfer",
+				1,
+				null,
+				SAIGON_UNIT_ID);
+
+		assertThatThrownBy(() -> changeCaseStatusHandler.handle(command))
+				.isInstanceOf(ValidatorException.class)
+				.satisfies(ex -> assertThat(((ValidatorException) ex).getHttpCode().value())
+						.isEqualTo(HttpStatus.BAD_REQUEST.value()))
+				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
+						.anyMatch(err -> "no_on_duty_investigator".equals(err.code())));
+	}
+
+	@Test
 	void officerListsInvestigationUnitsInScope() {
 		authenticate("officer.demo");
 
-		var units = policeUnitsHandler.handle("12", "7948");
+		UUID caseId = UUID.randomUUID();
+		Instant now = Instant.parse("2026-04-01T10:00:00Z");
+		insertReportCase(caseId, "RC-XFER-LIST", InternalCaseStatus.VERIFYING, WARD_UNIT_ID, OFFICER_DEMO_ID, 1, now);
+
+		var units = investigationTargetUnitsHandler.handle(caseId);
 
 		assertThat(units).extracting(u -> u.code())
 				.contains("UNIT-W7948", "UNIT-P12");

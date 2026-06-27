@@ -15,7 +15,7 @@ import com.crime_report.modules.reportCase.webModels.CitizenReportCaseSummaryRes
 import com.crime_report.modules.reportCase.webModels.EvidenceSummaryResponse;
 import com.crime_report.modules.reportCase.webModels.InternalReportCaseDetailResponse;
 import com.crime_report.modules.reportCase.webModels.InternalReportCaseSummaryResponse;
-import com.crime_report.modules.reportCase.webModels.InternalStatusHistoryEntry;
+import com.crime_report.modules.reportCase.webModels.CaseEventView;
 import com.crime_report.modules.reportCase.webModels.NormalizedLocationResponse;
 import com.crime_report.modules.reportCase.webModels.PublicTimelineEntry;
 
@@ -89,7 +89,7 @@ public class ReportCaseResponseMapper {
 			ReportCaseWithCategoryRow row,
 			List<EvidenceFileEntity> evidence,
 			EvidenceSummaryResponse evidenceSummary,
-			List<InternalStatusHistoryEntry> statusHistory) {
+			List<CaseEventView> activityLog) {
 		var reportCase = row.reportCase();
 		return new InternalReportCaseDetailResponse(
 				reportCase.id(),
@@ -113,7 +113,7 @@ public class ReportCaseResponseMapper {
 				row.assignedUnitName(),
 				reportCase.version(),
 				evidenceSummary,
-				statusHistory,
+				activityLog,
 				evidence.stream()
 						.filter(e -> e.getUploadStatus() != EvidenceUploadStatus.Deleted)
 						.map(ReportCaseResponseMapper::toInternalEvidenceItem)

@@ -9,12 +9,14 @@ import com.crime_report.modules.reportCase.business.command.DecryptReporterIdent
 import com.crime_report.modules.reportCase.business.command.DecryptReporterIdentityHandler;
 import com.crime_report.modules.reportCase.business.query.GetInternalReportCaseDetailQueryHandler;
 import com.crime_report.modules.reportCase.business.query.GetInternalReportCasesQueryHandler;
+import com.crime_report.modules.reportCase.business.query.GetInvestigationTargetUnitsQueryHandler;
 import com.crime_report.modules.reportCase.service.InternalReportCaseListFilterValidator;
 import com.crime_report.modules.reportCase.webModels.AssignCaseRequest;
 import com.crime_report.modules.reportCase.webModels.ChangeCaseStatusRequest;
 import com.crime_report.modules.reportCase.webModels.DecryptReporterIdentityRequest;
 import com.crime_report.modules.reportCase.webModels.InternalReportCaseDetailResponse;
 import com.crime_report.modules.reportCase.webModels.InternalReportCaseSummaryResponse;
+import com.crime_report.modules.reportCase.webModels.PoliceUnitSummaryResponse;
 import com.crime_report.modules.reportCase.webModels.ReporterContactResponse;
 import com.crime_report.shared.pagination.PageResponse;
 import jakarta.servlet.http.HttpServletRequest;
@@ -30,6 +32,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 /**
@@ -46,6 +49,7 @@ public class InternalReportCaseController {
 	private final AssignCaseHandler assignHandler;
 	private final ChangeCaseStatusHandler changeStatusHandler;
 	private final DecryptReporterIdentityHandler decryptReporterIdentityHandler;
+	private final GetInvestigationTargetUnitsQueryHandler investigationTargetUnitsHandler;
 
 	public InternalReportCaseController(
 			InternalReportCaseListFilterValidator filterValidator,
@@ -53,13 +57,15 @@ public class InternalReportCaseController {
 			GetInternalReportCaseDetailQueryHandler detailHandler,
 			AssignCaseHandler assignHandler,
 			ChangeCaseStatusHandler changeStatusHandler,
-			DecryptReporterIdentityHandler decryptReporterIdentityHandler) {
+			DecryptReporterIdentityHandler decryptReporterIdentityHandler,
+			GetInvestigationTargetUnitsQueryHandler investigationTargetUnitsHandler) {
 		this.filterValidator = filterValidator;
 		this.listHandler = listHandler;
 		this.detailHandler = detailHandler;
 		this.assignHandler = assignHandler;
 		this.changeStatusHandler = changeStatusHandler;
 		this.decryptReporterIdentityHandler = decryptReporterIdentityHandler;
+		this.investigationTargetUnitsHandler = investigationTargetUnitsHandler;
 	}
 
 	/** PreAuthorize (handler): {@code hasAuthority('report_case:read')} — {@link GetInternalReportCasesQueryHandler} */
@@ -87,6 +93,12 @@ public class InternalReportCaseController {
 	@GetMapping("/{caseId}")
 	public InternalReportCaseDetailResponse detail(@PathVariable UUID caseId) {
 		return detailHandler.handle(caseId);
+	}
+
+	/** PreAuthorize (handler): {@code hasAuthority('report_case:read')} — {@link GetInvestigationTargetUnitsQueryHandler} */
+	@GetMapping("/{caseId}/investigation-target-units")
+	public List<PoliceUnitSummaryResponse> investigationTargetUnits(@PathVariable UUID caseId) {
+		return investigationTargetUnitsHandler.handle(caseId);
 	}
 
 	/** PreAuthorize (handler): {@code hasAuthority('report_case:assign')} — {@link AssignCaseHandler} */

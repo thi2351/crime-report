@@ -42,6 +42,25 @@ Citizen sees mapped public status at each stage
 
 ---
 
+## Moving a case between units (three distinct intents)
+
+Officers must choose the right action; the system enforces different rules for each.
+
+| Intent | When | Target | Workflow | Assignee after |
+|--------|------|--------|----------|----------------|
+| **Jurisdiction reroute** | `VERIFYING` — wrong ward | Other ward CAP in same province | Pending acceptance (`WAITING_FOR_TRANSFER`) | Duty officer at target ward |
+| **Supervisory escalation** | `VERIFYING` or `TRANSFERRED_TO_INVESTIGATION` — needs provincial command | Provincial unit only | Pending acceptance | Duty officer (verify phase) or investigator (investigation phase) |
+| **Investigation handoff** | `VERIFYING` — facts verified | Ward or provincial unit with any on-duty investigator | Immediate (no acceptance) | Auto-staffed investigator (load-balanced; category not used) |
+
+**Not interchangeable:** reroute does not change investigation phase; escalation does not replace investigation handoff; handoff does not fix geographic mis-dispatch.
+
+API surface:
+
+- Reroute / escalate: `POST /api/internal/report-cases/{id}/routing-requests` (targets from `routing-target-units`)
+- Investigation handoff: `PATCH /api/internal/report-cases/{id}/status` → `TRANSFERRED_TO_INVESTIGATION` (targets from `investigation-target-units`)
+
+---
+
 ## What is in scope today (MVP)
 
 - Citizen report wizard, evidence upload, and “my reports”

@@ -19,4 +19,7 @@ public interface UserJpaRepository extends JpaRepository<UserEntity, UUID> {
 
 	@Query("SELECT u FROM UserEntity u LEFT JOIN FETCH u.roles WHERE u.id = :id")
 	Optional<UserEntity> findByIdWithRoles(@Param("id") UUID id);
+
+	@Query("SELECT u.username FROM UserEntity u WHERE u.id = :id")
+	Optional<String> findUsernameById(@Param("id") UUID id);
 }

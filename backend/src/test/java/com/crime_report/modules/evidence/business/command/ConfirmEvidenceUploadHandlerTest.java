@@ -11,6 +11,7 @@ import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
 import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
 import com.crime_report.modules.evidence.service.CaseEvidenceUploadPolicy;
 import com.crime_report.modules.evidence.service.EvidenceStoredObjectVerificationService;
+import com.crime_report.modules.reportCase.service.CaseActivityRecorder;
 import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.exception.ValidatorException;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,6 +53,9 @@ class ConfirmEvidenceUploadHandlerTest {
 	@Mock
 	private EvidenceStoredObjectVerificationService storedObjectVerificationService;
 
+	@Mock
+	private CaseActivityRecorder activityRecorder;
+
 	private ConfirmEvidenceUploadHandler handler;
 
 	private UUID userId;
@@ -64,7 +68,8 @@ class ConfirmEvidenceUploadHandlerTest {
 				currentUserService,
 				caseAccessPolicy,
 				uploadPolicy,
-				storedObjectVerificationService);
+				storedObjectVerificationService,
+				activityRecorder);
 		userId = UUID.randomUUID();
 		user = new CurrentUser(userId, "citizen", AccountType.CITIZEN, List.of(RoleCode.CITIZEN), List.of());
 		when(currentUserService.requireCurrentUser()).thenReturn(user);

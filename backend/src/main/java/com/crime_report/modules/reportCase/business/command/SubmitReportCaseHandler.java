@@ -7,12 +7,12 @@ import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
 import com.crime_report.modules.evidence.service.EvidenceUploadOrchestrator;
 import com.crime_report.modules.location.service.LocationReferenceValidator;
-import com.crime_report.modules.reportCase.docEntities.repository.CaseStatusHistoryJdbcRepository;
 import com.crime_report.modules.reportCase.docEntities.repository.CitizenCaseLinkJdbcRepository;
 import com.crime_report.modules.reportCase.docEntities.repository.CrimeCategoryJpaRepository;
 import com.crime_report.modules.reportCase.docEntities.repository.ReportCaseJdbcRepository;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.modules.reportCase.domain.PublicStatusMapper;
+import com.crime_report.modules.reportCase.service.CaseActivityRecorder;
 import com.crime_report.modules.reportCase.service.PostSubmitDispatchEnqueuer;
 import com.crime_report.modules.reportCase.service.ReportCaseInsertService;
 import com.crime_report.modules.urgencyscoring.domain.RuleBasedUrgencyScorer;
@@ -32,7 +32,7 @@ public class SubmitReportCaseHandler {
 	private final CrimeCategoryJpaRepository categoryRepository;
 	private final ReportCaseInsertService reportCaseInsertService;
 	private final CitizenCaseLinkJdbcRepository citizenCaseLinkRepository;
-	private final CaseStatusHistoryJdbcRepository caseStatusHistoryRepository;
+	private final CaseActivityRecorder activityRecorder;
 	private final EncryptReporterIdentityHandler encryptReporterIdentityHandler;
 	private final EvidenceUploadOrchestrator evidenceUploadOrchestrator;
 	private final CurrentUserService currentUserService;
@@ -44,7 +44,7 @@ public class SubmitReportCaseHandler {
 			CrimeCategoryJpaRepository categoryRepository,
 			ReportCaseInsertService reportCaseInsertService,
 			CitizenCaseLinkJdbcRepository citizenCaseLinkRepository,
-			CaseStatusHistoryJdbcRepository caseStatusHistoryRepository,
+			CaseActivityRecorder activityRecorder,
 			EncryptReporterIdentityHandler encryptReporterIdentityHandler,
 			EvidenceUploadOrchestrator evidenceUploadOrchestrator,
 			CurrentUserService currentUserService,
@@ -54,7 +54,7 @@ public class SubmitReportCaseHandler {
 		this.categoryRepository = categoryRepository;
 		this.reportCaseInsertService = reportCaseInsertService;
 		this.citizenCaseLinkRepository = citizenCaseLinkRepository;
-		this.caseStatusHistoryRepository = caseStatusHistoryRepository;
+		this.activityRecorder = activityRecorder;
 		this.encryptReporterIdentityHandler = encryptReporterIdentityHandler;
 		this.evidenceUploadOrchestrator = evidenceUploadOrchestrator;
 		this.currentUserService = currentUserService;
@@ -112,14 +112,7 @@ public class SubmitReportCaseHandler {
 
 		citizenCaseLinkRepository.insert(command.subjectLookupKey(), caseId, now);
 
-		caseStatusHistoryRepository.insert(
-				UUID.randomUUID(),
-				caseId,
-				null,
-				InternalCaseStatus.NEW.name(),
-				null,
-				null,
-				now);
+		activityRecorder.recordCaseSubmitted(caseId, citizen.id(), now);
 
 		List<SubmitReportCaseResult.EvidenceUploadUrl> uploadUrls =
 				evidenceUploadOrchestrator.createPendingUploads(

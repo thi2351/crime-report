@@ -30,10 +30,10 @@ class UnitStaffCaseAssignerIntegrationTest {
 	private static final UUID CATEGORY_SOCIAL_ORDER = UUID.fromString("e0000001-0000-4000-8000-000000000001");
 	private static final UUID CATEGORY_DRUGS = UUID.fromString("e0000001-0000-4000-8000-000000000002");
 	private static final UUID WARD_UNIT_ID = UUID.fromString("f0000001-0000-4000-8000-000000000001");
+	private static final UUID SAIGON_UNIT_ID = UUID.fromString("f0000001-0000-4000-8000-000000000004");
 	private static final UUID PROVINCE_UNIT_ID = UUID.fromString("f0000001-0000-4000-8000-000000000002");
-	private static final UUID INVESTIGATOR_DEMO2 = UUID.fromString("b0000001-0000-4000-8000-000000000009");
-	private static final UUID INVESTIGATOR_DEMO3 = UUID.fromString("b0000001-0000-4000-8000-000000000012");
-	private static final UUID SHIFT_INVESTIGATOR_DEMO2 = UUID.fromString("e0000001-0000-4000-8000-000000000005");
+	private static final UUID INVESTIGATOR_BANCO_SOCIAL = UUID.fromString("b0000001-0000-4000-8000-00000000001a");
+	private static final UUID UNIT_BANCO = UUID.fromString("f0000001-0000-4000-8000-000000000003");
 
 	@Autowired
 	private UnitStaffCaseAssigner unitStaffCaseAssigner;
@@ -57,7 +57,7 @@ class UnitStaffCaseAssignerIntegrationTest {
 	private JdbcTemplate jdbc;
 
 	@Test
-	void autoStaffAssignsDeskMatchedInvestigatorInReceivingUnit() {
+	void autoStaffAssignsOnDutyInvestigatorInReceivingUnit() {
 		UUID caseId = UUID.randomUUID();
 		insertTransferredCase(caseId, "RC-STAFF-001", WARD_UNIT_ID, CATEGORY_DRUGS);
 
@@ -69,15 +69,30 @@ class UnitStaffCaseAssignerIntegrationTest {
 				"SELECT reason FROM case_dispatch_audits WHERE case_id = ? ORDER BY created_at DESC LIMIT 1",
 				String.class,
 				caseId);
+		Long onDutyAtUnit = jdbc.queryForObject(
+				"""
+				SELECT COUNT(*) FROM duty_shifts
+				WHERE user_id = ? AND unit_id = ? AND role_on_duty = 'INVESTIGATOR'
+				  AND starts_at <= CURRENT_TIMESTAMP AND CURRENT_TIMESTAMP < ends_at
+				""",
+				Long.class,
+				officerId,
+				WARD_UNIT_ID);
 
-		assertThat(officerId).isEqualTo(INVESTIGATOR_DEMO3);
+		assertThat(officerId).isNotNull();
+		assertThat(onDutyAtUnit).isEqualTo(1L);
 		assertThat(reason).isEqualTo(DispatchAuditReason.UNIT_AUTO_STAFFED.name());
 	}
 
 	@Test
 	void noOnDutyInvestigatorLeavesOfficerNullAndAuditsFailure() {
+		jdbc.update(
+				"UPDATE duty_shifts SET ends_at = ? WHERE unit_id = ?",
+				Timestamp.from(Instant.parse("2020-01-01T00:00:00Z")),
+				SAIGON_UNIT_ID);
+
 		UUID caseId = UUID.randomUUID();
-		insertTransferredCase(caseId, "RC-STAFF-NO-DUTY", PROVINCE_UNIT_ID, CATEGORY_SOCIAL_ORDER);
+		insertTransferredCase(caseId, "RC-STAFF-NO-DUTY", SAIGON_UNIT_ID, CATEGORY_SOCIAL_ORDER);
 
 		unitStaffCaseAssigner.assign(caseId);
 
@@ -93,33 +108,100 @@ class UnitStaffCaseAssignerIntegrationTest {
 	}
 
 	@Test
-	void loadBalancePicksInvestigatorWithLowerOpenLoadWhenDeskPoolFallsBack() {
+	void provincialTransferAutoStaffsOnDutyInvestigator() {
+		UUID caseId = UUID.randomUUID();
+		insertTransferredCase(caseId, "RC-STAFF-P12", PROVINCE_UNIT_ID, CATEGORY_SOCIAL_ORDER);
+
+		unitStaffCaseAssigner.assign(caseId);
+
+		UUID officerId = jdbc.queryForObject(
+				"SELECT assigned_officer_id FROM report_cases WHERE id = ?", UUID.class, caseId);
+		String reason = jdbc.queryForObject(
+				"SELECT reason FROM case_dispatch_audits WHERE case_id = ? ORDER BY created_at DESC LIMIT 1",
+				String.class,
+				caseId);
+		Long onDutyAtUnit = jdbc.queryForObject(
+				"""
+				SELECT COUNT(*) FROM duty_shifts
+				WHERE user_id = ? AND unit_id = ? AND role_on_duty = 'INVESTIGATOR'
+				  AND starts_at <= CURRENT_TIMESTAMP AND CURRENT_TIMESTAMP < ends_at
+				""",
+				Long.class,
+				officerId,
+				PROVINCE_UNIT_ID);
+
+		assertThat(officerId).isNotNull();
+		assertThat(onDutyAtUnit).isEqualTo(1L);
+		assertThat(reason).isEqualTo(DispatchAuditReason.UNIT_AUTO_STAFFED.name());
+	}
+
+	@Test
+	void loadBalancePicksInvestigatorWithLowerOpenLoadAtUnit() {
+		UUID secondSocialInvestigatorId = UUID.fromString("b0000001-0000-4000-8000-00000000001f");
+		UUID secondSocialShiftId = UUID.fromString("e0000001-0000-4000-8000-000000000015");
 		jdbc.update(
-				"UPDATE duty_shifts SET ends_at = ? WHERE id = ?",
+				"""
+				INSERT INTO users (id, username, email, password_hash, account_type, is_active, created_at, updated_at)
+				VALUES (?, 'investigator.banco.social2', 'inv.banco.social2@demo.local',
+				        '$2a$10$JIhNM2sr0iSaIoSl93Dic.mJZyvkRYoEp5.tqz73aI5l77FD3W.d6', 'internal', TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+				""",
+				secondSocialInvestigatorId);
+		jdbc.update(
+				"INSERT INTO user_roles (user_id, role_id) VALUES (?, 'a0000001-0000-4000-8000-000000000003')",
+				secondSocialInvestigatorId);
+		jdbc.update(
+				"""
+				INSERT INTO officer_jurisdictions (id, user_id, scope_level, province_code, ward_code, unit_id, created_at)
+				VALUES (?, ?, 'WARD', '12', '2572', ?, CURRENT_TIMESTAMP)
+				""",
+				UUID.fromString("c0000001-0000-4000-8000-00000000001f"),
+				secondSocialInvestigatorId,
+				UNIT_BANCO);
+		jdbc.update(
+				"""
+				INSERT INTO duty_shifts (
+				    id, user_id, unit_id, role_on_duty, province_code, ward_code,
+				    starts_at, ends_at, created_at
+				) VALUES (?, ?, ?, 'INVESTIGATOR', '12', '2572', ?, ?, CURRENT_TIMESTAMP)
+				""",
+				secondSocialShiftId,
+				secondSocialInvestigatorId,
+				UNIT_BANCO,
+				Timestamp.from(Instant.parse("2026-01-01T00:00:00Z")),
+				Timestamp.from(Instant.parse("2027-01-01T00:00:00Z")));
+
+		jdbc.update(
+				"""
+				UPDATE duty_shifts SET ends_at = ?
+				WHERE unit_id = ? AND role_on_duty = 'INVESTIGATOR'
+				  AND user_id NOT IN (?, ?)
+				""",
 				Timestamp.from(Instant.parse("2020-01-01T00:00:00Z")),
-				SHIFT_INVESTIGATOR_DEMO2);
+				UNIT_BANCO,
+				INVESTIGATOR_BANCO_SOCIAL,
+				secondSocialInvestigatorId);
 
 		Instant now = Instant.now();
 		for (int i = 0; i < 5; i++) {
 			insertTransferredCaseAssigned(
 					UUID.randomUUID(),
 					"RC-STAFF-LOAD-" + i,
-					WARD_UNIT_ID,
+					UNIT_BANCO,
 					CATEGORY_SOCIAL_ORDER,
-					INVESTIGATOR_DEMO3,
+					INVESTIGATOR_BANCO_SOCIAL,
 					now);
 		}
 
 		UUID caseId = UUID.randomUUID();
-		insertTransferredCase(caseId, "RC-STAFF-BALANCE", WARD_UNIT_ID, CATEGORY_SOCIAL_ORDER);
+		insertTransferredCase(caseId, "RC-STAFF-BALANCE", UNIT_BANCO, CATEGORY_SOCIAL_ORDER);
 
 		unitStaffCaseAssigner.assign(caseId);
 
 		UUID officerId = jdbc.queryForObject(
 				"SELECT assigned_officer_id FROM report_cases WHERE id = ?", UUID.class, caseId);
 
-		assertThat(officerId).isNotEqualTo(INVESTIGATOR_DEMO3);
-		assertThat(officerId).isNotNull();
+		assertThat(officerId).isEqualTo(secondSocialInvestigatorId);
+		assertThat(officerId).isNotEqualTo(INVESTIGATOR_BANCO_SOCIAL);
 	}
 
 	@Test
@@ -153,13 +235,18 @@ class UnitStaffCaseAssignerIntegrationTest {
 
 		unitStaffCaseAssigner.assign(caseId);
 
-		authenticate("investigator.demo3");
+		UUID assignedOfficerId = jdbc.queryForObject(
+				"SELECT assigned_officer_id FROM report_cases WHERE id = ?", UUID.class, caseId);
+		String username = jdbc.queryForObject(
+				"SELECT username FROM users WHERE id = ?", String.class, assignedOfficerId);
+
+		authenticate(username);
 		var query = filterValidator.validateAndBuild(
 				0, 20, "desc", null, null, null, null, null, null, null, true, null);
 		var page = listHandler.handle(query);
 
 		assertThat(page.content()).extracting(r -> r.caseCode()).contains("RC-STAFF-QUEUE");
-		assertThat(page.content().get(0).assignedOfficerId()).isEqualTo(INVESTIGATOR_DEMO3);
+		assertThat(page.content().get(0).assignedOfficerId()).isEqualTo(assignedOfficerId);
 	}
 
 	private void authenticate(String username) {

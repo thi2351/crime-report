@@ -6,6 +6,7 @@ import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
 import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
 import com.crime_report.modules.evidence.service.CaseEvidenceUploadPolicy;
 import com.crime_report.modules.evidence.service.EvidenceStoredObjectVerificationService;
+import com.crime_report.modules.reportCase.service.CaseActivityRecorder;
 import com.crime_report.shared.exception.ErrorItem;
 import com.crime_report.shared.exception.Errors;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -24,16 +25,19 @@ public class ConfirmInternalEvidenceUploadHandler {
 	private final CurrentUserService currentUserService;
 	private final CaseEvidenceUploadPolicy uploadPolicy;
 	private final EvidenceStoredObjectVerificationService storedObjectVerificationService;
+	private final CaseActivityRecorder activityRecorder;
 
 	public ConfirmInternalEvidenceUploadHandler(
 			EvidenceFileJpaRepository evidenceRepository,
 			CurrentUserService currentUserService,
 			CaseEvidenceUploadPolicy uploadPolicy,
-			EvidenceStoredObjectVerificationService storedObjectVerificationService) {
+			EvidenceStoredObjectVerificationService storedObjectVerificationService,
+			CaseActivityRecorder activityRecorder) {
 		this.evidenceRepository = evidenceRepository;
 		this.currentUserService = currentUserService;
 		this.uploadPolicy = uploadPolicy;
 		this.storedObjectVerificationService = storedObjectVerificationService;
+		this.activityRecorder = activityRecorder;
 	}
 
 	@Transactional
@@ -69,6 +73,8 @@ public class ConfirmInternalEvidenceUploadHandler {
 		evidence.setUploadedAt(now);
 		evidence.setUpdatedAt(now);
 		evidenceRepository.save(evidence);
+
+		activityRecorder.recordEvidenceUploadedByOfficer(evidence.getCaseId(), user, evidence.getFileName(), now);
 
 		return new ConfirmEvidenceUploadResult(evidence.getId(), evidence.getUploadStatus(), now);
 	}

@@ -6,8 +6,10 @@ import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
 import java.sql.SQLException;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 
 @Repository
@@ -64,14 +66,6 @@ public class DispatchQueryRepository {
 		  AND CURRENT_TIMESTAMP < ds.ends_at
 		""";
 
-	private static final String ELIGIBLE_INVESTIGATOR_SHIFT_DESK_PREDICATE = """
-		WHERE ds.unit_id = ?
-		  AND ds.role_on_duty = 'INVESTIGATOR'
-		  AND ds.desk_type = ?
-		  AND ds.starts_at <= CURRENT_TIMESTAMP
-		  AND CURRENT_TIMESTAMP < ds.ends_at
-		""";
-
 	private final JdbcTemplate jdbc;
 
 	public DispatchQueryRepository(JdbcTemplate jdbcTemplate) {
@@ -93,19 +87,30 @@ public class DispatchQueryRepository {
 		return findEligibleProvinceDutyShiftsPostgres(provinceCode);
 	}
 
-	/**
-	 * On-duty investigators in unit {@code unitId}, with investigation-phase open-case load.
-	 * When {@code deskType} is non-null, filters by desk; caller may retry without desk if empty.
-	 */
-	public List<EligibleDutyShift> findEligibleInvestigatorShifts(UUID unitId, String deskType) {
+	/** On-duty investigators in unit {@code unitId}, with investigation-phase open-case load. */
+	public List<EligibleDutyShift> findEligibleInvestigatorShifts(UUID unitId) {
 		if (usesH2()) {
-			return deskType == null || deskType.isBlank()
-					? findEligibleInvestigatorShiftsH2(unitId, ELIGIBLE_INVESTIGATOR_SHIFT_PREDICATE, unitId)
-					: findEligibleInvestigatorShiftsH2(unitId, ELIGIBLE_INVESTIGATOR_SHIFT_DESK_PREDICATE, unitId, deskType);
+			return findEligibleInvestigatorShiftsH2(unitId, ELIGIBLE_INVESTIGATOR_SHIFT_PREDICATE, unitId);
 		}
-		return deskType == null || deskType.isBlank()
-				? findEligibleInvestigatorShiftsPostgres(unitId, ELIGIBLE_INVESTIGATOR_SHIFT_PREDICATE, unitId)
-				: findEligibleInvestigatorShiftsPostgres(unitId, ELIGIBLE_INVESTIGATOR_SHIFT_DESK_PREDICATE, unitId, deskType);
+		return findEligibleInvestigatorShiftsPostgres(unitId, ELIGIBLE_INVESTIGATOR_SHIFT_PREDICATE, unitId);
+	}
+
+	/** Unit IDs in {@code provinceCode} that currently have at least one on-duty investigator. */
+	public Set<UUID> findUnitIdsWithOnDutyInvestigators(String provinceCode) {
+		List<UUID> ids = jdbc.query(
+				"""
+				SELECT DISTINCT ds.unit_id
+				FROM duty_shifts ds
+				INNER JOIN police_units pu ON pu.id = ds.unit_id
+				WHERE pu.province_code = ?
+				  AND pu.is_active = TRUE
+				  AND ds.role_on_duty = 'INVESTIGATOR'
+				  AND ds.starts_at <= CURRENT_TIMESTAMP
+				  AND CURRENT_TIMESTAMP < ds.ends_at
+				""",
+				(rs, rowNum) -> rs.getObject("unit_id", UUID.class),
+				provinceCode);
+		return new HashSet<>(ids);
 	}
 
 	private List<EligibleDutyShift> findEligibleInvestigatorShiftsPostgres(

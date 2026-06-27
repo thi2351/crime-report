@@ -7,7 +7,9 @@ Squashed from 18 incremental dev migrations:
 | V1 | `V1__schema.sql` | Full PostgreSQL schema |
 | V2 | `V2__reference_data.sql` | Categories + IAM catalog |
 | V3 | `V3__dvhc_reference_data.sql` | Vietnam province/ward reference (~3.3k wards) |
-| V4 | `V4__demo_seed.sql` | Local demo users, units, shifts (**not for production**) |
+| V4 | `V4__demo_seed.sql` | Local demo users, Bến Thành + Xóm Chiếu units/shifts (**not for production**) |
+| V5 | `V5__demo_regional_roster.sql` | HCM regional roster + CATP `officer.p12` (**not for production**) |
+| V6 | `V6__case_events.sql` | Case event timeline table + backfill from status/dispatch/routing history |
 
 ## Fresh local database
 
@@ -15,7 +17,7 @@ Squashed from 18 incremental dev migrations:
 cd infra
 docker compose down -v
 docker compose up -d postgres
-# Flyway runs V1→V4 on empty DB when API starts
+# Flyway runs V1→V6 on empty DB when API starts
 ```
 
 ## Existing database (old V1–V18 chain)

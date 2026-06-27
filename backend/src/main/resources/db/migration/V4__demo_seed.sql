@@ -32,7 +32,7 @@ WHERE id = 'c0000001-0000-4000-8000-000000000001';
 -- Final seeded set for local testing:
 -- - Citizens: citizen.demo (V2), citizen.demo2, citizen.demo3
 -- - Duty officers: officer.demo (V2), officer.demo2
--- - Investigators: investigator.demo, investigator.demo2
+-- - Investigators: investigator.demo–demo4 (Bến Thành — load-balance / handoff demos)
 -- - Commander: commander.demo
 -- - Admin: admin.demo
 INSERT INTO users (id, username, email, password_hash, account_type, is_active, created_at, updated_at) VALUES
@@ -89,36 +89,25 @@ INSERT INTO police_units (id, code, name, unit_type, province_code, ward_code, l
 -- Demo duty shifts: fixed 1-year window (2026-01-01 → 2027-01-01 UTC)
 INSERT INTO duty_shifts (
     id, user_id, unit_id, role_on_duty, province_code, ward_code,
-    starts_at, ends_at, desk_type, created_at
+    starts_at, ends_at, created_at
 ) VALUES
     ('e0000001-0000-4000-8000-000000000001',
      'b0000001-0000-4000-8000-000000000002',
      'f0000001-0000-4000-8000-000000000001',
      'DUTY_OFFICER', '12', '7948',
-     TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2027-01-01 00:00:00+00',
-     'GENERAL', CURRENT_TIMESTAMP),
+     TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2027-01-01 00:00:00+00', CURRENT_TIMESTAMP),
     ('e0000001-0000-4000-8000-000000000002',
      'b0000001-0000-4000-8000-000000000005',
      'f0000001-0000-4000-8000-000000000001',
      'DUTY_OFFICER', '12', '7948',
-     TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2027-01-01 00:00:00+00',
-     'GENERAL', CURRENT_TIMESTAMP),
+     TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2027-01-01 00:00:00+00', CURRENT_TIMESTAMP),
     ('e0000001-0000-4000-8000-000000000003',
      'b0000001-0000-4000-8000-000000000003',
      'f0000001-0000-4000-8000-000000000001',
      'INVESTIGATOR', '12', '7948',
-     TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2027-01-01 00:00:00+00',
-     'CYBER', CURRENT_TIMESTAMP),
-    ('e0000001-0000-4000-8000-000000000004',
-     'b0000001-0000-4000-8000-000000000006',
-     'f0000001-0000-4000-8000-000000000002',
-     'DUTY_OFFICER', '12', NULL,
-     TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2027-01-01 00:00:00+00',
-     'PROVINCIAL', CURRENT_TIMESTAMP);
+     TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2027-01-01 00:00:00+00', CURRENT_TIMESTAMP);
 
--- Demo: Ben Thanh (7948) investigator roster — one on-duty shift per crime-category desk (10.5 auto-staff / load-balance)
--- investigator.demo (CYBER) already seeded in V12; investigator.demo2 (SOCIAL_ORDER) in V4; this adds demo3–demo4.
-
+-- Bến Thành: extra investigators for load-balance + investigation handoff demos (no desk binding).
 INSERT INTO users (id, username, email, password_hash, account_type, is_active, created_at, updated_at) VALUES
     ('b0000001-0000-4000-8000-000000000012', 'investigator.demo3', 'investigator3@demo.local',
      '$2a$10$JIhNM2sr0iSaIoSl93Dic.mJZyvkRYoEp5.tqz73aI5l77FD3W.d6', 'internal', TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
@@ -137,27 +126,23 @@ INSERT INTO officer_jurisdictions (id, user_id, scope_level, province_code, ward
 
 INSERT INTO duty_shifts (
     id, user_id, unit_id, role_on_duty, province_code, ward_code,
-    starts_at, ends_at, desk_type, created_at
+    starts_at, ends_at, created_at
 ) VALUES
     ('e0000001-0000-4000-8000-000000000005',
      'b0000001-0000-4000-8000-000000000004',
      'f0000001-0000-4000-8000-000000000001',
      'INVESTIGATOR', '12', '7948',
-     TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2027-01-01 00:00:00+00',
-     'SOCIAL_ORDER', CURRENT_TIMESTAMP),
+     TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2027-01-01 00:00:00+00', CURRENT_TIMESTAMP),
     ('e0000001-0000-4000-8000-000000000006',
      'b0000001-0000-4000-8000-000000000012',
      'f0000001-0000-4000-8000-000000000001',
      'INVESTIGATOR', '12', '7948',
-     TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2027-01-01 00:00:00+00',
-     'DRUGS', CURRENT_TIMESTAMP),
+     TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2027-01-01 00:00:00+00', CURRENT_TIMESTAMP),
     ('e0000001-0000-4000-8000-000000000007',
      'b0000001-0000-4000-8000-000000000013',
      'f0000001-0000-4000-8000-000000000001',
      'INVESTIGATOR', '12', '7948',
-     TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2027-01-01 00:00:00+00',
-     'ECONOMIC', CURRENT_TIMESTAMP);
-
+     TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2027-01-01 00:00:00+00', CURRENT_TIMESTAMP);
 
 -- Demo: ward 524 unit + officer for unit-transfer acceptance flows
 INSERT INTO police_units (id, code, name, unit_type, province_code, ward_code, location, is_active, created_at, updated_at) VALUES
@@ -177,11 +162,10 @@ INSERT INTO officer_jurisdictions (id, user_id, scope_level, province_code, ward
 
 INSERT INTO duty_shifts (
     id, user_id, unit_id, role_on_duty, province_code, ward_code,
-    starts_at, ends_at, desk_type, created_at
+    starts_at, ends_at, created_at
 ) VALUES
     ('e0000001-0000-4000-8000-000000000008',
      'b0000001-0000-4000-8000-00000000000a',
      'f0000001-0000-4000-8000-000000000005',
      'DUTY_OFFICER', '12', '524',
-     TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2027-01-01 00:00:00+00',
-     'GENERAL', CURRENT_TIMESTAMP);
+     TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2027-01-01 00:00:00+00', CURRENT_TIMESTAMP);

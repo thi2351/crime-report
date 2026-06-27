@@ -1,3 +1,5 @@
+name: crime-report
+
 services:
   backend-api:
     build:

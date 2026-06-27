@@ -6,7 +6,8 @@ import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
 import com.crime_report.modules.evidence.docEntities.EvidenceFileEntity;
 import com.crime_report.modules.evidence.docEntities.repository.EvidenceFileJpaRepository;
 import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
-import com.crime_report.modules.reportCase.docEntities.repository.CaseStatusHistoryJdbcRepository;
+import com.crime_report.modules.reportCase.service.CaseActivityRecorder;
+import com.crime_report.testsupport.CaseActivityTestSupport;
 import com.crime_report.modules.reportCase.docEntities.repository.CitizenCaseLinkJdbcRepository;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.modules.reportCase.domain.PublicCaseStatus;
@@ -53,7 +54,7 @@ public class CitizenReportCaseDetailIntegrationTest {
 	private CitizenCaseLinkJdbcRepository citizenCaseLinkRepository;
 
 	@Autowired
-	private CaseStatusHistoryJdbcRepository caseStatusHistoryRepository;
+	private CaseActivityRecorder activityRecorder;
 
 	@Autowired
 	private EvidenceFileJpaRepository evidenceRepository;
@@ -71,16 +72,7 @@ public class CitizenReportCaseDetailIntegrationTest {
 		insertReportCase(caseId, "RC-CM03-001", InternalCaseStatus.VERIFYING, reportedAt);
 
 		citizenCaseLinkRepository.insert(lookupKey, caseId, reportedAt);
-		caseStatusHistoryRepository.insert(
-				UUID.randomUUID(), caseId, null, InternalCaseStatus.NEW.name(), null, null, reportedAt);
-		caseStatusHistoryRepository.insert(
-				UUID.randomUUID(),
-				caseId,
-				InternalCaseStatus.NEW.name(),
-				InternalCaseStatus.VERIFYING.name(),
-				null,
-				null,
-				reviewAt);
+		CaseActivityTestSupport.seedPublicTimeline(activityRecorder, caseId, reportedAt, reviewAt);
 
 		Instant expiresAt = Instant.now().plusSeconds(7200);
 		evidenceRepository.save(pendingEvidence(caseId, "photo.jpg", expiresAt));

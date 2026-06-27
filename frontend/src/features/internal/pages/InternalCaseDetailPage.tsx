@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, MapPin, Paperclip, ExternalLink, Upload, Loader2, AlertCircle } from 'lucide-react';
 import { getAccessTokenSubject as getUserIdFromJwt } from '@/features/auth/jwtUtils';
 import { getStoredUser } from '@/features/auth/authStorage';
-import { getInternalCaseDetail, listInvestigationUnits, changeInternalCaseStatus, initiateCaseRouting, getRoutingTargetUnits, type InternalCaseDetail, type InternalEvidenceItem, type PoliceUnitSummary, type RoutingTargetOption } from '@/features/internal/api/internalCaseApi';
+import { getInternalCaseDetail, listInvestigationTargetUnits, changeInternalCaseStatus, initiateCaseRouting, getRoutingTargetUnits, type InternalCaseDetail, type InternalEvidenceItem, type PoliceUnitSummary, type RoutingTargetOption } from '@/features/internal/api/internalCaseApi';
 import { initiateInternalEvidenceUpload, uploadInternalEvidenceContent } from '@/features/internal/api/internalEvidenceApi';
 import { fetchEvidenceBlob } from '@/features/evidence/api/evidenceApi';
 import { resolveLocationLabels } from '@/features/report-case/api/locationApi';
@@ -16,6 +16,7 @@ import {
   urgencyLabel,
   urgencyTinted,
 } from '@/features/internal/internalCaseUi';
+import { caseEventIcon, formatDetailValue } from '@/features/internal/caseEventViewUi';
 import { SectionLabel } from '@/shared/components/SectionLabel';
 import { UserAvatar } from '@/shared/components/UserAvatar';
 import { ApiError } from '@/shared/api/types';
@@ -40,18 +41,27 @@ const COPY = {
   hasWeapon: 'Có vũ khí',
   hasInjuredPeople: 'Có người bị thương',
   evidenceTitle: 'Bằng chứng',
-  statusHistoryTitle: 'Lịch sử trạng thái',
+  activityLogTitle: 'Lịch sử hồ sơ',
   internalModeNote:
     'Chế độ xem nội bộ — các thao tác quản trị nâng cao sẽ có ở Epic 10.',
   transferSectionTitle: 'Chuyển sang điều tra',
+  transferSectionHelp: 'Kết thúc xác minh, chuyển sang điều tra viên.',
   transferUnitLabel: 'Đơn vị điều tra',
   transferConfirm: 'Xác nhận chuyển',
   transferSuccess: 'Đã chuyển vụ việc sang điều tra',
   transferError: 'Không thể chuyển vụ việc. Thử lại.',
+  transferNoInvestigatorAtUnit: 'Đơn vị đã chọn không có điều tra viên trực.',
+  transferNoUnitsAvailable:
+    'Không có đơn vị nào trong tỉnh có điều tra viên trực — không thể chuyển sang điều tra lúc này.',
   transferNotAssigned: 'Chỉ cán bộ được gán mới có thể chuyển vụ việc này.',
+  transferWrongOfficer:
+    'Vụ việc đang gán cho {officer}.',
+  transferAlreadyDone: 'Vụ việc đã chuyển sang điều tra — không thể chuyển lại ở bước xác minh.',
+  transferNeedsVerifying: 'Chỉ chuyển được khi vụ việc đang ở trạng thái Đang xác minh.',
   transferLoadingUnits: 'Đang tải danh sách đơn vị...',
   transferSelectUnit: 'Chọn đơn vị điều tra',
-  routingSectionTitle: 'Điều chỉnh phạm vi',
+  routingSectionTitle: 'Điều chỉnh đơn vị phụ trách',
+  routingSectionHelp: 'Sai địa bàn hoặc cần cấp tỉnh tiếp nhận — đơn vị đích phải xác nhận.',
   routingUnitLabel: 'Chuyển sang đơn vị',
   routingReasonLabel: 'Lý do',
   routingSubmit: 'Gửi yêu cầu',
@@ -61,7 +71,6 @@ const COPY = {
   routingError: 'Không thể gửi yêu cầu. Thử lại.',
   routingLoadingUnits: 'Đang tải danh sách đơn vị...',
   viewEvidence: 'Xem',
-  imageLoadError: 'Không thể tải ảnh',
   fileOpenError: 'Không thể mở tệp',
   uploadSectionTitle: 'Tải bằng chứng',
   shareWithReporter: 'Chia sẻ với người báo cáo',
@@ -88,25 +97,14 @@ function uploadStatusLabel(status: string): string {
   return UPLOAD_STATUS_LABELS[status] ?? status;
 }
 
-function isImageMime(mime: string | null | undefined): boolean {
-  return mime?.startsWith('image/') ?? false;
-}
-
 function visibilityLabel(item: InternalEvidenceItem): string {
   return item.visibleToCitizen ? COPY.visibilityShared : COPY.visibilityInternal;
 }
 
 function InternalEvidenceViewRow({ item }: { item: InternalEvidenceItem }) {
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [viewError, setViewError] = useState<string | null>(null);
   const canView = item.uploadStatus === 'Uploaded';
-
-  useEffect(() => {
-    return () => {
-      if (previewUrl) URL.revokeObjectURL(previewUrl);
-    };
-  }, [previewUrl]);
 
   async function openEvidence() {
     if (!canView || loadingPreview) return;
@@ -114,16 +112,9 @@ function InternalEvidenceViewRow({ item }: { item: InternalEvidenceItem }) {
     setLoadingPreview(true);
     try {
       const blob = await fetchEvidenceBlob(item.id, { audience: 'internal' });
-      if (isImageMime(item.mimeType)) {
-        setPreviewUrl((prev) => {
-          if (prev) URL.revokeObjectURL(prev);
-          return URL.createObjectURL(blob);
-        });
-      } else {
-        const url = URL.createObjectURL(blob);
-        window.open(url, '_blank', 'noopener,noreferrer');
-        window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      }
+      const url = URL.createObjectURL(blob);
+      window.open(url, '_blank', 'noopener,noreferrer');
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch {
       setViewError(COPY.fileOpenError);
     } finally {
@@ -144,29 +135,18 @@ function InternalEvidenceViewRow({ item }: { item: InternalEvidenceItem }) {
           <button
             type="button"
             onClick={() => void openEvidence()}
-            className="inline-flex items-center gap-1 text-xs text-primary hover:underline shrink-0"
+            disabled={loadingPreview}
+            className="inline-flex items-center gap-1 text-xs text-primary hover:underline shrink-0 disabled:opacity-50"
           >
-            <ExternalLink className="h-3 w-3" />
+            {loadingPreview ? (
+              <Loader2 className="h-3 w-3 animate-spin" />
+            ) : (
+              <ExternalLink className="h-3 w-3" />
+            )}
             {COPY.viewEvidence}
           </button>
         )}
       </div>
-      {loadingPreview && (
-        <div className="h-40 animate-pulse rounded bg-border" />
-      )}
-      {previewUrl && (
-        <button
-          type="button"
-          onClick={() => void openEvidence()}
-          className="block w-full overflow-hidden rounded border border-border bg-canvas"
-        >
-          <img
-            src={previewUrl}
-            alt={item.fileName}
-            className="max-h-64 w-full object-contain"
-          />
-        </button>
-      )}
       {viewError && <p className="text-xs text-red-600">{viewError}</p>}
     </li>
   );
@@ -186,12 +166,44 @@ function canTransferToInvestigation(detail: InternalCaseDetail, currentUserId: s
   return getStoredUser()?.permissions?.includes('report_case:change_status') ?? false;
 }
 
+function transferBlockedHint(detail: InternalCaseDetail, currentUserId: string | null): string | null {
+  if (detail.status === 'TRANSFERRED_TO_INVESTIGATION') {
+    return COPY.transferAlreadyDone;
+  }
+  if (detail.status !== 'VERIFYING') {
+    return null;
+  }
+  if (!detail.assignedOfficerId || !currentUserId) {
+    return null;
+  }
+  if (detail.assignedOfficerId !== currentUserId) {
+    const officer = detail.assignedOfficerUsername ?? 'cán bộ được gán';
+    return COPY.transferWrongOfficer.replace('{officer}', officer);
+  }
+  return null;
+}
+
 function canAdjustRouting(detail: InternalCaseDetail, currentUserId: string | null): boolean {
   if (!currentUserId || !detail.assignedOfficerId) return false;
   if (detail.assignedOfficerId !== currentUserId) return false;
   if (detail.status === 'WAITING_FOR_TRANSFER') return false;
   if (detail.status !== 'VERIFYING' && detail.status !== 'TRANSFERRED_TO_INVESTIGATION') return false;
   return getStoredUser()?.permissions?.includes('report_case:reroute') ?? false;
+}
+
+function apiProblemMessage(err: ApiError): string | null {
+  const fromErrors = err.problem.errors?.find((e) => e.message)?.message;
+  if (fromErrors) return fromErrors;
+  if (err.problem.detail) return err.problem.detail;
+  return null;
+}
+
+function transferErrorMessage(err: unknown): string {
+  if (err instanceof ApiError) {
+    const message = apiProblemMessage(err);
+    if (message) return message;
+  }
+  return COPY.transferError;
 }
 
 function RoutingAdjustmentPanel({
@@ -254,11 +266,7 @@ function RoutingAdjustmentPanel({
       setSuccess(COPY.routingSuccess);
       onRouted();
     } catch (err) {
-      if (err instanceof ApiError && err.status === 403) {
-        setError(COPY.transferNotAssigned);
-      } else {
-        setError(COPY.routingError);
-      }
+      setError(err instanceof ApiError ? (apiProblemMessage(err) ?? COPY.routingError) : COPY.routingError);
     } finally {
       setSubmitting(false);
     }
@@ -267,6 +275,7 @@ function RoutingAdjustmentPanel({
   return (
     <section className="rounded-lg border border-border bg-card p-4 space-y-3">
       <SectionLabel>{COPY.routingSectionTitle}</SectionLabel>
+      <p className="text-xs text-muted-foreground">{COPY.routingSectionHelp}</p>
       <label className="block text-sm space-y-1">
         <span className="text-muted-foreground">{COPY.routingReasonLabel}</span>
         <textarea
@@ -331,6 +340,7 @@ function TransferToInvestigationPanel({
 }) {
   const [units, setUnits] = useState<PoliceUnitSummary[]>([]);
   const [unitsLoading, setUnitsLoading] = useState(true);
+  const [unitsLoadError, setUnitsLoadError] = useState<string | null>(null);
   const [selectedUnitId, setSelectedUnitId] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -339,18 +349,20 @@ function TransferToInvestigationPanel({
   useEffect(() => {
     let cancelled = false;
     setUnitsLoading(true);
-    listInvestigationUnits({
-      provinceCode: detail.location.provinceCode,
-      wardCode: detail.location.wardCode,
-    })
+    setUnitsLoadError(null);
+    listInvestigationTargetUnits(caseId)
       .then((list) => {
         if (!cancelled) {
           setUnits(list);
           if (list.length > 0) setSelectedUnitId(list[0].id);
         }
       })
-      .catch(() => {
-        if (!cancelled) setError(COPY.transferError);
+      .catch((err) => {
+        if (!cancelled) {
+          setUnitsLoadError(
+            err instanceof ApiError ? (apiProblemMessage(err) ?? COPY.transferError) : COPY.transferError,
+          );
+        }
       })
       .finally(() => {
         if (!cancelled) setUnitsLoading(false);
@@ -358,7 +370,7 @@ function TransferToInvestigationPanel({
     return () => {
       cancelled = true;
     };
-  }, [detail.location.provinceCode, detail.location.wardCode]);
+  }, [caseId]);
 
   async function handleTransfer() {
     if (!selectedUnitId || submitting) return;
@@ -375,19 +387,39 @@ function TransferToInvestigationPanel({
       setSuccess(COPY.transferSuccess);
       onTransferred();
     } catch (err) {
-      if (err instanceof ApiError && err.status === 403) {
-        setError(COPY.transferNotAssigned);
-      } else {
-        setError(COPY.transferError);
-      }
+      setError(transferErrorMessage(err));
     } finally {
       setSubmitting(false);
     }
   }
 
+  if (!unitsLoading && unitsLoadError) {
+    return (
+      <section className="rounded-lg border border-border bg-card p-4 space-y-3">
+        <SectionLabel>{COPY.transferSectionTitle}</SectionLabel>
+        <p className="text-xs text-muted-foreground">{COPY.transferSectionHelp}</p>
+        <p className="text-sm text-red-600 flex items-center gap-1">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          {unitsLoadError}
+        </p>
+      </section>
+    );
+  }
+
+  if (!unitsLoading && units.length === 0) {
+    return (
+      <section className="rounded-lg border border-border bg-card p-4 space-y-3">
+        <SectionLabel>{COPY.transferSectionTitle}</SectionLabel>
+        <p className="text-xs text-muted-foreground">{COPY.transferSectionHelp}</p>
+        <p className="text-sm text-muted-foreground">{COPY.transferNoUnitsAvailable}</p>
+      </section>
+    );
+  }
+
   return (
     <section className="rounded-lg border border-border bg-card p-4 space-y-3">
       <SectionLabel>{COPY.transferSectionTitle}</SectionLabel>
+      <p className="text-xs text-muted-foreground">{COPY.transferSectionHelp}</p>
       {unitsLoading ? (
         <p className="text-sm text-muted-foreground">{COPY.transferLoadingUnits}</p>
       ) : (
@@ -605,6 +637,7 @@ export function InternalCaseDetailPage() {
     detail.assignedUnitName,
     currentUserId,
   );
+  const transferHint = transferBlockedHint(detail, currentUserId);
 
   return (
     <div className="mx-auto max-w-[900px] px-6 py-6 pb-20">
@@ -750,6 +783,13 @@ export function InternalCaseDetailPage() {
             />
           )}
 
+          {caseId && !canTransferToInvestigation(detail, currentUserId) && transferHint && (
+            <section className="rounded-lg border border-amber-200 bg-amber-50 p-4 space-y-2">
+              <SectionLabel>{COPY.transferSectionTitle}</SectionLabel>
+              <p className="text-sm text-amber-800">{transferHint}</p>
+            </section>
+          )}
+
           {detail.evidence.length > 0 && (
             <section className="rounded-lg border border-border bg-card p-4">
               <SectionLabel>
@@ -763,27 +803,40 @@ export function InternalCaseDetailPage() {
             </section>
           )}
 
-          {detail.statusHistory.length > 0 && (
+          {detail.activityLog.length > 0 && (
             <section className="rounded-lg border border-border bg-card p-4">
-              <SectionLabel>{COPY.statusHistoryTitle}</SectionLabel>
+              <SectionLabel>{COPY.activityLogTitle}</SectionLabel>
               <ul className="space-y-0">
-                {detail.statusHistory.map((h, i) => (
-                  <li key={`${h.changedAt}-${i}`} className="flex gap-2.5 pb-3.5 last:pb-0">
+                {detail.activityLog.map((entry, i) => (
+                  <li
+                    key={`${entry.createdAt}-${entry.eventType}-${entry.id ?? i}`}
+                    className="flex gap-2.5 pb-3.5 last:pb-0"
+                  >
                     <div className="flex flex-col items-center">
-                      <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-primary" />
-                      {i < detail.statusHistory.length - 1 && (
+                      <span className="mt-0.5 text-xs leading-none text-primary" aria-hidden>
+                        {caseEventIcon(entry.icon)}
+                      </span>
+                      {i < detail.activityLog.length - 1 && (
                         <span className="mt-1 w-px flex-1 bg-border" />
                       )}
                     </div>
-                    <div>
-                      <p className="text-xs font-medium text-foreground/80">
-                        {h.fromStatus
-                          ? `${internalStatusLabel(h.fromStatus)} → ${internalStatusLabel(h.toStatus)}`
-                          : internalStatusLabel(h.toStatus)}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-semibold text-foreground">{entry.title}</p>
+                      <p className="text-xs text-foreground/80">{entry.description}</p>
+                      {entry.details.length > 0 && (
+                        <ul className="mt-1 space-y-0.5">
+                          {entry.details.map((item) => (
+                            <li key={item.label} className="text-[10.5px] text-muted-foreground">
+                              {item.label}: {formatDetailValue(item.value)}
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <p className="mt-0.5 text-[10.5px] text-muted-foreground">
+                        {entry.actorName} · {entry.actorRole}
                       </p>
                       <p className="text-[10.5px] text-muted-foreground">
-                        {formatInternalDate(h.changedAt)}
-                        {h.reason ? ` · ${h.reason}` : ''}
+                        {formatInternalDate(entry.createdAt)}
                       </p>
                     </div>
                   </li>

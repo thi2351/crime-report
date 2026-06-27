@@ -26,7 +26,7 @@ public record InternalReportCaseDetailResponse(
 		String assignedUnitName,
 		int version,
 		EvidenceSummaryResponse evidenceSummary,
-		List<InternalStatusHistoryEntry> statusHistory,
+		List<CaseEventView> activityLog,
 		List<EvidenceItem> evidence) {
 
 	public record EvidenceItem(

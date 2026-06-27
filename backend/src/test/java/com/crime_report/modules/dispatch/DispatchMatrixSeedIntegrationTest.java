@@ -39,7 +39,7 @@ class DispatchMatrixSeedIntegrationTest {
 	}
 
 	@Test
-	void ward7948HasFourActiveInvestigatorsByDesk() {
+	void ward7948HasFourActiveInvestigators() {
 		Long count = jdbc.queryForObject(
 				"""
 				SELECT COUNT(*) FROM duty_shifts

@@ -37,7 +37,7 @@ class AutoDispatchIntegrationTest {
 	private static final UUID UNIT_W7948 = UUID.fromString("f0000001-0000-4000-8000-000000000001");
 	private static final UUID OFFICER_DEMO = UUID.fromString("b0000001-0000-4000-8000-000000000002");
 	private static final UUID OFFICER_DEMO2 = UUID.fromString("b0000001-0000-4000-8000-000000000008");
-	private static final UUID PROVINCE_COMMANDER = UUID.fromString("b0000001-0000-4000-8000-000000000005");
+	private static final UUID PROVINCIAL_DUTY_OFFICER = UUID.fromString("b0000001-0000-4000-8000-000000000020");
 	private static final UUID UNIT_P12 = UUID.fromString("f0000001-0000-4000-8000-000000000002");
 	private static final UUID INVESTIGATOR_DEMO = UUID.fromString("b0000001-0000-4000-8000-000000000003");
 	private static final UUID SHIFT_OFFICER_DEMO = UUID.fromString("e0000001-0000-4000-8000-000000000001");
@@ -99,6 +99,12 @@ class AutoDispatchIntegrationTest {
 				String.class,
 				caseId);
 		assertThat(reason).isEqualTo(DispatchAuditReason.LOAD_BALANCED.name());
+
+		Long assignmentEvents = jdbc.queryForObject(
+				"SELECT COUNT(*) FROM case_events WHERE case_id = ? AND event_type = 'OFFICER_ASSIGNED'",
+				Long.class,
+				caseId);
+		assertThat(assignmentEvents).isEqualTo(1L);
 	}
 
 	@Test
@@ -114,7 +120,13 @@ class AutoDispatchIntegrationTest {
 
 	@Test
 	void wardWithoutOnDutyShiftRemainsUnassigned() {
-		// Ward 524 exists in H2 DVHC (V10); no duty_shifts seeded — equivalent to AC5 ward-without-roster scenario.
+		jdbc.update(
+				"""
+				UPDATE duty_shifts SET ends_at = ?
+				WHERE province_code = '12' AND ward_code = '524'
+				""",
+				Timestamp.from(Instant.parse("2020-01-01T00:00:00Z")));
+
 		UUID caseId = submitCase("dispatch.noward", "SOCIAL_ORDER", "12", "524");
 
 		dispatchCaseAssigner.assign(caseId);
@@ -193,7 +205,7 @@ class AutoDispatchIntegrationTest {
 		dispatchCaseAssigner.assignForProvinceEscalation(caseId);
 
 		var assignment = loadAssignment(caseId);
-		assertThat(assignment.officerId()).isEqualTo(PROVINCE_COMMANDER);
+		assertThat(assignment.officerId()).isEqualTo(PROVINCIAL_DUTY_OFFICER);
 		assertThat(assignment.unitId()).isEqualTo(UNIT_P12);
 
 		String reason = jdbc.queryForObject(

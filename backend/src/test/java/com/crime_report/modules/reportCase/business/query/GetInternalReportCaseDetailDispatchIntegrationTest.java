@@ -77,6 +77,7 @@ class GetInternalReportCaseDetailDispatchIntegrationTest {
 				"UPDATE duty_shifts SET ends_at = ? WHERE id = ?",
 				Timestamp.from(Instant.parse("2027-01-01T00:00:00Z")),
 				SHIFT_OFFICER_DEMO2);
+		jdbc.update("DELETE FROM case_events");
 		jdbc.update("DELETE FROM case_status_histories");
 		jdbc.update("DELETE FROM case_dispatch_audits");
 		jdbc.update("""
@@ -104,8 +105,10 @@ class GetInternalReportCaseDetailDispatchIntegrationTest {
 		assertThat(detail.id()).isEqualTo(caseId);
 		assertThat(detail.assignedOfficerId()).isEqualTo(OFFICER_DEMO_ID);
 		assertThat(detail.status()).isEqualTo(InternalCaseStatus.VERIFYING.name());
-		assertThat(detail.statusHistory()).anySatisfy(entry ->
-				assertThat(entry.toStatus()).isEqualTo(InternalCaseStatus.VERIFYING.name()));
+		assertThat(detail.activityLog()).anySatisfy(entry ->
+				assertThat(entry.eventType()).isIn("CASE_OPENED", "STATUS_CHANGED"));
+		assertThat(detail.activityLog()).anySatisfy(entry ->
+				assertThat(entry.eventType()).isEqualTo("OFFICER_ASSIGNED"));
 	}
 
 	private UUID submitCaseForWard7948(String username) {

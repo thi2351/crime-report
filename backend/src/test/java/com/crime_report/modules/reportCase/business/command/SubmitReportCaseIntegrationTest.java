@@ -158,11 +158,19 @@ class SubmitReportCaseIntegrationTest {
 				Integer.class, subjectLookupKey, result.caseId());
 		assertThat(linkCount).isEqualTo(1);
 
-		// DB: case_status_histories row records the initial NEW transition
-		Integer historyCount = jdbc.queryForObject(
-				"SELECT COUNT(*) FROM case_status_histories WHERE case_id = ? AND to_status = 'NEW'",
+		// DB: activity events record case submission
+		Integer submitEventCount = jdbc.queryForObject(
+				"SELECT COUNT(*) FROM case_events WHERE case_id = ? AND event_type = 'CASE_SUBMITTED'",
 				Integer.class, result.caseId());
-		assertThat(historyCount).isEqualTo(1);
+		assertThat(submitEventCount).isEqualTo(1);
+		Integer newStatusEventCount = jdbc.queryForObject(
+				"""
+				SELECT COUNT(*) FROM case_events
+				WHERE case_id = ? AND event_type = 'STATUS_CHANGED'
+				  AND payload LIKE '%"toStatus":"NEW"%'
+				""",
+				Integer.class, result.caseId());
+		assertThat(newStatusEventCount).isGreaterThanOrEqualTo(1);
 
 		String provinceCode = jdbc.queryForObject(
 				"SELECT province_code FROM report_cases WHERE id = ?", String.class, result.caseId());

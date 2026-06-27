@@ -18,6 +18,8 @@ import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.modules.reportCase.domain.PoliceUnitRow;
 import com.crime_report.modules.reportCase.domain.ReportCaseRow;
 import com.crime_report.modules.reportCase.domain.RoutingType;
+import com.crime_report.modules.reportCase.domain.RoutingType;
+import com.crime_report.modules.reportCase.service.CaseActivityRecorder;
 import com.crime_report.modules.reportCase.service.CaseRoutingPolicy;
 import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.validation.ValidationErrors;
@@ -32,6 +34,7 @@ public class InitiateCaseRoutingRequestHandler {
 	private final CurrentUserService currentUserService;
 	private final CaseAccessPolicy caseAccessPolicy;
 	private final CaseRoutingPolicy routingPolicy;
+	private final CaseActivityRecorder activityRecorder;
 
 	public InitiateCaseRoutingRequestHandler(
 			ReportCaseJdbcRepository reportCaseRepository,
@@ -40,7 +43,8 @@ public class InitiateCaseRoutingRequestHandler {
 			CaseDispatchAuditJdbcRepository dispatchAuditRepository,
 			CurrentUserService currentUserService,
 			CaseAccessPolicy caseAccessPolicy,
-			CaseRoutingPolicy routingPolicy) {
+			CaseRoutingPolicy routingPolicy,
+			CaseActivityRecorder activityRecorder) {
 		this.reportCaseRepository = reportCaseRepository;
 		this.routingRequestRepository = routingRequestRepository;
 		this.policeUnitRepository = policeUnitRepository;
@@ -48,6 +52,7 @@ public class InitiateCaseRoutingRequestHandler {
 		this.currentUserService = currentUserService;
 		this.caseAccessPolicy = caseAccessPolicy;
 		this.routingPolicy = routingPolicy;
+		this.activityRecorder = activityRecorder;
 	}
 
 	@Transactional
@@ -95,6 +100,22 @@ public class InitiateCaseRoutingRequestHandler {
 				null,
 				DispatchAuditReason.OFFICER_INITIATED_REROUTE.name(),
 				null,
+				now);
+
+		activityRecorder.recordStatusChangedByOfficer(
+				command.caseId(),
+				user,
+				statusBefore,
+				InternalCaseStatus.WAITING_FOR_TRANSFER,
+				command.reason().trim(),
+				now);
+		activityRecorder.recordRoutingRequested(
+				command.caseId(),
+				user,
+				routingType,
+				fromUnit.id(),
+				toUnit.id(),
+				command.reason().trim(),
 				now);
 
 		return routingRequestId;

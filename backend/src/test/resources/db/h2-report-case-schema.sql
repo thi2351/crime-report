@@ -75,7 +75,6 @@ CREATE TABLE IF NOT EXISTS duty_shifts (
     ward_code VARCHAR(50),
     starts_at TIMESTAMP NOT NULL,
     ends_at TIMESTAMP NOT NULL,
-    desk_type VARCHAR(50),
     created_at TIMESTAMP NOT NULL
 );
 
@@ -116,3 +115,26 @@ CREATE TABLE IF NOT EXISTS case_routing_requests (
 -- H2 does not support PostgreSQL-style partial unique indexes (WHERE status = 'PENDING').
 -- Duplicate pending rows are prevented by application checks + InitiateCaseRoutingRequestHandler conflict mapping.
 CREATE INDEX IF NOT EXISTS idx_case_routing_requests_status ON case_routing_requests (status, created_at DESC);
+
+CREATE TABLE IF NOT EXISTS case_events (
+    id UUID PRIMARY KEY,
+    case_id UUID NOT NULL,
+    event_type VARCHAR(50) NOT NULL,
+    actor_kind VARCHAR(20) NOT NULL,
+    actor_user_id UUID,
+    actor_unit_id UUID,
+    actor_role VARCHAR(100),
+    actor_label VARCHAR(255) NOT NULL,
+    source VARCHAR(50) NOT NULL DEFAULT 'SYSTEM',
+    severity VARCHAR(30) NOT NULL DEFAULT 'INFO',
+    summary VARCHAR(2000) NOT NULL,
+    payload VARCHAR(10000),
+    previous_state VARCHAR(10000),
+    new_state VARCHAR(10000),
+    visibility VARCHAR(20) NOT NULL DEFAULT 'INTERNAL',
+    is_visible_to_case_team BOOLEAN NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMP NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_case_events_case_created_at
+    ON case_events(case_id, created_at ASC);

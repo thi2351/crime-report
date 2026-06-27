@@ -78,6 +78,10 @@ public final class Errors {
 	public static final ErrorItem ASSIGNED_UNIT_REQUIRED =
 			new ErrorItem("assignedUnitId", "required", "Investigation unit is required for transfer.");
 
+	public static final ErrorItem NO_ON_DUTY_INVESTIGATOR_AT_UNIT =
+			new ErrorItem("assignedUnitId", "no_on_duty_investigator",
+					"No on-duty investigator is available at the selected unit.");
+
 	public static final ErrorItem POLICE_UNIT_NOT_FOUND =
 			new ErrorItem("assignedUnitId", "not_found", "Police unit not found or inactive.");
 

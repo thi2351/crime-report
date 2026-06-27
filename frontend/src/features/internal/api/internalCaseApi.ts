@@ -1,5 +1,6 @@
 import { apiClient } from '@/shared/api/apiClient';
 import type { PageResponse } from '@/features/report-case/api/reportCaseApi';
+import type { CaseEventView } from '@/features/internal/caseEventViewUi';
 
 export type InternalCaseStatus =
   | 'NEW'
@@ -37,12 +38,11 @@ export type InternalCaseLocation = {
   addressText: string | null;
 };
 
-export type InternalStatusHistoryEntry = {
-  fromStatus: string | null;
-  toStatus: string;
-  reason: string | null;
-  changedAt: string;
-};
+export type {
+  CaseEventDetailItem,
+  CaseEventView,
+} from '@/features/internal/caseEventViewUi';
+export { caseEventIcon, formatDetailValue } from '@/features/internal/caseEventViewUi';
 
 export type InternalEvidenceItem = {
   id: string;
@@ -82,7 +82,7 @@ export type InternalCaseDetail = {
     uploaded: number;
     expired: number;
   };
-  statusHistory: InternalStatusHistoryEntry[];
+  activityLog: CaseEventView[];
   evidence: InternalEvidenceItem[];
 };
 
@@ -139,16 +139,9 @@ export type ChangeInternalCaseStatusParams = {
   lockToken?: string | null;
 };
 
-export function listInvestigationUnits(params: {
-  provinceCode?: string | null;
-  wardCode?: string | null;
-} = {}): Promise<PoliceUnitSummary[]> {
-  const search = new URLSearchParams();
-  if (params.provinceCode) search.set('provinceCode', params.provinceCode);
-  if (params.wardCode) search.set('wardCode', params.wardCode);
-  const query = search.toString();
+export function listInvestigationTargetUnits(caseId: string): Promise<PoliceUnitSummary[]> {
   return apiClient<PoliceUnitSummary[]>(
-    `/api/internal/police-units${query ? `?${query}` : ''}`,
+    `${BASE}/${encodeURIComponent(caseId)}/investigation-target-units`,
   );
 }
 

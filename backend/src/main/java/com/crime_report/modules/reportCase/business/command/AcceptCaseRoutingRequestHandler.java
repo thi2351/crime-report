@@ -8,11 +8,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.dispatch.docentities.repository.CaseDispatchAuditJdbcRepository;
+import com.crime_report.modules.dispatch.docentities.repository.DispatchQueryRepository;
 import com.crime_report.modules.dispatch.service.DispatchCaseAssigner;
+import com.crime_report.modules.dispatch.service.UnitStaffCaseAssigner;
 import com.crime_report.modules.reportCase.docEntities.repository.CaseRoutingRequestJdbcRepository;
 import com.crime_report.modules.reportCase.docEntities.repository.PoliceUnitJdbcRepository;
 import com.crime_report.modules.reportCase.docEntities.repository.ReportCaseJdbcRepository;
+import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.modules.reportCase.domain.RoutingRequestStatus;
+import com.crime_report.modules.reportCase.service.CaseActivityRecorder;
 import com.crime_report.modules.reportCase.service.CaseRoutingPolicy;
 import com.crime_report.shared.exception.Errors;
 
@@ -24,8 +28,11 @@ public class AcceptCaseRoutingRequestHandler {
 	private final PoliceUnitJdbcRepository policeUnitRepository;
 	private final CaseDispatchAuditJdbcRepository dispatchAuditRepository;
 	private final DispatchCaseAssigner dispatchCaseAssigner;
+	private final UnitStaffCaseAssigner unitStaffCaseAssigner;
+	private final DispatchQueryRepository dispatchQueryRepository;
 	private final CaseRoutingPolicy routingPolicy;
 	private final CurrentUserService currentUserService;
+	private final CaseActivityRecorder activityRecorder;
 
 	public AcceptCaseRoutingRequestHandler(
 			CaseRoutingRequestJdbcRepository routingRequestRepository,
@@ -33,15 +40,21 @@ public class AcceptCaseRoutingRequestHandler {
 			PoliceUnitJdbcRepository policeUnitRepository,
 			CaseDispatchAuditJdbcRepository dispatchAuditRepository,
 			DispatchCaseAssigner dispatchCaseAssigner,
+			UnitStaffCaseAssigner unitStaffCaseAssigner,
+			DispatchQueryRepository dispatchQueryRepository,
 			CaseRoutingPolicy routingPolicy,
-			CurrentUserService currentUserService) {
+			CurrentUserService currentUserService,
+			CaseActivityRecorder activityRecorder) {
 		this.routingRequestRepository = routingRequestRepository;
 		this.reportCaseRepository = reportCaseRepository;
 		this.policeUnitRepository = policeUnitRepository;
 		this.dispatchAuditRepository = dispatchAuditRepository;
 		this.dispatchCaseAssigner = dispatchCaseAssigner;
+		this.unitStaffCaseAssigner = unitStaffCaseAssigner;
+		this.dispatchQueryRepository = dispatchQueryRepository;
 		this.routingPolicy = routingPolicy;
 		this.currentUserService = currentUserService;
+		this.activityRecorder = activityRecorder;
 	}
 
 	@Transactional
@@ -54,6 +67,12 @@ public class AcceptCaseRoutingRequestHandler {
 		routingPolicy.requireTargetUnit(user, request);
 
 		routingPolicy.requireRoutingAllowed(request);
+
+		if (routingPolicy.isEscalation(request.routingType())
+				&& request.caseStatusBefore() == InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION
+				&& dispatchQueryRepository.findEligibleInvestigatorShifts(request.toUnitId()).isEmpty()) {
+			throw Errors.badRequest(Errors.NO_ON_DUTY_INVESTIGATOR_AT_UNIT);
+		}
 
 		Instant now = Instant.now();
 		routingRequestRepository.resolve(
@@ -73,7 +92,11 @@ public class AcceptCaseRoutingRequestHandler {
 				statusAfterAccept);
 
 		if (routingPolicy.isEscalation(request.routingType())) {
-			dispatchCaseAssigner.assignForProvinceEscalation(request.caseId());
+			if (request.caseStatusBefore() == InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION) {
+				unitStaffCaseAssigner.assign(request.caseId());
+			} else {
+				dispatchCaseAssigner.assignForProvinceEscalation(request.caseId());
+			}
 		} else {
 			dispatchCaseAssigner.assign(request.caseId());
 		}
@@ -87,5 +110,24 @@ public class AcceptCaseRoutingRequestHandler {
 				routingPolicy.acceptAuditReason(request.routingType()),
 				null,
 				now);
+
+		var updatedCase = reportCaseRepository.requireById(request.caseId());
+		activityRecorder.recordRoutingAccepted(
+				request.caseId(),
+				user,
+				request.routingType(),
+				request.fromUnitId(),
+				request.toUnitId(),
+				updatedCase.assignedOfficerId(),
+				now);
+		if (statusAfterAccept != InternalCaseStatus.WAITING_FOR_TRANSFER) {
+			activityRecorder.recordStatusChangedByOfficer(
+					request.caseId(),
+					user,
+					InternalCaseStatus.WAITING_FOR_TRANSFER,
+					statusAfterAccept,
+					null,
+					now);
+		}
 	}
 }

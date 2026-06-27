@@ -31,7 +31,7 @@ class CaseRoutingRequestIntegrationTest {
 	private static final UUID CATEGORY_ID = UUID.fromString("e0000001-0000-4000-8000-000000000001");
 	private static final UUID OFFICER_7948 = UUID.fromString("b0000001-0000-4000-8000-000000000002");
 	private static final UUID OFFICER_524 = UUID.fromString("b0000001-0000-4000-8000-00000000000a");
-	private static final UUID PROVINCE_COMMANDER = UUID.fromString("b0000001-0000-4000-8000-000000000005");
+	private static final UUID PROVINCIAL_DUTY_OFFICER = UUID.fromString("b0000001-0000-4000-8000-000000000020");
 	private static final UUID UNIT_W7948 = UUID.fromString("f0000001-0000-4000-8000-000000000001");
 	private static final UUID UNIT_W524 = UUID.fromString("f0000001-0000-4000-8000-000000000005");
 	private static final UUID UNIT_P12 = UUID.fromString("f0000001-0000-4000-8000-000000000002");
@@ -85,8 +85,8 @@ class CaseRoutingRequestIntegrationTest {
 				"""
 				INSERT INTO duty_shifts (
 				    id, user_id, unit_id, role_on_duty, province_code, ward_code,
-				    starts_at, ends_at, desk_type, created_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
+				    starts_at, ends_at, created_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, CURRENT_TIMESTAMP)
 				""",
 				UUID.fromString("e0000001-0000-4000-8000-000000000008"),
 				OFFICER_524,
@@ -95,8 +95,7 @@ class CaseRoutingRequestIntegrationTest {
 				"12",
 				"524",
 				Timestamp.from(Instant.parse("2026-01-01T00:00:00Z")),
-				Timestamp.from(Instant.parse("2027-01-01T00:00:00Z")),
-				"GENERAL");
+				Timestamp.from(Instant.parse("2027-01-01T00:00:00Z")));
 	}
 
 	@Test
@@ -110,6 +109,15 @@ class CaseRoutingRequestIntegrationTest {
 		assertThat(loadRoutingType(routingRequestId)).isEqualTo(RoutingType.TRANSFER.name());
 		assertThat(loadCaseStatus(caseId)).isEqualTo(InternalCaseStatus.WAITING_FOR_TRANSFER.name());
 		assertThat(loadOfficerId(caseId)).isEqualTo(OFFICER_7948);
+
+		Long routingEvents = jdbc.queryForObject(
+				"""
+				SELECT COUNT(*) FROM case_events
+				WHERE case_id = ? AND event_type IN ('ROUTING_REQUESTED', 'STATUS_CHANGED')
+				""",
+				Long.class,
+				caseId);
+		assertThat(routingEvents).isGreaterThanOrEqualTo(2L);
 
 		authenticate("officer.ward524");
 		acceptHandler.handle(new AcceptCaseRoutingRequestCommand(routingRequestId));
@@ -162,7 +170,7 @@ class CaseRoutingRequestIntegrationTest {
 		acceptHandler.handle(new AcceptCaseRoutingRequestCommand(routingRequestId));
 
 		assertThat(loadAssignedUnitId(caseId)).isEqualTo(UNIT_P12);
-		assertThat(loadOfficerId(caseId)).isEqualTo(PROVINCE_COMMANDER);
+		assertThat(loadOfficerId(caseId)).isEqualTo(PROVINCIAL_DUTY_OFFICER);
 		assertThat(auditExists(caseId, DispatchAuditReason.ESCALATE_ACCEPTED.name())).isTrue();
 	}
 
@@ -251,6 +259,68 @@ class CaseRoutingRequestIntegrationTest {
 				caseId, UNIT_P12, "Escalate during investigation", 1));
 
 		assertThat(loadRoutingType(routingRequestId)).isEqualTo(RoutingType.ESCALATE.name());
+	}
+
+	@Test
+	void investigationEscalateAcceptAssignsProvincialInvestigator() {
+		UUID caseId = UUID.randomUUID();
+		UUID investigatorId = UUID.fromString("b0000001-0000-4000-8000-000000000003");
+		Instant now = Instant.parse("2026-04-01T10:00:00Z");
+		jdbc.update(
+				"""
+				INSERT INTO report_cases (
+				    id, case_code, category_id, description, occurred_at, reported_at, status,
+				    has_weapon, is_happening_now, has_injured_people,
+				    urgency_score, urgency_level, urgency_status,
+				    province_code, ward_code, address_text,
+				    assigned_unit_id, assigned_officer_id, auto_assigned, version, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				""",
+				caseId,
+				"RC-ROUTE-INV-ACCEPT",
+				CATEGORY_ID,
+				"Investigation escalate accept",
+				Timestamp.from(now),
+				Timestamp.from(now),
+				InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION.name(),
+				false,
+				false,
+				false,
+				50,
+				"MEDIUM",
+				"Preliminary",
+				"12",
+				"7948",
+				"Test",
+				UNIT_W7948,
+				investigatorId,
+				false,
+				1,
+				Timestamp.from(now),
+				Timestamp.from(now));
+
+		authenticate("investigator.demo");
+
+		UUID routingRequestId = initiateHandler.handle(new InitiateCaseRoutingRequestCommand(
+				caseId, UNIT_P12, "Escalate investigation to province", 1));
+
+		authenticate("commander.province.demo");
+		acceptHandler.handle(new AcceptCaseRoutingRequestCommand(routingRequestId));
+
+		assertThat(loadAssignedUnitId(caseId)).isEqualTo(UNIT_P12);
+		assertThat(loadCaseStatus(caseId)).isEqualTo(InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION.name());
+		assertThat(loadOfficerId(caseId)).isNotNull();
+		Long onDutyAtP12 = jdbc.queryForObject(
+				"""
+				SELECT COUNT(*) FROM duty_shifts
+				WHERE user_id = ? AND unit_id = ? AND role_on_duty = 'INVESTIGATOR'
+				  AND starts_at <= CURRENT_TIMESTAMP AND CURRENT_TIMESTAMP < ends_at
+				""",
+				Long.class,
+				loadOfficerId(caseId),
+				UNIT_P12);
+		assertThat(onDutyAtP12).isEqualTo(1L);
+		assertThat(auditExists(caseId, DispatchAuditReason.ESCALATE_ACCEPTED.name())).isTrue();
 	}
 
 	private UUID insertVerifyingCase(

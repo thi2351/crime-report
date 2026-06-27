@@ -5,6 +5,7 @@ import com.crime_report.modules.dispatch.docentities.repository.DispatchQueryRep
 import com.crime_report.modules.dispatch.domain.DispatchAuditReason;
 import com.crime_report.modules.dispatch.domain.EligibleDutyShift;
 import com.crime_report.modules.reportCase.docEntities.repository.ReportCaseJdbcRepository;
+import com.crime_report.modules.reportCase.service.CaseActivityRecorder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,16 +20,19 @@ public class DispatchCaseAssigner {
 	private final ReportCaseJdbcRepository reportCaseRepository;
 	private final DispatchQueryRepository dispatchQueryRepository;
 	private final CaseDispatchAuditJdbcRepository dispatchAuditRepository;
+	private final CaseActivityRecorder activityRecorder;
 	private final Random dispatchRandom;
 
 	public DispatchCaseAssigner(
 			ReportCaseJdbcRepository reportCaseRepository,
 			DispatchQueryRepository dispatchQueryRepository,
 			CaseDispatchAuditJdbcRepository dispatchAuditRepository,
+			CaseActivityRecorder activityRecorder,
 			Random dispatchRandom) {
 		this.reportCaseRepository = reportCaseRepository;
 		this.dispatchQueryRepository = dispatchQueryRepository;
 		this.dispatchAuditRepository = dispatchAuditRepository;
+		this.activityRecorder = activityRecorder;
 		this.dispatchRandom = dispatchRandom;
 	}
 
@@ -60,6 +64,7 @@ public class DispatchCaseAssigner {
 			return;
 		}
 
+		Instant now = Instant.now();
 		dispatchAuditRepository.insert(
 				UUID.randomUUID(),
 				caseId,
@@ -68,7 +73,9 @@ public class DispatchCaseAssigner {
 				selected.unitId(),
 				DispatchAuditReason.LOAD_BALANCED.name(),
 				selected.openCaseCount(),
-				Instant.now());
+				now);
+		activityRecorder.recordOfficerAssigned(
+				caseId, selected.userId(), selected.unitId(), DispatchAuditReason.LOAD_BALANCED.name(), now);
 	}
 
 	/**
@@ -104,6 +111,7 @@ public class DispatchCaseAssigner {
 			return;
 		}
 
+		Instant now = Instant.now();
 		dispatchAuditRepository.insert(
 				UUID.randomUUID(),
 				caseId,
@@ -112,7 +120,13 @@ public class DispatchCaseAssigner {
 				selected.unitId(),
 				DispatchAuditReason.PROVINCE_ESCALATION_LOAD_BALANCED.name(),
 				selected.openCaseCount(),
-				Instant.now());
+				now);
+		activityRecorder.recordOfficerAssigned(
+				caseId,
+				selected.userId(),
+				selected.unitId(),
+				DispatchAuditReason.PROVINCE_ESCALATION_LOAD_BALANCED.name(),
+				now);
 	}
 
 	private EligibleDutyShift pickMinimumLoad(List<EligibleDutyShift> shifts) {

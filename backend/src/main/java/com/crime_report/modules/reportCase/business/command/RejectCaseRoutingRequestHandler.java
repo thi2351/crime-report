@@ -12,7 +12,9 @@ import com.crime_report.modules.dispatch.service.DispatchCaseAssigner;
 import com.crime_report.modules.reportCase.docEntities.repository.CaseRoutingRequestJdbcRepository;
 import com.crime_report.modules.reportCase.docEntities.repository.PoliceUnitJdbcRepository;
 import com.crime_report.modules.reportCase.docEntities.repository.ReportCaseJdbcRepository;
+import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.modules.reportCase.domain.RoutingRequestStatus;
+import com.crime_report.modules.reportCase.service.CaseActivityRecorder;
 import com.crime_report.modules.reportCase.service.CaseRoutingPolicy;
 import com.crime_report.shared.exception.Errors;
 
@@ -26,6 +28,7 @@ public class RejectCaseRoutingRequestHandler {
 	private final DispatchCaseAssigner dispatchCaseAssigner;
 	private final CaseRoutingPolicy routingPolicy;
 	private final CurrentUserService currentUserService;
+	private final CaseActivityRecorder activityRecorder;
 
 	public RejectCaseRoutingRequestHandler(
 			CaseRoutingRequestJdbcRepository routingRequestRepository,
@@ -34,7 +37,8 @@ public class RejectCaseRoutingRequestHandler {
 			CaseDispatchAuditJdbcRepository dispatchAuditRepository,
 			DispatchCaseAssigner dispatchCaseAssigner,
 			CaseRoutingPolicy routingPolicy,
-			CurrentUserService currentUserService) {
+			CurrentUserService currentUserService,
+			CaseActivityRecorder activityRecorder) {
 		this.routingRequestRepository = routingRequestRepository;
 		this.reportCaseRepository = reportCaseRepository;
 		this.policeUnitRepository = policeUnitRepository;
@@ -42,6 +46,7 @@ public class RejectCaseRoutingRequestHandler {
 		this.dispatchCaseAssigner = dispatchCaseAssigner;
 		this.routingPolicy = routingPolicy;
 		this.currentUserService = currentUserService;
+		this.activityRecorder = activityRecorder;
 	}
 
 	@Transactional
@@ -76,6 +81,22 @@ public class RejectCaseRoutingRequestHandler {
 				null,
 				routingPolicy.rejectAuditReason(request.routingType()),
 				null,
+				now);
+
+		activityRecorder.recordRoutingRejected(
+				request.caseId(),
+				user,
+				request.routingType(),
+				request.fromUnitId(),
+				request.toUnitId(),
+				command.reason(),
+				now);
+		activityRecorder.recordStatusChangedByOfficer(
+				request.caseId(),
+				user,
+				InternalCaseStatus.WAITING_FOR_TRANSFER,
+				request.caseStatusBefore(),
+				command.reason(),
 				now);
 	}
 }

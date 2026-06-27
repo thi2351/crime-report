@@ -1,0 +1,424 @@
+package com.crime_report.modules.reportCase.service;
+
+import com.crime_report.modules.auth.docEntities.repository.UserJpaRepository;
+import com.crime_report.modules.auth.domain.CurrentUser;
+import com.crime_report.modules.reportCase.business.command.CaseEventCommand;
+import com.crime_report.modules.reportCase.docEntities.repository.PoliceUnitJdbcRepository;
+import com.crime_report.modules.reportCase.domain.CaseActivityActorKind;
+import com.crime_report.modules.reportCase.domain.CaseActivityEventType;
+import com.crime_report.modules.reportCase.domain.CaseActivitySubjectType;
+import com.crime_report.modules.reportCase.domain.CaseActivityVisibility;
+import com.crime_report.modules.reportCase.domain.CaseEventSeverity;
+import com.crime_report.modules.reportCase.domain.CaseEventSource;
+import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
+import com.crime_report.modules.reportCase.domain.RoutingType;
+import org.springframework.stereotype.Service;
+
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+
+@Service
+public class CaseActivityRecorder {
+
+	private static final String CITIZEN_LABEL = "Người báo tin";
+	private static final String SYSTEM_LABEL = "Hệ thống";
+
+	private final CaseEventService caseEventService;
+	private final UserJpaRepository userRepository;
+	private final PoliceUnitJdbcRepository policeUnitRepository;
+
+	public CaseActivityRecorder(
+			CaseEventService caseEventService,
+			UserJpaRepository userRepository,
+			PoliceUnitJdbcRepository policeUnitRepository) {
+		this.caseEventService = caseEventService;
+		this.userRepository = userRepository;
+		this.policeUnitRepository = policeUnitRepository;
+	}
+
+	public void recordCaseSubmitted(UUID caseId, UUID citizenId, Instant occurredAt) {
+		record(
+				caseId,
+				CaseActivityEventType.CASE_SUBMITTED,
+				CaseActivityActorKind.CITIZEN,
+				citizenId,
+				null,
+				CITIZEN_LABEL,
+				CaseActivitySummaryBuilder.caseSubmitted(),
+				payload("toStatus", InternalCaseStatus.NEW.name()),
+				null,
+				Map.of("status", InternalCaseStatus.NEW.name()),
+				CaseActivityVisibility.PUBLIC,
+				occurredAt);
+		recordStatusChanged(
+				caseId,
+				citizenId,
+				CaseActivityActorKind.CITIZEN,
+				CITIZEN_LABEL,
+				null,
+				InternalCaseStatus.NEW,
+				null,
+				occurredAt);
+	}
+
+	public void recordStatusChanged(
+			UUID caseId,
+			UUID actorUserId,
+			CaseActivityActorKind actorKind,
+			String actorLabel,
+			InternalCaseStatus from,
+			InternalCaseStatus to,
+			String reason,
+			Instant occurredAt) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		if (from != null) {
+			payload.put("fromStatus", from.name());
+		}
+		payload.put("toStatus", to.name());
+		if (reason != null && !reason.isBlank()) {
+			payload.put("reason", reason);
+		}
+		Map<String, Object> previousState = from != null ? Map.of("status", from.name()) : null;
+		Map<String, Object> newState = Map.of("status", to.name());
+		record(
+				caseId,
+				CaseActivityEventType.STATUS_CHANGED,
+				actorKind,
+				actorUserId,
+				null,
+				actorLabel,
+				CaseActivitySummaryBuilder.statusChanged(from, to),
+				payload,
+				previousState,
+				newState,
+				CaseActivitySummaryBuilder.visibilityForStatusChange(from, to),
+				occurredAt);
+	}
+
+	public void recordCaseOpened(UUID caseId, CurrentUser officer, Instant occurredAt) {
+		String actorLabel = officer.username();
+		record(
+				caseId,
+				CaseActivityEventType.CASE_OPENED,
+				CaseActivityActorKind.OFFICER,
+				officer.id(),
+				null,
+				actorLabel,
+				CaseActivitySummaryBuilder.caseOpened(actorLabel),
+				payload("fromStatus", InternalCaseStatus.NEW.name(), "toStatus", InternalCaseStatus.VERIFYING.name()),
+				Map.of("status", InternalCaseStatus.NEW.name()),
+				Map.of("status", InternalCaseStatus.VERIFYING.name()),
+				CaseActivityVisibility.INTERNAL,
+				occurredAt);
+		recordStatusChanged(
+				caseId,
+				officer.id(),
+				CaseActivityActorKind.OFFICER,
+				actorLabel,
+				InternalCaseStatus.NEW,
+				InternalCaseStatus.VERIFYING,
+				"Opened for verification",
+				occurredAt);
+	}
+
+	public void recordStatusChangedByOfficer(
+			UUID caseId,
+			CurrentUser officer,
+			InternalCaseStatus from,
+			InternalCaseStatus to,
+			String reason,
+			Instant occurredAt) {
+		recordStatusChanged(
+				caseId,
+				officer.id(),
+				CaseActivityActorKind.OFFICER,
+				officer.username(),
+				from,
+				to,
+				reason,
+				occurredAt);
+	}
+
+	public void recordInvestigationHandoff(
+			UUID caseId,
+			CurrentUser officer,
+			UUID targetUnitId,
+			String reason,
+			Instant occurredAt) {
+		String unitName = unitName(targetUnitId);
+		Map<String, Object> payload = CaseActivityPayloadMapper.withTransferDetail(
+				new LinkedHashMap<>(), null, unitName, null);
+		if (reason != null && !reason.isBlank()) {
+			payload.put("reason", reason);
+		}
+		record(
+				caseId,
+				CaseActivityEventType.INVESTIGATION_HANDOFF,
+				CaseActivityActorKind.OFFICER,
+				officer.id(),
+				targetUnitId,
+				officer.username(),
+				CaseActivitySummaryBuilder.investigationHandoff(officer.username(), unitName, null),
+				payload,
+				null,
+				null,
+				CaseActivityVisibility.INTERNAL,
+				occurredAt);
+	}
+
+	public void recordOfficerAssigned(
+			UUID caseId,
+			UUID officerId,
+			UUID unitId,
+			String dispatchReason,
+			Instant occurredAt) {
+		String officerUsername = userRepository.findUsernameById(officerId).orElse("cán bộ");
+		String unitName = unitId != null ? unitName(unitId) : null;
+		Map<String, Object> payload = CaseActivityPayloadMapper.withTransferDetail(
+				new LinkedHashMap<>(), null, unitName, officerUsername);
+		if (dispatchReason != null) {
+			payload.put("dispatchReason", dispatchReason);
+		}
+		record(
+				caseId,
+				CaseActivityEventType.OFFICER_ASSIGNED,
+				CaseActivityActorKind.SYSTEM,
+				officerId,
+				unitId,
+				SYSTEM_LABEL,
+				CaseActivitySummaryBuilder.officerAssigned(officerUsername, unitName),
+				payload,
+				null,
+				null,
+				CaseActivityVisibility.INTERNAL,
+				occurredAt);
+	}
+
+	public void recordRoutingRequested(
+			UUID caseId,
+			CurrentUser initiator,
+			RoutingType routingType,
+			UUID fromUnitId,
+			UUID toUnitId,
+			String reason,
+			Instant occurredAt) {
+		String fromUnitName = unitName(fromUnitId);
+		String toUnitName = unitName(toUnitId);
+		Map<String, Object> payload = transferPayload(fromUnitId, toUnitId, fromUnitName, toUnitName, null, null);
+		payload.put("routingType", routingType.name());
+		payload.put("reason", reason);
+		record(
+				caseId,
+				CaseActivityEventType.ROUTING_REQUESTED,
+				CaseActivityActorKind.OFFICER,
+				initiator.id(),
+				fromUnitId,
+				initiator.username(),
+				CaseActivitySummaryBuilder.routingRequested(
+						initiator.username(), routingType, fromUnitName, toUnitName),
+				payload,
+				null,
+				null,
+				CaseActivityVisibility.INTERNAL,
+				occurredAt);
+	}
+
+	public void recordRoutingAccepted(
+			UUID caseId,
+			CurrentUser resolver,
+			RoutingType routingType,
+			UUID fromUnitId,
+			UUID toUnitId,
+			UUID targetOfficerId,
+			Instant occurredAt) {
+		String fromUnitName = unitName(fromUnitId);
+		String toUnitName = unitName(toUnitId);
+		String targetOfficerUsername = username(targetOfficerId);
+		Map<String, Object> payload = transferPayload(
+				fromUnitId, toUnitId, fromUnitName, toUnitName, targetOfficerId, targetOfficerUsername);
+		payload.put("routingType", routingType.name());
+		record(
+				caseId,
+				CaseActivityEventType.ROUTING_ACCEPTED,
+				CaseActivityActorKind.OFFICER,
+				resolver.id(),
+				toUnitId,
+				resolver.username(),
+				CaseActivitySummaryBuilder.routingAccepted(
+						resolver.username(), routingType, toUnitName, targetOfficerUsername),
+				payload,
+				null,
+				null,
+				CaseActivityVisibility.INTERNAL,
+				occurredAt);
+	}
+
+	public void recordRoutingRejected(
+			UUID caseId,
+			CurrentUser resolver,
+			RoutingType routingType,
+			UUID fromUnitId,
+			UUID toUnitId,
+			String reason,
+			Instant occurredAt) {
+		String fromUnitName = unitName(fromUnitId);
+		String toUnitName = unitName(toUnitId);
+		Map<String, Object> payload = transferPayload(fromUnitId, toUnitId, fromUnitName, toUnitName, null, null);
+		payload.put("routingType", routingType.name());
+		if (reason != null && !reason.isBlank()) {
+			payload.put("reason", reason);
+		}
+		record(
+				caseId,
+				CaseActivityEventType.ROUTING_REJECTED,
+				CaseActivityActorKind.OFFICER,
+				resolver.id(),
+				fromUnitId,
+				resolver.username(),
+				CaseActivitySummaryBuilder.routingRejected(
+						resolver.username(), routingType, fromUnitName, toUnitName),
+				payload,
+				null,
+				null,
+				CaseActivityVisibility.INTERNAL,
+				occurredAt);
+	}
+
+	public void recordEvidenceUploaded(
+			UUID caseId,
+			UUID actorUserId,
+			CaseActivityActorKind actorKind,
+			String actorLabel,
+			String fileName,
+			Instant occurredAt) {
+		Map<String, Object> payload = CaseActivityPayloadMapper.withSubjectDetail(
+				new LinkedHashMap<>(), CaseActivitySubjectType.EVIDENCE, fileName);
+		payload.put("evidenceFileName", fileName);
+		record(
+				caseId,
+				CaseActivityEventType.EVIDENCE_UPLOADED,
+				actorKind,
+				actorUserId,
+				null,
+				actorLabel,
+				CaseActivitySummaryBuilder.evidenceUploaded(actorLabel, fileName),
+				payload,
+				null,
+				null,
+				CaseActivityVisibility.INTERNAL,
+				occurredAt);
+	}
+
+	public void recordEvidenceUploadedByOfficer(UUID caseId, CurrentUser officer, String fileName, Instant occurredAt) {
+		recordEvidenceUploaded(
+				caseId, officer.id(), CaseActivityActorKind.OFFICER, officer.username(), fileName, occurredAt);
+	}
+
+	public void recordEvidenceUploadedByCitizen(UUID caseId, UUID citizenId, String fileName, Instant occurredAt) {
+		recordEvidenceUploaded(
+				caseId, citizenId, CaseActivityActorKind.CITIZEN, CITIZEN_LABEL, fileName, occurredAt);
+	}
+
+	public void recordFieldUpdated(
+			UUID caseId,
+			CurrentUser actor,
+			CaseActivitySubjectType subjectType,
+			String subjectLabel,
+			Instant occurredAt) {
+		Map<String, Object> payload = CaseActivityPayloadMapper.withSubjectDetail(
+				new LinkedHashMap<>(), subjectType, subjectLabel);
+		record(
+				caseId,
+				CaseActivityEventType.CASE_FIELD_UPDATED,
+				CaseActivityActorKind.OFFICER,
+				actor.id(),
+				null,
+				actor.username(),
+				CaseActivitySummaryBuilder.fieldUpdated(actor.username(), subjectType),
+				payload,
+				null,
+				null,
+				CaseActivityVisibility.INTERNAL,
+				occurredAt);
+	}
+
+	private Map<String, Object> transferPayload(
+			UUID fromUnitId,
+			UUID toUnitId,
+			String fromUnitName,
+			String toUnitName,
+			UUID targetOfficerId,
+			String targetOfficerUsername) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		if (fromUnitId != null) {
+			payload.put("fromUnitId", fromUnitId.toString());
+		}
+		if (toUnitId != null) {
+			payload.put("toUnitId", toUnitId.toString());
+		}
+		return CaseActivityPayloadMapper.withTransferDetail(
+				payload, fromUnitName, toUnitName, targetOfficerUsername);
+	}
+
+	private String unitName(UUID unitId) {
+		if (unitId == null) {
+			return null;
+		}
+		return policeUnitRepository.findById(unitId).map(u -> u.name()).orElse(null);
+	}
+
+	private String username(UUID userId) {
+		if (userId == null) {
+			return null;
+		}
+		return userRepository.findUsernameById(userId).orElse(null);
+	}
+
+	private void record(
+			UUID caseId,
+			CaseActivityEventType eventType,
+			CaseActivityActorKind actorKind,
+			UUID actorUserId,
+			UUID actorUnitId,
+			String actorLabel,
+			String summary,
+			Map<String, Object> payload,
+			Map<String, Object> previousState,
+			Map<String, Object> newState,
+			CaseActivityVisibility visibility,
+			Instant occurredAt) {
+		CaseEventSource source = actorKind == CaseActivityActorKind.SYSTEM
+				? CaseEventSource.SYSTEM
+				: CaseEventSource.WEB_APP;
+		caseEventService.recordEvent(new CaseEventCommand(
+				caseId,
+				eventType,
+				actorKind,
+				actorUserId,
+				actorUnitId,
+				actorLabel,
+				source,
+				CaseEventSeverity.INFO,
+				summary,
+				payload,
+				previousState,
+				newState,
+				null,
+				visibility,
+				true,
+				occurredAt));
+	}
+
+	private static Map<String, Object> payload(String key, String value) {
+		return Map.of(key, value);
+	}
+
+	private static Map<String, Object> payload(String k1, String v1, String k2, String v2) {
+		Map<String, Object> map = new LinkedHashMap<>();
+		map.put(k1, v1);
+		map.put(k2, v2);
+		return map;
+	}
+}

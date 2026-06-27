@@ -11,12 +11,13 @@ import com.crime_report.modules.auth.domain.CurrentUser;
 import com.crime_report.modules.auth.domain.RoleCode;
 import com.crime_report.modules.auth.service.CaseAccessPolicy;
 import com.crime_report.modules.auth.service.CurrentUserService;
-import com.crime_report.modules.reportCase.docEntities.repository.CaseStatusHistoryJdbcRepository;
+import com.crime_report.modules.dispatch.docentities.repository.DispatchQueryRepository;
 import com.crime_report.modules.reportCase.docEntities.repository.PoliceUnitJdbcRepository;
 import com.crime_report.modules.reportCase.docEntities.repository.ReportCaseJdbcRepository;
 import com.crime_report.modules.reportCase.domain.CaseStatusTransition;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.modules.reportCase.domain.ReportCaseRow;
+import com.crime_report.modules.reportCase.service.CaseActivityRecorder;
 import com.crime_report.modules.reportCase.service.PostTransferUnitStaffEnqueuer;
 import com.crime_report.shared.exception.Errors;
 
@@ -24,25 +25,28 @@ import com.crime_report.shared.exception.Errors;
 public class ChangeCaseStatusHandler {
 
 	private final ReportCaseJdbcRepository reportCaseRepository;
-	private final CaseStatusHistoryJdbcRepository caseStatusHistoryRepository;
 	private final PoliceUnitJdbcRepository policeUnitRepository;
 	private final PostTransferUnitStaffEnqueuer postTransferUnitStaffEnqueuer;
 	private final CurrentUserService currentUserService;
 	private final CaseAccessPolicy caseAccessPolicy;
+	private final DispatchQueryRepository dispatchQueryRepository;
+	private final CaseActivityRecorder activityRecorder;
 
 	public ChangeCaseStatusHandler(
 			ReportCaseJdbcRepository reportCaseRepository,
-			CaseStatusHistoryJdbcRepository caseStatusHistoryRepository,
 			PoliceUnitJdbcRepository policeUnitRepository,
 			PostTransferUnitStaffEnqueuer postTransferUnitStaffEnqueuer,
 			CurrentUserService currentUserService,
-			CaseAccessPolicy caseAccessPolicy) {
+			CaseAccessPolicy caseAccessPolicy,
+			DispatchQueryRepository dispatchQueryRepository,
+			CaseActivityRecorder activityRecorder) {
 		this.reportCaseRepository = reportCaseRepository;
-		this.caseStatusHistoryRepository = caseStatusHistoryRepository;
 		this.policeUnitRepository = policeUnitRepository;
 		this.postTransferUnitStaffEnqueuer = postTransferUnitStaffEnqueuer;
 		this.currentUserService = currentUserService;
 		this.caseAccessPolicy = caseAccessPolicy;
+		this.dispatchQueryRepository = dispatchQueryRepository;
+		this.activityRecorder = activityRecorder;
 	}
 
 	@Transactional
@@ -68,7 +72,7 @@ public class ChangeCaseStatusHandler {
 		InternalCaseStatus fromStatus = caseRow.internalStatus();
 		CaseStatusTransition.validateOrBadRequest(fromStatus, command.toStatus());
 		reportCaseRepository.updateStatus(command.caseId(), command.toStatus(), command.version());
-		insertHistory(user, command, fromStatus);
+		recordStatusChange(user, command, fromStatus);
 	}
 
 	private void handleTransferToInvestigation(
@@ -79,23 +83,29 @@ public class ChangeCaseStatusHandler {
 		}
 		policeUnitRepository.requireActive(command.assignedUnitId());
 
+		if (dispatchQueryRepository.findEligibleInvestigatorShifts(command.assignedUnitId()).isEmpty()) {
+			throw Errors.badRequest(Errors.NO_ON_DUTY_INVESTIGATOR_AT_UNIT);
+		}
+
 		InternalCaseStatus fromStatus = caseRow.internalStatus();
 		CaseStatusTransition.validateOrBadRequest(fromStatus, command.toStatus());
 
 		reportCaseRepository.transferToInvestigation(
 				command.caseId(), command.assignedUnitId(), command.version());
-		insertHistory(user, command, fromStatus);
+		Instant now = Instant.now();
+		recordStatusChange(user, command, fromStatus);
+		activityRecorder.recordInvestigationHandoff(
+				command.caseId(), user, command.assignedUnitId(), command.reason(), now);
 		postTransferUnitStaffEnqueuer.enqueueAfterCommit(command.caseId());
 	}
 
-	private void insertHistory(CurrentUser user, ChangeCaseStatusCommand command, InternalCaseStatus fromStatus) {
-		caseStatusHistoryRepository.insert(
-				UUID.randomUUID(),
+	private void recordStatusChange(CurrentUser user, ChangeCaseStatusCommand command, InternalCaseStatus fromStatus) {
+		activityRecorder.recordStatusChangedByOfficer(
 				command.caseId(),
-				fromStatus.name(),
-				command.toStatus().name(),
+				user,
+				fromStatus,
+				command.toStatus(),
 				command.reason(),
-				user.id(),
 				Instant.now());
 	}
 }

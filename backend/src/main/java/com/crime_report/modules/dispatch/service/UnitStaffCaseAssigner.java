@@ -6,6 +6,7 @@ import com.crime_report.modules.dispatch.domain.DispatchAuditReason;
 import com.crime_report.modules.dispatch.domain.EligibleDutyShift;
 import com.crime_report.modules.reportCase.docEntities.repository.ReportCaseJdbcRepository;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
+import com.crime_report.modules.reportCase.service.CaseActivityRecorder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,18 +19,21 @@ import java.util.UUID;
 public class UnitStaffCaseAssigner {
 
 	private final ReportCaseJdbcRepository reportCaseRepository;
-	private final DispatchQueryRepository dispatchQueryRepository;
 	private final CaseDispatchAuditJdbcRepository dispatchAuditRepository;
+	private final DispatchQueryRepository dispatchQueryRepository;
+	private final CaseActivityRecorder activityRecorder;
 	private final Random dispatchRandom;
 
 	public UnitStaffCaseAssigner(
 			ReportCaseJdbcRepository reportCaseRepository,
-			DispatchQueryRepository dispatchQueryRepository,
 			CaseDispatchAuditJdbcRepository dispatchAuditRepository,
+			DispatchQueryRepository dispatchQueryRepository,
+			CaseActivityRecorder activityRecorder,
 			Random dispatchRandom) {
 		this.reportCaseRepository = reportCaseRepository;
-		this.dispatchQueryRepository = dispatchQueryRepository;
 		this.dispatchAuditRepository = dispatchAuditRepository;
+		this.dispatchQueryRepository = dispatchQueryRepository;
+		this.activityRecorder = activityRecorder;
 		this.dispatchRandom = dispatchRandom;
 	}
 
@@ -51,8 +55,7 @@ public class UnitStaffCaseAssigner {
 		}
 
 		UUID unitId = caseRow.assignedUnitId();
-		String deskType = reportCaseRepository.findCategoryCodeByCaseId(caseId).orElse(null);
-		List<EligibleDutyShift> candidates = findInvestigatorPool(unitId, deskType);
+		List<EligibleDutyShift> candidates = dispatchQueryRepository.findEligibleInvestigatorShifts(unitId);
 		if (candidates.isEmpty()) {
 			dispatchAuditRepository.insert(
 					UUID.randomUUID(),
@@ -72,6 +75,7 @@ public class UnitStaffCaseAssigner {
 			return;
 		}
 
+		Instant now = Instant.now();
 		dispatchAuditRepository.insert(
 				UUID.randomUUID(),
 				caseId,
@@ -80,18 +84,9 @@ public class UnitStaffCaseAssigner {
 				unitId,
 				DispatchAuditReason.UNIT_AUTO_STAFFED.name(),
 				selected.openCaseCount(),
-				Instant.now());
-	}
-
-	private List<EligibleDutyShift> findInvestigatorPool(UUID unitId, String deskType) {
-		if (deskType != null) {
-			List<EligibleDutyShift> deskMatched = dispatchQueryRepository.findEligibleInvestigatorShifts(
-					unitId, deskType);
-			if (!deskMatched.isEmpty()) {
-				return deskMatched;
-			}
-		}
-		return dispatchQueryRepository.findEligibleInvestigatorShifts(unitId, null);
+				now);
+		activityRecorder.recordOfficerAssigned(
+				caseId, selected.userId(), unitId, DispatchAuditReason.UNIT_AUTO_STAFFED.name(), now);
 	}
 
 	private EligibleDutyShift pickMinimumLoad(List<EligibleDutyShift> shifts) {
