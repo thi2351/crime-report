@@ -107,7 +107,7 @@ class GetInternalEvidenceContentIntegrationTest {
 		String evidenceId = uploadConfirmedCitizenEvidence("12", "7948");
 		authenticateOfficer();
 
-		var result = getContentHandler.handle(UUID.fromString(evidenceId));
+		var result = getContentHandler.handle(evidenceId);
 
 		assertThat(result.mimeType()).isEqualTo("image/jpeg");
 		try (var input = result.content().inputStream()) {
@@ -122,7 +122,7 @@ class GetInternalEvidenceContentIntegrationTest {
 
 		mockMvc.perform(get("/api/internal/evidences/" + evidenceId + "/content")
 						.header("Authorization", "Bearer " + officerToken))
-				.andExpect(status().isForbidden());
+				.andExpect(status().isNotFound());
 	}
 
 	@Test
@@ -148,7 +148,7 @@ class GetInternalEvidenceContentIntegrationTest {
 						"photo.jpg", "image/jpeg", content.length)),
 				subjectLookupKey));
 
-		String evidenceId = result.evidenceUploadUrls().get(0).evidenceId();
+		String evidenceId = result.evidenceUploadUrls().get(0).friendlyEvidenceId();
 
 		uploadEvidenceContent(evidenceId, content, registered.accessToken());
 
@@ -183,7 +183,7 @@ class GetInternalEvidenceContentIntegrationTest {
 						"photo.jpg", "image/jpeg", content.length)),
 				subjectLookupKey));
 
-		String evidenceId = result.evidenceUploadUrls().get(0).evidenceId();
+		String evidenceId = result.evidenceUploadUrls().get(0).friendlyEvidenceId();
 
 		uploadEvidenceContent(evidenceId, content, registered.accessToken());
 
@@ -204,7 +204,7 @@ class GetInternalEvidenceContentIntegrationTest {
 				jwtDecoder.decode(accessToken),
 				jwtAuthenticationConverter);
 		uploadContentHandler.handleCitizen(
-				UUID.fromString(evidenceId),
+				evidenceId,
 				new ByteArrayInputStream(content),
 				content.length);
 	}

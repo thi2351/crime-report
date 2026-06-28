@@ -10,6 +10,7 @@ import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
 import com.crime_report.modules.reportCase.domain.PublicStatusMapper;
 import com.crime_report.modules.reportCase.domain.ReportCaseRow;
 import com.crime_report.modules.reportCase.domain.ReportCaseWithCategoryRow;
+import com.crime_report.modules.reportCase.webModels.CaseStaffMemberResponse;
 import com.crime_report.modules.reportCase.webModels.CitizenReportCaseDetailResponse;
 import com.crime_report.modules.reportCase.webModels.CitizenReportCaseSummaryResponse;
 import com.crime_report.modules.reportCase.webModels.EvidenceSummaryResponse;
@@ -89,7 +90,8 @@ public class ReportCaseResponseMapper {
 			ReportCaseWithCategoryRow row,
 			List<EvidenceFileEntity> evidence,
 			EvidenceSummaryResponse evidenceSummary,
-			List<CaseEventView> activityLog) {
+			List<CaseEventView> activityLog,
+			List<CaseStaffMemberResponse> caseStaff) {
 		var reportCase = row.reportCase();
 		return new InternalReportCaseDetailResponse(
 				reportCase.id(),
@@ -118,7 +120,8 @@ public class ReportCaseResponseMapper {
 				evidence.stream()
 						.filter(e -> e.getUploadStatus() != EvidenceUploadStatus.Deleted)
 						.map(ReportCaseResponseMapper::toInternalEvidenceItem)
-						.toList());
+						.toList(),
+				caseStaff);
 	}
 
 	private static NormalizedLocationResponse toLocation(ReportCaseRow row) {

@@ -94,13 +94,13 @@ class CancelCitizenEvidenceUploadIntegrationTest {
 	void partialCancelByCaseCode_cancelsOnlyListedIds() throws Exception {
 		var registered = registerAndAuth("cancel.partial", "cancel.partial@test.local");
 		var result = submitWithThreeFiles(registered, "Partial cancel");
-		String id1 = result.evidenceUploadUrls().get(0).evidenceId();
-		String id2 = result.evidenceUploadUrls().get(1).evidenceId();
+		String id1 = result.evidenceUploadUrls().get(0).friendlyEvidenceId();
+		String id2 = result.evidenceUploadUrls().get(1).friendlyEvidenceId();
 
 		mockMvc.perform(post("/api/citizen/evidences/by-case/" + result.caseCode() + "/cancel-pending-uploads")
 						.header("Authorization", "Bearer " + registered.accessToken())
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"evidenceIds\":[\"" + id1 + "\",\"" + id2 + "\"]}"))
+						.content("{\"friendlyEvidenceIds\":[\"" + id1 + "\",\"" + id2 + "\"]}"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.cancelledCount").value(2));
 
@@ -114,12 +114,12 @@ class CancelCitizenEvidenceUploadIntegrationTest {
 	void perFileCancel_leavesOtherPendingRows() throws Exception {
 		var registered = registerAndAuth("cancel.single", "cancel.single@test.local");
 		var result = submitWithThreeFiles(registered, "Single file cancel");
-		String targetId = result.evidenceUploadUrls().get(0).evidenceId();
+		String targetId = result.evidenceUploadUrls().get(0).friendlyEvidenceId();
 
 		mockMvc.perform(post("/api/citizen/evidences/" + targetId + "/cancel")
 						.header("Authorization", "Bearer " + registered.accessToken()))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.evidenceId").value(targetId))
+				.andExpect(jsonPath("$.friendlyEvidenceId").value(targetId))
 				.andExpect(jsonPath("$.uploadStatus").value("Expired"));
 
 		TestSecurityContext.setJwt(jwtDecoder.decode(registered.accessToken()), jwtAuthenticationConverter);
@@ -134,9 +134,9 @@ class CancelCitizenEvidenceUploadIntegrationTest {
 		byte[] content = "uploaded-bytes".getBytes(StandardCharsets.UTF_8);
 		var result = submitWithThreeFiles(registered, "Mixed upload cancel", content.length);
 
-		String id1 = result.evidenceUploadUrls().get(0).evidenceId();
-		String id2 = result.evidenceUploadUrls().get(1).evidenceId();
-		String id3 = result.evidenceUploadUrls().get(2).evidenceId();
+		String id1 = result.evidenceUploadUrls().get(0).friendlyEvidenceId();
+		String id2 = result.evidenceUploadUrls().get(1).friendlyEvidenceId();
+		String id3 = result.evidenceUploadUrls().get(2).friendlyEvidenceId();
 
 		uploadAndConfirm(registered, id1, content);
 		uploadAndConfirm(registered, id2, content);
@@ -144,7 +144,7 @@ class CancelCitizenEvidenceUploadIntegrationTest {
 		mockMvc.perform(post("/api/citizen/evidences/by-case/" + result.caseCode() + "/cancel-pending-uploads")
 						.header("Authorization", "Bearer " + registered.accessToken())
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"evidenceIds\":[\"" + id3 + "\"]}"))
+						.content("{\"friendlyEvidenceIds\":[\"" + id3 + "\"]}"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.cancelledCount").value(1));
 
@@ -160,8 +160,8 @@ class CancelCitizenEvidenceUploadIntegrationTest {
 		var registered = registerAndAuth("cancel.skip", "cancel.skip@test.local");
 		byte[] content = "bytes".getBytes(StandardCharsets.UTF_8);
 		var result = submitWithThreeFiles(registered, "Skip ineligible IDs", content.length);
-		String pendingId = result.evidenceUploadUrls().get(0).evidenceId();
-		String uploadedId = result.evidenceUploadUrls().get(1).evidenceId();
+		String pendingId = result.evidenceUploadUrls().get(0).friendlyEvidenceId();
+		String uploadedId = result.evidenceUploadUrls().get(1).friendlyEvidenceId();
 		String randomId = UUID.randomUUID().toString();
 
 		uploadAndConfirm(registered, uploadedId, content);
@@ -169,14 +169,14 @@ class CancelCitizenEvidenceUploadIntegrationTest {
 		mockMvc.perform(post("/api/citizen/evidences/by-case/" + result.caseCode() + "/cancel-pending-uploads")
 						.header("Authorization", "Bearer " + registered.accessToken())
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"evidenceIds\":[\"" + pendingId + "\",\"" + uploadedId + "\",\"" + randomId + "\"]}"))
+						.content("{\"friendlyEvidenceIds\":[\"" + pendingId + "\",\"" + uploadedId + "\",\"" + randomId + "\"]}"))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.cancelledCount").value(1));
 
 		assertThat(jdbc.queryForObject(
-				"SELECT upload_status FROM evidence_files WHERE id = ?",
+				"SELECT upload_status FROM evidence_files WHERE friendly_evidence_id = ?",
 				String.class,
-				UUID.fromString(uploadedId))).isEqualTo("Uploaded");
+				uploadedId)).isEqualTo("Uploaded");
 	}
 
 	@Test
@@ -184,7 +184,7 @@ class CancelCitizenEvidenceUploadIntegrationTest {
 		var registered = registerAndAuth("cancel.storage", "cancel.storage@test.local");
 		byte[] content = "storage-cleanup".getBytes(StandardCharsets.UTF_8);
 		var result = submitWithThreeFiles(registered, "Storage cleanup", content.length);
-		String evidenceId = result.evidenceUploadUrls().get(0).evidenceId();
+		String evidenceId = result.evidenceUploadUrls().get(0).friendlyEvidenceId();
 
 		mockMvc.perform(put("/api/citizen/evidences/" + evidenceId + "/content")
 						.header("Authorization", "Bearer " + registered.accessToken())
@@ -193,9 +193,9 @@ class CancelCitizenEvidenceUploadIntegrationTest {
 				.andExpect(status().isNoContent());
 
 		String storageKey = jdbc.queryForObject(
-				"SELECT storage_key FROM evidence_files WHERE id = ?",
+				"SELECT storage_key FROM evidence_files WHERE friendly_evidence_id = ?",
 				String.class,
-				UUID.fromString(evidenceId));
+				evidenceId);
 		assertThat(storageService.objectExists(storageKey)).isTrue();
 
 		mockMvc.perform(post("/api/citizen/evidences/" + evidenceId + "/cancel")
@@ -204,9 +204,9 @@ class CancelCitizenEvidenceUploadIntegrationTest {
 
 		assertThat(storageService.objectExists(storageKey)).isFalse();
 		assertThat(jdbc.queryForObject(
-				"SELECT upload_status FROM evidence_files WHERE id = ?",
+				"SELECT upload_status FROM evidence_files WHERE friendly_evidence_id = ?",
 				String.class,
-				UUID.fromString(evidenceId))).isEqualTo("Expired");
+				evidenceId)).isEqualTo("Expired");
 	}
 
 	@Test
@@ -231,7 +231,7 @@ class CancelCitizenEvidenceUploadIntegrationTest {
 		var registered = registerAndAuth("cancel.uploaded", "cancel.uploaded@test.local");
 		byte[] content = "bytes".getBytes(StandardCharsets.UTF_8);
 		var result = submitWithThreeFiles(registered, "Reject uploaded cancel", content.length);
-		String evidenceId = result.evidenceUploadUrls().get(0).evidenceId();
+		String evidenceId = result.evidenceUploadUrls().get(0).friendlyEvidenceId();
 		uploadAndConfirm(registered, evidenceId, content);
 
 		mockMvc.perform(post("/api/citizen/evidences/" + evidenceId + "/cancel")

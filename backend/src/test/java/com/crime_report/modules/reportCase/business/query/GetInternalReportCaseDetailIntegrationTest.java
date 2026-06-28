@@ -105,7 +105,7 @@ class GetInternalReportCaseDetailIntegrationTest {
 	}
 
 	@Test
-	void outOfJurisdictionReturnsForbidden() {
+	void outOfJurisdictionReturnsNotFound() {
 		authenticateOfficer();
 
 		UUID caseId = UUID.randomUUID();
@@ -115,7 +115,7 @@ class GetInternalReportCaseDetailIntegrationTest {
 		assertThatThrownBy(() -> detailHandler.handle(caseId))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getHttpCode().value())
-						.isEqualTo(HttpStatus.FORBIDDEN.value()));
+						.isEqualTo(HttpStatus.NOT_FOUND.value()));
 	}
 
 	@Test
@@ -192,7 +192,7 @@ class GetInternalReportCaseDetailIntegrationTest {
 	}
 
 	@Test
-	void provinceCommanderOutOfProvinceReturnsForbidden() {
+	void provinceCommanderOutOfProvinceReturnsNotFound() {
 		authenticate("commander.province.demo");
 
 		UUID caseId = UUID.randomUUID();
@@ -202,7 +202,7 @@ class GetInternalReportCaseDetailIntegrationTest {
 		assertThatThrownBy(() -> detailHandler.handle(caseId))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getHttpCode().value())
-						.isEqualTo(HttpStatus.FORBIDDEN.value()));
+						.isEqualTo(HttpStatus.NOT_FOUND.value()));
 	}
 
 	private void authenticateOfficer() {
@@ -259,15 +259,17 @@ class GetInternalReportCaseDetailIntegrationTest {
 
 	private static EvidenceFileEntity pendingEvidence(UUID caseId, String fileName, Instant expiresAt) {
 		Instant now = Instant.now();
+		UUID evidenceId = UUID.randomUUID();
 		var entity = new EvidenceFileEntity();
-		entity.setId(UUID.randomUUID());
+		entity.setId(evidenceId);
+		entity.setFriendlyEvidenceId(evidenceId.toString());
 		entity.setCaseId(caseId);
 		entity.setFileName(fileName);
 		entity.setFileType("image");
 		entity.setMimeType("image/jpeg");
 		entity.setFileSize(2048);
 		entity.setStorageBucket("evidence");
-		entity.setStorageKey("cases/" + caseId + "/" + fileName);
+		entity.setStorageKey("cases/" + caseId + "/" + evidenceId + "_" + fileName);
 		entity.setUploadStatus(EvidenceUploadStatus.PendingUpload);
 		entity.setUploadExpiresAt(expiresAt);
 		entity.setCreatedAt(now);
@@ -277,15 +279,17 @@ class GetInternalReportCaseDetailIntegrationTest {
 
 	private static EvidenceFileEntity uploadedEvidence(UUID caseId, String fileName) {
 		Instant now = Instant.now();
+		UUID evidenceId = UUID.randomUUID();
 		var entity = new EvidenceFileEntity();
-		entity.setId(UUID.randomUUID());
+		entity.setId(evidenceId);
+		entity.setFriendlyEvidenceId(evidenceId.toString());
 		entity.setCaseId(caseId);
 		entity.setFileName(fileName);
 		entity.setFileType("video");
 		entity.setMimeType("video/mp4");
 		entity.setFileSize(4096);
 		entity.setStorageBucket("evidence");
-		entity.setStorageKey("cases/" + caseId + "/" + fileName);
+		entity.setStorageKey("cases/" + caseId + "/" + evidenceId + "_" + fileName);
 		entity.setUploadStatus(EvidenceUploadStatus.Uploaded);
 		entity.setUploadedAt(now);
 		entity.setCreatedAt(now);

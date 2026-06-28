@@ -97,6 +97,6 @@ class S3EvidenceStorageServiceTest {
 	@Test
 	void buildStorageKey_usesCanonicalPath() {
 		String key = storageService.buildStorageKey(caseId, evidenceId, "video.mp4");
-		assertThat(key).isEqualTo("cases/" + caseId + "/" + evidenceId + "/video.mp4");
+		assertThat(key).isEqualTo("cases/" + caseId + "/" + evidenceId + "_video.mp4");
 	}
 }

@@ -14,6 +14,7 @@ import {
   listPendingRoutingRequests,
   acceptRoutingRequest,
   rejectRoutingRequest,
+  getMyDutyShift,
   type InternalCaseStatus,
   type InternalCaseSummary,
   type PendingRoutingRequest,
@@ -47,11 +48,12 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 
-type QueueTab = 'mine' | 'all' | 'pending';
+type QueueTab = 'unit' | 'mine' | 'all' | 'pending';
 
 const COPY = {
   title: 'Hàng đợi vụ việc',
-  subtitle: 'Vụ việc auto-dispatch trong phạm vi phường trực ban',
+  subtitle: 'Hàng đợi và vụ việc thuộc đơn vị — nhận vụ việc khi trực ban',
+  tabUnit: 'Hàng đợi đơn vị',
   tabMine: 'Gán cho tôi',
   tabAll: 'Toàn phường',
   tabPending: 'Chờ tiếp nhận',
@@ -59,6 +61,7 @@ const COPY = {
   loadError: 'Không thể tải hàng đợi vụ việc. Vui lòng thử lại.',
   retry: 'Thử lại',
   emptyMine: 'Chưa có vụ việc nào được gán cho bạn.',
+  emptyUnit: 'Không có vụ việc chờ nhận trong đơn vị.',
   emptyAll: 'Không có vụ việc trong phạm vi phường.',
   emptyPending: 'Không có yêu cầu chuyển phạm vi đang chờ.',
   routingAccept: 'Tiếp nhận',
@@ -119,7 +122,7 @@ export function OfficerCasesPage() {
   const canResolveRouting = getStoredUser()?.permissions?.includes('report_case:reroute') ?? false;
   const showLocationFilters = isNationalScopeLevel(scopeLevel) || scopeLevel === 'PROVINCE';
 
-  const [queueTab, setQueueTab] = useState<QueueTab>('mine');
+  const [queueTab, setQueueTab] = useState<QueueTab | null>(null);
   const [page, setPage] = useState(0);
   const [statusFilter, setStatusFilter] = useState<InternalCaseStatus | ''>('');
   const [categoryFilter, setCategoryFilter] = useState('');
@@ -164,6 +167,7 @@ export function OfficerCasesPage() {
 
   const tabs = useMemo(() => {
     const items: Array<{ id: QueueTab; label: string; count?: number }> = [
+      { id: 'unit', label: COPY.tabUnit, count: queueTab === 'unit' ? totalElements : undefined },
       { id: 'mine', label: COPY.tabMine, count: queueTab === 'mine' ? totalElements : undefined },
       { id: 'all', label: tabAllLabel },
     ];
@@ -176,6 +180,12 @@ export function OfficerCasesPage() {
     }
     return items;
   }, [tabAllLabel, canResolveRouting, queueTab, totalElements, pendingRouting.length]);
+
+  useEffect(() => {
+    getMyDutyShift()
+      .then((shift) => setQueueTab(shift.onDuty ? 'unit' : 'mine'))
+      .catch(() => setQueueTab('mine'));
+  }, []);
 
   useEffect(() => {
     listPublicCategories().then(setCategories).catch(() => setCategories([]));
@@ -220,6 +230,8 @@ export function OfficerCasesPage() {
   }, [canResolveRouting, retryKey]);
 
   useEffect(() => {
+    if (queueTab === null) return;
+
     if (queueTab === 'pending') {
       setLoading(true);
       setError(null);
@@ -254,6 +266,7 @@ export function OfficerCasesPage() {
       provinceCode: showLocationFilters && provinceFilter ? provinceFilter : null,
       wardCode: showLocationFilters && wardFilter ? wardFilter : null,
       assignedToMe: queueTab === 'mine',
+      unitQueue: queueTab === 'unit',
       search: debouncedQuery.trim() || null,
     })
       .then((result) => {
@@ -304,6 +317,21 @@ export function OfficerCasesPage() {
     } finally {
       setRoutingActionId(null);
     }
+  }
+
+  if (queueTab === null) {
+    return (
+      <div className="mx-auto w-full max-w-[820px] px-6 py-7 pb-20">
+        <div className="mb-5">
+          <h1 className="mb-0.5 text-xl font-bold text-foreground">{COPY.title}</h1>
+          <p className="text-[12.5px] text-muted-foreground">{COPY.subtitle}</p>
+        </div>
+        <UnifiedList>
+          <CardSkeleton />
+          <CardSkeleton />
+        </UnifiedList>
+      </div>
+    );
   }
 
   return (
@@ -468,7 +496,11 @@ export function OfficerCasesPage() {
         <div className="rounded-lg border border-border bg-card p-10 text-center">
           <FileText className="mx-auto mb-3 h-10 w-10 text-muted-foreground/40" />
           <p className="text-sm text-muted-foreground">
-            {queueTab === 'mine' ? COPY.emptyMine : COPY.emptyAll}
+            {queueTab === 'mine'
+              ? COPY.emptyMine
+              : queueTab === 'unit'
+                ? COPY.emptyUnit
+                : COPY.emptyAll}
           </p>
         </div>
       ) : (
@@ -518,6 +550,12 @@ export function OfficerCasesPage() {
                       <>
                         <span>·</span>
                         <span>{assignment.officerLabel}</span>
+                      </>
+                    )}
+                    {c.handlingUnitName && assignment.isUnassigned && (
+                      <>
+                        <span>·</span>
+                        <span>{c.handlingUnitName}</span>
                       </>
                     )}
                   </div>

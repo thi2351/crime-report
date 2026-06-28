@@ -1,5 +1,7 @@
 package com.crime_report.modules.evidence.service;
 
+import com.crime_report.shared.exception.EvidenceErrors;
+
 import com.crime_report.modules.evidence.docEntities.EvidenceFileEntity;
 import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
 import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
@@ -71,7 +73,7 @@ class EvidenceStoredObjectVerificationServiceTest {
 		assertThatThrownBy(() -> verificationService.verifyForConfirm(evidence))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
-						.contains(Errors.EVIDENCE_OBJECT_NOT_FOUND));
+						.contains(EvidenceErrors.EVIDENCE_OBJECT_NOT_FOUND));
 	}
 
 	@Test
@@ -83,7 +85,7 @@ class EvidenceStoredObjectVerificationServiceTest {
 		assertThatThrownBy(() -> verificationService.verifyForConfirm(evidence))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
-						.contains(Errors.EVIDENCE_SIZE_MISMATCH));
+						.contains(EvidenceErrors.EVIDENCE_SIZE_MISMATCH));
 	}
 
 	@Test
@@ -95,7 +97,7 @@ class EvidenceStoredObjectVerificationServiceTest {
 		assertThatThrownBy(() -> verificationService.verifyForConfirm(evidence))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
-						.contains(Errors.EVIDENCE_MIME_MISMATCH));
+						.contains(EvidenceErrors.EVIDENCE_MIME_MISMATCH));
 	}
 
 	@Test
@@ -112,6 +114,7 @@ class EvidenceStoredObjectVerificationServiceTest {
 		Instant now = Instant.now();
 		var entity = new EvidenceFileEntity();
 		entity.setId(UUID.randomUUID());
+		entity.setFriendlyEvidenceId("photo.jpg");
 		entity.setCaseId(UUID.randomUUID());
 		entity.setFileName("photo.jpg");
 		entity.setMimeType(mimeType);

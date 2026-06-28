@@ -59,7 +59,7 @@ public class EvidenceUploadOrchestrator {
 
 		for (EvidenceFileMetadata file : request.files()) {
 			UUID evidenceId = UUID.randomUUID();
-			String friendlyEvidenceId = file.fileName();
+			String friendlyEvidenceId = evidenceId.toString();
 			String storageKey = storageService.buildStorageKey(request.caseId(), evidenceId, file.fileName());
 			String uploadUrl = storageService.createPresignedPutUrl(
 					storageKey, friendlyEvidenceId, expirySeconds, request.uploaderType());

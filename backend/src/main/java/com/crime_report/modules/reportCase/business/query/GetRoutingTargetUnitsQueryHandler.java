@@ -56,7 +56,7 @@ public class GetRoutingTargetUnitsQueryHandler {
 	public RoutingTargetUnitsResponse handle(UUID caseId) {
 		var user = currentUserService.requireCurrentUser();
 		var caseRow = reportCaseRepository.requireById(caseId);
-		caseAccessPolicy.requireAssignedOfficerForTransfer(user, caseRow);
+		caseAccessPolicy.requireCanInitiateTransfer(user, caseRow);
 
 		validateCanListTargets(caseRow, caseId);
 

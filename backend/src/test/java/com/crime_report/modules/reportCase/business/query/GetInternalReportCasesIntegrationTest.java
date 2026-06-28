@@ -54,7 +54,7 @@ class GetInternalReportCasesIntegrationTest {
 		insertReportCase(inScopeCaseId, "RC-IN-SCOPE", "12", "7948", now);
 		insertReportCase(outOfScopeCaseId, "RC-OUT-SCOPE", "11", "267", now);
 
-		var query = filterValidator.validateAndBuild(0, 20, "desc", null, null, null, null, null, null, null, null, null);
+		var query = filterValidator.validateAndBuild(0, 20, "desc", null, null, null, null, null, null, null, null, null, null, null);
 		var page = listHandler.handle(query);
 
 		assertThat(page.content()).extracting(r -> r.caseCode()).contains("RC-IN-SCOPE");
@@ -66,7 +66,7 @@ class GetInternalReportCasesIntegrationTest {
 		authenticateOfficer();
 
 		assertThatThrownBy(() -> filterValidator.validateAndBuild(
-				0, 20, "desc", null, null, "NOT_A_CATEGORY", null, null, null, null, null, null))
+				0, 20, "desc", null, null, "NOT_A_CATEGORY", null, null, null, null, null, null, null, null))
 				.isInstanceOf(ValidatorException.class);
 	}
 
@@ -81,7 +81,7 @@ class GetInternalReportCasesIntegrationTest {
 		insertReportCase(inScopeCaseId, "RC-DIST-IN", "12", "7948", now);
 		insertReportCase(outOfScopeCaseId, "RC-DIST-OUT", "11", "267", now);
 
-		var query = filterValidator.validateAndBuild(0, 20, "desc", null, null, null, null, null, null, null, null, null);
+		var query = filterValidator.validateAndBuild(0, 20, "desc", null, null, null, null, null, null, null, null, null, null, null);
 		var page = listHandler.handle(query);
 
 		assertThat(page.content()).extracting(r -> r.caseCode()).contains("RC-DIST-IN");
@@ -101,7 +101,7 @@ class GetInternalReportCasesIntegrationTest {
 		insertReportCase(ward2572, "RC-PROV-LIST-2572", "12", "2572", now);
 		insertReportCase(otherProvince, "RC-PROV-LIST-OUT", "11", "267", now);
 
-		var query = filterValidator.validateAndBuild(0, 20, "desc", null, null, null, null, null, null, null, null, null);
+		var query = filterValidator.validateAndBuild(0, 20, "desc", null, null, null, null, null, null, null, null, null, null, null);
 		var page = listHandler.handle(query);
 
 		assertThat(page.content()).extracting(r -> r.caseCode()).contains("RC-PROV-LIST-7948", "RC-PROV-LIST-2572");
@@ -120,7 +120,7 @@ class GetInternalReportCasesIntegrationTest {
 		insertReportCase(province11, "RC-NAT-11", "11", "267", now);
 
 		var query = filterValidator.validateAndBuild(
-				0, 20, "desc", null, null, null, null, null, null, null, null, "RC-NAT");
+				0, 20, "desc", null, null, null, null, null, null, null, null, "RC-NAT", null, null);
 		var page = listHandler.handle(query);
 	}
 
@@ -146,7 +146,7 @@ class GetInternalReportCasesIntegrationTest {
 		insertReportCase(socialCaseId, "RC-CAT-SOCIAL", "12", "7948", InternalCaseStatus.NEW.name(), CATEGORY_ID, now);
 
 		var query = filterValidator.validateAndBuild(
-				0, 20, "desc", null, null, "SOCIAL_ORDER", null, null, null, null, null, null);
+				0, 20, "desc", null, null, "SOCIAL_ORDER", null, null, null, null, null, null, null, null);
 		var page = listHandler.handle(query);
 
 		assertThat(page.content()).extracting(r -> r.caseCode()).contains("RC-CAT-SOCIAL");
@@ -165,7 +165,7 @@ class GetInternalReportCasesIntegrationTest {
 		insertReportCase(ward2572, "RC-WARD-2572", "12", "2572", now);
 
 		var query = filterValidator.validateAndBuild(
-				0, 20, "desc", null, null, null, "12", "7948", null, null, null, null);
+				0, 20, "desc", null, null, null, "12", "7948", null, null, null, null, null, null);
 		var page = listHandler.handle(query);
 
 		assertThat(page.content()).extracting(r -> r.caseCode()).contains("RC-WARD-7948");
@@ -177,7 +177,7 @@ class GetInternalReportCasesIntegrationTest {
 		authenticateOfficer();
 
 		assertThatThrownBy(() -> filterValidator.validateAndBuild(
-				0, 20, "desc", null, null, null, "12", "2572", null, null, null, null))
+				0, 20, "desc", null, null, null, "12", "2572", null, null, null, null, null, null))
 				.isInstanceOf(ValidatorException.class);
 	}
 
@@ -206,7 +206,7 @@ class GetInternalReportCasesIntegrationTest {
 				"Unrelated description");
 
 		var query = filterValidator.validateAndBuild(
-				0, 20, "desc", null, null, null, null, null, null, null, null, "UNIQUE_KEYWORD");
+				0, 20, "desc", null, null, null, null, null, null, null, null, "UNIQUE_KEYWORD", null, null);
 		var page = listHandler.handle(query);
 
 		assertThat(page.content()).extracting(r -> r.caseCode()).contains("RC-SEARCH-UNIQUE");
@@ -224,7 +224,7 @@ class GetInternalReportCasesIntegrationTest {
 		insertAssignedReportCase(UUID.randomUUID(), "RC-OTHER", "12", "7948", otherOfficerId, now);
 
 		var query = filterValidator.validateAndBuild(
-				0, 20, "desc", null, null, null, null, null, null, null, true, null);
+				0, 20, "desc", null, null, null, null, null, null, null, true, null, null, null);
 		var page = listHandler.handle(query);
 
 		assertThat(page.content()).extracting(r -> r.caseCode()).contains("RC-MINE");

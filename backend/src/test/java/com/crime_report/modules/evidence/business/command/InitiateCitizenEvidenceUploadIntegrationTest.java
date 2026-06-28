@@ -1,5 +1,7 @@
 package com.crime_report.modules.evidence.business.command;
 
+import com.crime_report.shared.exception.EvidenceErrors;
+
 import com.crime_report.modules.anonymity.service.StubSubjectLookupKeyDeriver;
 import com.crime_report.modules.auth.business.command.RegisterCitizenHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
@@ -85,9 +87,9 @@ class InitiateCitizenEvidenceUploadIntegrationTest {
 				.apply(springSecurity())
 				.build();
 		when(storageService.buildStorageKey(any(), any(), anyString()))
-				.thenAnswer(inv -> "cases/" + inv.getArgument(0) + "/" + inv.getArgument(1) + "/" + inv.getArgument(2));
+				.thenAnswer(inv -> "cases/" + inv.getArgument(0) + "/" + inv.getArgument(1) + "_" + inv.getArgument(2));
 		when(storageService.bucket()).thenReturn("evidence");
-		when(storageService.createPresignedPutUrl(anyString(), anyInt(), any()))
+		when(storageService.createPresignedPutUrl(anyString(), any(), anyInt(), any()))
 				.thenAnswer(inv -> "https://storage.test/upload/" + inv.getArgument(0));
 	}
 
@@ -102,7 +104,10 @@ class InitiateCitizenEvidenceUploadIntegrationTest {
 		}));
 
 		assertThat(response.uploadUrls()).hasSize(2);
-		assertThat(response.uploadUrls().get(0).evidenceId()).isNotBlank();
+		assertThat(response.uploadUrls().get(0).friendlyEvidenceId()).isNotBlank();
+		assertThat(response.uploadUrls().get(1).friendlyEvidenceId()).isNotBlank();
+		assertThat(response.uploadUrls().get(0).friendlyEvidenceId())
+				.isNotEqualTo(response.uploadUrls().get(1).friendlyEvidenceId());
 		assertThat(response.uploadUrls().get(0).uploadUrl()).startsWith("https://storage.test/upload/");
 
 		Integer pendingCount = jdbc.queryForObject(
@@ -137,7 +142,7 @@ class InitiateCitizenEvidenceUploadIntegrationTest {
 		})))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
-						.contains(Errors.CASE_CLOSED_FOR_EVIDENCE));
+						.contains(EvidenceErrors.CASE_CLOSED_FOR_EVIDENCE));
 
 		assertThat(countEvidenceForCase(caseCode)).isZero();
 	}

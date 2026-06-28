@@ -42,8 +42,8 @@ public class CaseEvidenceUploadPolicy {
 		if (!user.hasRole(RoleCode.DUTY_OFFICER) && !user.hasRole(RoleCode.INVESTIGATOR)) {
 			throw Errors.forbidden(EvidenceErrors.EVIDENCE_UPLOAD_NOT_ALLOWED);
 		}
-		caseAccessPolicy.requireJurisdiction(user, caseRow);
-		caseAccessPolicy.requireAssignedCase(user, caseRow);
+		caseAccessPolicy.requireCanViewByUnit(user, caseRow);
+		caseAccessPolicy.requireCaseStaff(user, caseRow);
 		requireVerificationPhase(caseRow);
 		return requireOpenCase(caseRow);
 	}

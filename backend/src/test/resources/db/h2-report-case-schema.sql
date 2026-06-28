@@ -150,3 +150,20 @@ CREATE TABLE IF NOT EXISTS case_events (
 
 CREATE INDEX IF NOT EXISTS idx_case_events_case_created_at
     ON case_events(case_id, created_at ASC);
+
+-- H2 cannot express Postgres partial unique index (Flyway V13); app enforces one active row via isActiveStaff.
+CREATE TABLE IF NOT EXISTS case_assignments (
+    id UUID PRIMARY KEY,
+    case_id UUID NOT NULL,
+    user_id UUID NOT NULL,
+    assignment_role VARCHAR(20) NOT NULL,
+    added_by_user_id UUID NOT NULL,
+    created_at TIMESTAMP NOT NULL,
+    removed_at TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_case_assignments_case_user
+    ON case_assignments (case_id, user_id);
+
+CREATE INDEX IF NOT EXISTS idx_case_assignments_case_active
+    ON case_assignments (case_id);

@@ -2,6 +2,7 @@ package com.crime_report.modules.reportCase.service;
 
 import com.crime_report.modules.dispatch.docentities.repository.CaseDispatchAuditJdbcRepository;
 import com.crime_report.modules.dispatch.domain.DispatchAuditReason;
+import com.crime_report.modules.reportCase.docEntities.repository.CaseAssignmentJdbcRepository;
 import com.crime_report.modules.reportCase.docEntities.repository.PoliceUnitJdbcRepository;
 import com.crime_report.modules.reportCase.docEntities.repository.ReportCaseJdbcRepository;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
@@ -17,16 +18,19 @@ import java.util.UUID;
 public class UnitQueueRouter {
 
 	private final ReportCaseJdbcRepository reportCaseRepository;
+	private final CaseAssignmentJdbcRepository caseAssignmentRepository;
 	private final PoliceUnitJdbcRepository policeUnitRepository;
 	private final CaseDispatchAuditJdbcRepository dispatchAuditRepository;
 	private final CaseActivityRecorder activityRecorder;
 
 	public UnitQueueRouter(
 			ReportCaseJdbcRepository reportCaseRepository,
+			CaseAssignmentJdbcRepository caseAssignmentRepository,
 			PoliceUnitJdbcRepository policeUnitRepository,
 			CaseDispatchAuditJdbcRepository dispatchAuditRepository,
 			CaseActivityRecorder activityRecorder) {
 		this.reportCaseRepository = reportCaseRepository;
+		this.caseAssignmentRepository = caseAssignmentRepository;
 		this.policeUnitRepository = policeUnitRepository;
 		this.dispatchAuditRepository = dispatchAuditRepository;
 		this.activityRecorder = activityRecorder;
@@ -40,6 +44,7 @@ public class UnitQueueRouter {
 				command.postRouteStatus(),
 				occurredAt);
 		if (updated > 0) {
+			caseAssignmentRepository.softRemoveAllActive(command.caseId(), occurredAt);
 			activityRecorder.recordCaseQueued(
 					command.caseId(),
 					command.targetUnitId(),
@@ -90,6 +95,7 @@ public class UnitQueueRouter {
 				wardCode,
 				command.postRouteStatus(),
 				occurredAt);
+		caseAssignmentRepository.softRemoveAllActive(command.caseId(), occurredAt);
 		activityRecorder.recordCaseQueued(
 				command.caseId(),
 				command.targetUnitId(),

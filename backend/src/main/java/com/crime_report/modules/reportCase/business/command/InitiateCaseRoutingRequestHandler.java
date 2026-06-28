@@ -61,7 +61,7 @@ public class InitiateCaseRoutingRequestHandler {
 	public UUID handle(InitiateCaseRoutingRequestCommand command) {
 		var user = currentUserService.requireCurrentUser();
 		var caseRow = reportCaseRepository.requireById(command.caseId());
-		caseAccessPolicy.requireAssignedOfficerForTransfer(user, caseRow);
+		caseAccessPolicy.requireCanInitiateTransfer(user, caseRow);
 
 		validateForInitiate(caseRow, command.caseId());
 

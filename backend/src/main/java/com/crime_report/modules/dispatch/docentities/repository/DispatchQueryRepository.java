@@ -1,13 +1,17 @@
 package com.crime_report.modules.dispatch.docentities.repository;
 
+import com.crime_report.modules.dispatch.domain.ActiveDutyShift;
 import com.crime_report.modules.dispatch.domain.EligibleDutyShift;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -106,6 +110,49 @@ public class DispatchQueryRepository {
 				userId,
 				unitId);
 		return count != null && count > 0;
+	}
+
+	public Optional<ActiveDutyShift> findActiveShiftForUser(UUID userId) {
+		return findActiveShiftForUser(userId, null);
+	}
+
+	public Optional<ActiveDutyShift> findActiveShiftForUser(UUID userId, String roleOnDuty) {
+		String roleClause = roleOnDuty == null ? "" : " AND ds.role_on_duty = ? ";
+		String sql = """
+				SELECT ds.unit_id, pu.name AS unit_name, ds.ward_code, ds.ends_at, ds.role_on_duty
+				FROM duty_shifts ds
+				JOIN police_units pu ON pu.id = ds.unit_id
+				WHERE ds.user_id = ?
+				"""
+				+ roleClause
+				+ """
+				  AND ds.starts_at <= CURRENT_TIMESTAMP
+				  AND CURRENT_TIMESTAMP < ds.ends_at
+				ORDER BY CASE pu.unit_type
+				           WHEN 'INVESTIGATION_OFFICE' THEN 0
+				           WHEN 'WARD' THEN 0
+				           ELSE 1
+				         END,
+				         ds.ends_at DESC
+				LIMIT 1
+				""";
+		Object[] params = roleOnDuty == null
+				? new Object[] { userId }
+				: new Object[] { userId, roleOnDuty };
+		List<ActiveDutyShift> rows = jdbc.query(
+				sql,
+				(rs, rowNum) -> new ActiveDutyShift(
+						rs.getObject("unit_id", UUID.class),
+						rs.getString("unit_name"),
+						rs.getString("ward_code"),
+						toInstant(rs.getTimestamp("ends_at")),
+						rs.getString("role_on_duty")),
+				params);
+		return rows.isEmpty() ? Optional.empty() : Optional.of(rows.get(0));
+	}
+
+	private static Instant toInstant(Timestamp timestamp) {
+		return timestamp == null ? null : timestamp.toInstant();
 	}
 
 	private List<EligibleDutyShift> findEligibleInvestigatorShiftsPostgres(

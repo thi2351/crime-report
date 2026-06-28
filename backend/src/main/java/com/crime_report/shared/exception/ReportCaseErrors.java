@@ -55,6 +55,27 @@ public final class ReportCaseErrors {
 	public static final ErrorItem TRANSFER_NOT_ASSIGNED_OFFICER =
 			new ErrorItem("reportCase", "forbidden", "Only the assigned officer may transfer this case.");
 
+	public static final ErrorItem NOT_ON_CASE_STAFF =
+			new ErrorItem("reportCase", "forbidden", "You are not assigned to this case.");
+
+	public static final ErrorItem STAFF_MANAGEMENT_REQUIRES_COMMANDER =
+			new ErrorItem("reportCase", "forbidden", "Only a commander may manage case staff.");
+
+	public static final ErrorItem STAFF_ALREADY_ASSIGNED =
+			new ErrorItem("userId", "already_assigned", "User is already on the case team.");
+
+	public static final ErrorItem CANNOT_REMOVE_PRIMARY =
+			new ErrorItem("userId", "invalid", "Primary assignee cannot be removed via staff API.");
+
+	public static final ErrorItem CANNOT_ADD_PRIMARY_VIA_STAFF =
+			new ErrorItem("assignmentRole", "invalid", "Primary assignee must be set via claim or assignment API.");
+
+	public static final ErrorItem STAFF_USER_NOT_FOUND =
+			new ErrorItem("userId", "not_found", "Staff user not found or inactive.");
+
+	public static final ErrorItem STAFF_USER_NOT_INTERNAL =
+			new ErrorItem("userId", "invalid", "Staff user must be an internal account.");
+
 	public static final ErrorItem INVALID_URGENCY_LEVEL =
 			new ErrorItem("urgencyLevel", "invalid", "Invalid urgency level.");
 
@@ -63,6 +84,18 @@ public final class ReportCaseErrors {
 
 	public static final ErrorItem INVALID_REPORTED_RANGE =
 			new ErrorItem("reportedTo", "invalid", "reportedFrom must be before or equal to reportedTo.");
+
+	public static final ErrorItem INVALID_QUEUE_PHASE =
+			new ErrorItem("queuePhase", "invalid", "queuePhase must be VERIFICATION or INVESTIGATION.");
+
+	public static final ErrorItem UNIT_QUEUE_REQUIRES_EXCLUSIVE_FILTERS =
+			new ErrorItem("unitQueue", "invalid", "unitQueue cannot be combined with assignedToMe.");
+
+	public static final ErrorItem QUEUE_PHASE_REQUIRES_UNIT_QUEUE =
+			new ErrorItem("queuePhase", "invalid", "queuePhase requires unitQueue=true.");
+
+	public static final ErrorItem UNIT_QUEUE_UNIT_NOT_RESOLVED =
+			new ErrorItem("unitQueue", "forbidden", "No eligible unit for unit queue filter.");
 
 	private ReportCaseErrors() {
 	}

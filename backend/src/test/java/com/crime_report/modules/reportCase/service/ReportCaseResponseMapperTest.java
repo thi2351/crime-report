@@ -122,7 +122,7 @@ class ReportCaseResponseMapperTest {
 						new CaseEventView.DetailItem("Sang", "Đang xác minh"),
 						new CaseEventView.DetailItem("Lý do", "Start review"))));
 
-		var response = mapper.toInternalDetail(detailRow, List.of(pending, uploaded, deleted), summary, activityLog);
+		var response = mapper.toInternalDetail(detailRow, List.of(pending, uploaded, deleted), summary, activityLog, List.of());
 
 		assertThat(response.categoryCode()).isEqualTo("DRUGS");
 		assertThat(response.urgencyLevel()).isEqualTo("HIGH");
@@ -140,6 +140,7 @@ class ReportCaseResponseMapperTest {
 			UUID caseId, String fileName, EvidenceUploadStatus status, Instant expiresAt) {
 		var entity = new EvidenceFileEntity();
 		entity.setId(UUID.randomUUID());
+		entity.setFriendlyEvidenceId(fileName);
 		entity.setCaseId(caseId);
 		entity.setFileName(fileName);
 		entity.setFileType("image");

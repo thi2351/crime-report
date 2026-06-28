@@ -6,6 +6,7 @@ import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.reportCase.docEntities.CrimeCategoryEntity;
 import com.crime_report.modules.reportCase.docEntities.repository.CrimeCategoryJpaRepository;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
+import com.crime_report.modules.reportCase.domain.UnitQueuePhase;
 import com.crime_report.modules.urgencyscoring.domain.UrgencyLevel;
 import com.crime_report.shared.exception.ValidatorException;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,12 +24,15 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class InternalReportCaseListFilterValidatorTest {
+
+	private static final UUID QUEUE_UNIT_ID = UUID.fromString("f0000001-0000-4000-8000-000000000001");
 
 	@Mock
 	private CrimeCategoryJpaRepository categoryRepository;
@@ -39,6 +43,9 @@ class InternalReportCaseListFilterValidatorTest {
 	@Mock
 	private InternalReportCaseLocationFilterPolicy locationFilterPolicy;
 
+	@Mock
+	private UnitQueueListFilterPolicy unitQueueListFilterPolicy;
+
 	@InjectMocks
 	private InternalReportCaseListFilterValidator validator;
 
@@ -48,6 +55,10 @@ class InternalReportCaseListFilterValidatorTest {
 				UUID.randomUUID(), "officer.demo", AccountType.INTERNAL, List.of(), List.of()));
 		lenient().when(locationFilterPolicy.validateAndNormalize(any(), isNull(), isNull()))
 				.thenReturn(new InternalReportCaseLocationFilterPolicy.ValidatedLocationFilter(null, null));
+		lenient().when(unitQueueListFilterPolicy.resolveQueueUnitId(any(), eq(UnitQueuePhase.VERIFICATION)))
+				.thenReturn(QUEUE_UNIT_ID);
+		lenient().when(unitQueueListFilterPolicy.resolveQueueUnitId(any(), eq(UnitQueuePhase.INVESTIGATION)))
+				.thenReturn(QUEUE_UNIT_ID);
 	}
 
 	@Test
@@ -69,6 +80,8 @@ class InternalReportCaseListFilterValidatorTest {
 				Instant.parse("2026-01-01T00:00:00Z"),
 				Instant.parse("2026-03-01T00:00:00Z"),
 				null,
+				null,
+				null,
 				null);
 
 		assertThat(query.filter().status()).isEqualTo(InternalCaseStatus.NEW);
@@ -79,7 +92,7 @@ class InternalReportCaseListFilterValidatorTest {
 	@Test
 	void rejectsInvalidStatus() {
 		assertThatThrownBy(() -> validator.validateAndBuild(
-				0, 20, "desc", "NOT_A_STATUS", null, null, null, null, null, null, null, null))
+				0, 20, "desc", "NOT_A_STATUS", null, null, null, null, null, null, null, null, null, null))
 				.isInstanceOf(ValidatorException.class);
 	}
 
@@ -88,7 +101,7 @@ class InternalReportCaseListFilterValidatorTest {
 		when(categoryRepository.findByCode("BOGUS")).thenReturn(Optional.empty());
 
 		assertThatThrownBy(() -> validator.validateAndBuild(
-				0, 20, "desc", null, null, "BOGUS", null, null, null, null, null, null))
+				0, 20, "desc", null, null, "BOGUS", null, null, null, null, null, null, null, null))
 				.isInstanceOf(ValidatorException.class);
 	}
 
@@ -106,6 +119,8 @@ class InternalReportCaseListFilterValidatorTest {
 				Instant.parse("2026-03-01T00:00:00Z"),
 				Instant.parse("2026-01-01T00:00:00Z"),
 				null,
+				null,
+				null,
 				null))
 				.isInstanceOf(ValidatorException.class);
 	}
@@ -113,8 +128,50 @@ class InternalReportCaseListFilterValidatorTest {
 	@Test
 	void rejectsInvalidSortDirection() {
 		assertThatThrownBy(() -> validator.validateAndBuild(
-				0, 20, "sideways", null, null, null, null, null, null, null, null, null))
+				0, 20, "sideways", null, null, null, null, null, null, null, null, null, null, null))
 				.isInstanceOf(ValidatorException.class);
+	}
+
+	@Test
+	void rejectsUnitQueueWithAssignedToMe() {
+		assertThatThrownBy(() -> validator.validateAndBuild(
+				0, 20, "desc", null, null, null, null, null, null, null, true, null, true, null))
+				.isInstanceOf(ValidatorException.class);
+	}
+
+	@Test
+	void rejectsQueuePhaseWithoutUnitQueue() {
+		assertThatThrownBy(() -> validator.validateAndBuild(
+				0, 20, "desc", null, null, null, null, null, null, null, null, null, null, "VERIFICATION"))
+				.isInstanceOf(ValidatorException.class);
+	}
+
+	@Test
+	void rejectsInvalidQueuePhase() {
+		assertThatThrownBy(() -> validator.validateAndBuild(
+				0, 20, "desc", null, null, null, null, null, null, null, null, null, true, "NOT_A_PHASE"))
+				.isInstanceOf(ValidatorException.class);
+	}
+
+	@Test
+	void unitQueueForcesVerificationStatusAndResolvesUnit() {
+		var query = validator.validateAndBuild(
+				0, 20, "desc", "VERIFYING", null, null, null, null, null, null, null, null, true, null);
+
+		assertThat(query.filter().unitQueue()).isTrue();
+		assertThat(query.filter().status()).isEqualTo(InternalCaseStatus.NEW);
+		assertThat(query.filter().queuePhase()).isEqualTo(UnitQueuePhase.VERIFICATION);
+		assertThat(query.filter().queueUnitId()).isEqualTo(QUEUE_UNIT_ID);
+		assertThat(query.filter().unitQueueSort()).isTrue();
+	}
+
+	@Test
+	void investigationPhaseForcesTransferredStatus() {
+		var query = validator.validateAndBuild(
+				0, 20, "desc", null, null, null, null, null, null, null, null, null, true, "INVESTIGATION");
+
+		assertThat(query.filter().status()).isEqualTo(InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION);
+		assertThat(query.filter().queuePhase()).isEqualTo(UnitQueuePhase.INVESTIGATION);
 	}
 
 	private static CrimeCategoryEntity activeCategory(String code) {

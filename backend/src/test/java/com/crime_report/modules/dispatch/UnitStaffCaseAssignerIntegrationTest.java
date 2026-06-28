@@ -242,7 +242,7 @@ class UnitStaffCaseAssignerIntegrationTest {
 
 		authenticate(username);
 		var query = filterValidator.validateAndBuild(
-				0, 20, "desc", null, null, null, null, null, null, null, true, null);
+				0, 20, "desc", null, null, null, null, null, null, null, true, null, null, null);
 		var page = listHandler.handle(query);
 
 		assertThat(page.content()).extracting(r -> r.caseCode()).contains("RC-STAFF-QUEUE");

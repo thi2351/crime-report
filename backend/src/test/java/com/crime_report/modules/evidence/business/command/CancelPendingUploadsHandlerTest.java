@@ -1,5 +1,7 @@
 package com.crime_report.modules.evidence.business.command;
 
+import com.crime_report.shared.exception.EvidenceErrors;
+
 import com.crime_report.modules.auth.domain.AccountType;
 import com.crime_report.modules.auth.domain.CurrentUser;
 import com.crime_report.modules.auth.domain.RoleCode;
@@ -19,6 +21,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.mockito.Answers;
 
 import java.time.Instant;
 import java.util.List;
@@ -37,7 +40,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class CancelPendingUploadsHandlerTest {
 
-	@Mock
+	@Mock(answer = Answers.CALLS_REAL_METHODS)
 	private EvidenceFileJpaRepository evidenceRepository;
 
 	@Mock
@@ -100,7 +103,7 @@ class CancelPendingUploadsHandlerTest {
 		doNothing().when(caseAccessPolicy).requireCaseOwner(user, caseId);
 		when(storageService.objectExists(any())).thenReturn(false);
 
-		int count = handler.handle(new CancelPendingUploadsCommand(caseId, List.of(first.getId(), second.getId())));
+		int count = handler.handle(new CancelPendingUploadsCommand(caseId, List.of(first.getFriendlyEvidenceId(), second.getFriendlyEvidenceId())));
 
 		assertThat(count).isEqualTo(2);
 		assertThat(first.getUploadStatus()).isEqualTo(EvidenceUploadStatus.Expired);
@@ -112,15 +115,13 @@ class CancelPendingUploadsHandlerTest {
 	@Test
 	void batchCancel_skipsIneligibleIdsWithoutError() {
 		var pending = pendingEvidence(userId, "key/1");
-		UUID uploadedId = UUID.randomUUID();
-		UUID randomId = UUID.randomUUID();
 		when(evidenceRepository.findByCaseIdAndUploadStatus(caseId, EvidenceUploadStatus.PendingUpload))
 				.thenReturn(List.of(pending));
 		doNothing().when(caseAccessPolicy).requireCaseOwner(user, caseId);
 		when(storageService.objectExists(any())).thenReturn(false);
 
 		int count = handler.handle(new CancelPendingUploadsCommand(
-				caseId, List.of(pending.getId(), uploadedId, randomId)));
+				caseId, List.of(pending.getFriendlyEvidenceId(), "EVD-MISSING-1", "EVD-MISSING-2")));
 
 		assertThat(count).isEqualTo(1);
 	}
@@ -187,30 +188,28 @@ class CancelPendingUploadsHandlerTest {
 
 	@Test
 	void singleCancel_marksExpiredAndDeletesStorage() {
-		UUID evidenceId = UUID.randomUUID();
 		var evidence = pendingEvidence(userId, "key/1");
-		evidence.setId(evidenceId);
-		when(evidenceRepository.findById(evidenceId)).thenReturn(Optional.of(evidence));
+		String friendlyEvidenceId = evidence.getFriendlyEvidenceId();
+		when(evidenceRepository.findByFriendlyEvidenceId(friendlyEvidenceId)).thenReturn(Optional.of(evidence));
 		doNothing().when(caseAccessPolicy).requireCaseOwner(user, caseId);
 		when(storageService.objectExists("key/1")).thenReturn(true);
 
-		var result = handler.cancelSingle(evidenceId);
+		var result = handler.cancelSingle(friendlyEvidenceId);
 
 		verify(storageService).deleteObject("key/1");
-		assertThat(result.evidenceId()).isEqualTo(evidenceId);
+		assertThat(result.friendlyEvidenceId()).isEqualTo(friendlyEvidenceId);
 		assertThat(result.uploadStatus()).isEqualTo(EvidenceUploadStatus.Expired);
 	}
 
 	@Test
 	void singleCancel_rejectsUploadedStatus() {
-		UUID evidenceId = UUID.randomUUID();
 		var evidence = pendingEvidence(userId, "key/1");
-		evidence.setId(evidenceId);
 		evidence.setUploadStatus(EvidenceUploadStatus.Uploaded);
-		when(evidenceRepository.findById(evidenceId)).thenReturn(Optional.of(evidence));
+		String friendlyEvidenceId = evidence.getFriendlyEvidenceId();
+		when(evidenceRepository.findByFriendlyEvidenceId(friendlyEvidenceId)).thenReturn(Optional.of(evidence));
 		doNothing().when(caseAccessPolicy).requireCaseOwner(user, caseId);
 
-		assertThatThrownBy(() -> handler.cancelSingle(evidenceId))
+		assertThatThrownBy(() -> handler.cancelSingle(friendlyEvidenceId))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getHttpCode().value()).isEqualTo(403));
 
@@ -219,40 +218,40 @@ class CancelPendingUploadsHandlerTest {
 
 	@Test
 	void singleCancel_rejectsInitiatorMismatch() {
-		UUID evidenceId = UUID.randomUUID();
 		var evidence = pendingEvidence(UUID.randomUUID(), "key/1");
-		evidence.setId(evidenceId);
-		when(evidenceRepository.findById(evidenceId)).thenReturn(Optional.of(evidence));
+		String friendlyEvidenceId = evidence.getFriendlyEvidenceId();
+		when(evidenceRepository.findByFriendlyEvidenceId(friendlyEvidenceId)).thenReturn(Optional.of(evidence));
 		doNothing().when(caseAccessPolicy).requireCaseOwner(user, caseId);
 
-		assertThatThrownBy(() -> handler.cancelSingle(evidenceId))
+		assertThatThrownBy(() -> handler.cancelSingle(friendlyEvidenceId))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
-						.contains(Errors.EVIDENCE_UPLOAD_USER_MISMATCH));
+						.contains(EvidenceErrors.EVIDENCE_UPLOAD_USER_MISMATCH));
 	}
 
 	@Test
 	void singleCancel_rejectsInternalUploaderType() {
-		UUID evidenceId = UUID.randomUUID();
 		var evidence = pendingEvidence(userId, "key/1");
-		evidence.setId(evidenceId);
 		evidence.setUploaderType(EvidenceUploaderType.INTERNAL);
-		when(evidenceRepository.findById(evidenceId)).thenReturn(Optional.of(evidence));
+		String friendlyEvidenceId = evidence.getFriendlyEvidenceId();
+		when(evidenceRepository.findByFriendlyEvidenceId(friendlyEvidenceId)).thenReturn(Optional.of(evidence));
 
-		assertThatThrownBy(() -> handler.cancelSingle(evidenceId))
+		assertThatThrownBy(() -> handler.cancelSingle(friendlyEvidenceId))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
-						.contains(Errors.EVIDENCE_UPLOAD_NOT_ALLOWED));
+						.contains(EvidenceErrors.EVIDENCE_UPLOAD_NOT_ALLOWED));
 
 		verify(caseAccessPolicy, never()).requireCaseOwner(any(), any());
 	}
 
 	private EvidenceFileEntity pendingEvidence(UUID uploadedByUserId, String storageKey) {
+		String fileName = "photo-" + storageKey.replace('/', '-') + ".jpg";
 		Instant now = Instant.now();
 		var entity = new EvidenceFileEntity();
 		entity.setId(UUID.randomUUID());
+		entity.setFriendlyEvidenceId(fileName);
 		entity.setCaseId(caseId);
-		entity.setFileName("photo.jpg");
+		entity.setFileName(fileName);
 		entity.setMimeType("image/jpeg");
 		entity.setFileSize(1024);
 		entity.setStorageKey(storageKey);

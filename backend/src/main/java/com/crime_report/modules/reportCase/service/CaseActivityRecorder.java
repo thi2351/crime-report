@@ -222,6 +222,92 @@ public class CaseActivityRecorder {
 				occurredAt);
 	}
 
+	public void recordStaffAdded(UUID caseId, CurrentUser commander, UUID staffUserId, Instant occurredAt) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("userId", staffUserId.toString());
+		payload.put("role", CaseAssignmentRole.SUPPORTING.name());
+		payload.put("addedByUserId", commander.id().toString());
+		record(
+				caseId,
+				CaseActivityEventType.STAFF_ADDED,
+				CaseActivityActorKind.OFFICER,
+				commander.id(),
+				null,
+				commander.username(),
+				payload,
+				null,
+				null,
+				CaseActivityVisibility.INTERNAL,
+				occurredAt);
+	}
+
+	public void recordStaffRemoved(UUID caseId, CurrentUser commander, UUID staffUserId, Instant occurredAt) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("userId", staffUserId.toString());
+		payload.put("role", CaseAssignmentRole.SUPPORTING.name());
+		payload.put("addedByUserId", commander.id().toString());
+		record(
+				caseId,
+				CaseActivityEventType.STAFF_REMOVED,
+				CaseActivityActorKind.OFFICER,
+				commander.id(),
+				null,
+				commander.username(),
+				payload,
+				null,
+				null,
+				CaseActivityVisibility.INTERNAL,
+				occurredAt);
+	}
+
+	public void recordCommanderPrimaryAssigned(
+			UUID caseId,
+			CurrentUser commander,
+			UUID officerId,
+			Instant occurredAt) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("userId", officerId.toString());
+		payload.put("role", CaseAssignmentRole.PRIMARY.name());
+		payload.put("addedByUserId", commander.id().toString());
+		record(
+				caseId,
+				CaseActivityEventType.STAFF_ADDED,
+				CaseActivityActorKind.OFFICER,
+				commander.id(),
+				null,
+				commander.username(),
+				payload,
+				null,
+				null,
+				CaseActivityVisibility.INTERNAL,
+				occurredAt);
+	}
+
+	public void recordPrimaryReassigned(
+			UUID caseId,
+			CurrentUser commander,
+			UUID previousOfficerId,
+			UUID newOfficerId,
+			Instant occurredAt) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("userId", newOfficerId.toString());
+		payload.put("previousOfficerId", previousOfficerId.toString());
+		payload.put("role", CaseAssignmentRole.PRIMARY.name());
+		payload.put("addedByUserId", commander.id().toString());
+		record(
+				caseId,
+				CaseActivityEventType.PRIMARY_REASSIGNED,
+				CaseActivityActorKind.OFFICER,
+				commander.id(),
+				null,
+				commander.username(),
+				payload,
+				null,
+				null,
+				CaseActivityVisibility.INTERNAL,
+				occurredAt);
+	}
+
 	public void recordOfficerAssigned(
 			UUID caseId,
 			UUID officerId,

@@ -9,6 +9,7 @@ import com.crime_report.shared.exception.ValidatorException;
 import com.crime_report.shared.job.JobPayload;
 import com.crime_report.shared.job.JobQueue;
 import com.crime_report.shared.job.JobType;
+import com.crime_report.testsupport.CaseStaffTestFixtures;
 import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
 import org.junit.jupiter.api.AfterEach;
@@ -355,5 +356,8 @@ class TransferToInvestigationIntegrationTest {
 				version,
 				Timestamp.from(reportedAt),
 				Timestamp.from(reportedAt));
+		if (assignedOfficerId != null) {
+			CaseStaffTestFixtures.seedPrimaryStaff(jdbc, caseId, assignedOfficerId);
+		}
 	}
 }

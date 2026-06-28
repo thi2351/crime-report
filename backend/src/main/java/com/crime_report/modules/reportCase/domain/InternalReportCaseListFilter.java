@@ -18,5 +18,10 @@ public record InternalReportCaseListFilter(
 		Instant reportedTo,
 		/** Set from JWT when {@code assignedToMe=true}; never from client-supplied officer id. */
 		UUID primaryOfficerId,
-		String searchText) {
+		String searchText,
+		boolean unitQueue,
+		UnitQueuePhase queuePhase,
+		/** Resolved server-side when {@code unitQueue=true}; never from client. */
+		UUID queueUnitId,
+		boolean unitQueueSort) {
 }

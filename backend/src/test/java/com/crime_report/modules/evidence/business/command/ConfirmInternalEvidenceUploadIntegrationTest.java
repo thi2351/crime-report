@@ -17,6 +17,7 @@ import com.crime_report.modules.reportCase.business.command.SubmitReportCaseHand
 import com.crime_report.modules.reportCase.business.query.GetCitizenReportCaseDetailQueryHandler;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.shared.exception.ValidatorException;
+import com.crime_report.testsupport.CaseStaffTestFixtures;
 import com.crime_report.testsupport.CitizenTestFixtures;
 import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
@@ -61,6 +62,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 })
 class ConfirmInternalEvidenceUploadIntegrationTest {
 
+	private static final UUID OFFICER_DEMO_ID = UUID.fromString("b0000001-0000-4000-8000-000000000002");
 	private static final UUID CATEGORY_ID = UUID.fromString("e0000001-0000-4000-8000-000000000001");
 	private static final UUID WARD_UNIT_ID = UUID.fromString("f0000001-0000-4000-8000-000000000001");
 	private static final byte[] TWELVE_BYTE_PDF = "012345678901".getBytes(StandardCharsets.UTF_8);
@@ -114,10 +116,10 @@ class ConfirmInternalEvidenceUploadIntegrationTest {
 				.build();
 
 		when(storageService.buildStorageKey(any(), any(), anyString()))
-				.thenAnswer(inv -> "cases/" + inv.getArgument(0) + "/" + inv.getArgument(1) + "/" + inv.getArgument(2));
+				.thenAnswer(inv -> "cases/" + inv.getArgument(0) + "/" + inv.getArgument(1) + "_" + inv.getArgument(2));
 		when(storageService.bucket()).thenReturn("evidence");
-		when(storageService.createPresignedPutUrl(anyString(), anyInt(), any()))
-				.thenAnswer(inv -> "/api/internal/evidences/" + parseEvidenceIdFromKey(inv.getArgument(0)) + "/content");
+		when(storageService.createPresignedPutUrl(anyString(), any(), anyInt(), any()))
+				.thenAnswer(inv -> "/api/internal/evidences/" + inv.getArgument(1) + "/content");
 		when(storageService.getObjectMetadata(anyString()))
 				.thenAnswer(inv -> Optional.of(new StoredObjectMetadata(TWELVE_BYTE_PDF.length, "application/pdf")));
 		doAnswer(inv -> Optional.of(new com.crime_report.modules.evidence.service.StoredObjectContent(
@@ -139,22 +141,22 @@ class ConfirmInternalEvidenceUploadIntegrationTest {
 				new EvidenceFileMetadataRequest[] {
 						new EvidenceFileMetadataRequest("report.pdf", "application/pdf", TWELVE_BYTE_PDF.length),
 				}));
-		UUID evidenceId = UUID.fromString(initiate.uploadUrls().get(0).evidenceId());
+		String friendlyEvidenceId = initiate.uploadUrls().get(0).friendlyEvidenceId();
 
-		mockMvc.perform(put("/api/internal/evidences/" + evidenceId + "/content")
+		mockMvc.perform(put("/api/internal/evidences/" + friendlyEvidenceId + "/content")
 						.header("Authorization", "Bearer " + officerToken)
 						.contentType(MediaType.APPLICATION_PDF)
 						.content(TWELVE_BYTE_PDF))
 				.andExpect(status().isNoContent());
 
 		TestSecurityContext.setJwt(jwtDecoder.decode(officerToken), jwtAuthenticationConverter);
-		var result = confirmHandler.handle(new ConfirmEvidenceUploadCommand(evidenceId));
+		var result = confirmHandler.handle(new ConfirmEvidenceUploadCommand(friendlyEvidenceId));
 		assertThat(result.uploadStatus()).isEqualTo(EvidenceUploadStatus.Uploaded);
 
 		String status = jdbc.queryForObject(
-				"SELECT upload_status FROM evidence_files WHERE id = ?",
+				"SELECT upload_status FROM evidence_files WHERE friendly_evidence_id = ?",
 				String.class,
-				evidenceId);
+				friendlyEvidenceId);
 		assertThat(status).isEqualTo(EvidenceUploadStatus.Uploaded.name());
 	}
 
@@ -179,15 +181,15 @@ class ConfirmInternalEvidenceUploadIntegrationTest {
 				new EvidenceFileMetadataRequest[] {
 						new EvidenceFileMetadataRequest("shared.pdf", "application/pdf", TWELVE_BYTE_PDF.length),
 				}));
-		UUID evidenceId = UUID.fromString(initiate.uploadUrls().get(0).evidenceId());
+		String friendlyEvidenceId = initiate.uploadUrls().get(0).friendlyEvidenceId();
 
 		TestSecurityContext.setJwt(jwtDecoder.decode(officerToken), jwtAuthenticationConverter);
-		uploadContentHandler.handleInternal(evidenceId, new ByteArrayInputStream(TWELVE_BYTE_PDF), TWELVE_BYTE_PDF.length);
+		uploadContentHandler.handleInternal(friendlyEvidenceId, new ByteArrayInputStream(TWELVE_BYTE_PDF), TWELVE_BYTE_PDF.length);
 
-		mockMvc.perform(post("/api/internal/evidences/" + evidenceId + "/confirm-upload")
+		mockMvc.perform(post("/api/internal/evidences/" + friendlyEvidenceId + "/confirm-upload")
 						.header("Authorization", "Bearer " + officerToken))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.evidenceId").value(evidenceId.toString()))
+				.andExpect(jsonPath("$.friendlyEvidenceId").value(friendlyEvidenceId))
 				.andExpect(jsonPath("$.uploadStatus").value("Uploaded"))
 				.andExpect(jsonPath("$.uploadedAt").exists());
 	}
@@ -229,6 +231,7 @@ class ConfirmInternalEvidenceUploadIntegrationTest {
 				officerId,
 				WARD_UNIT_ID,
 				caseId);
+		CaseStaffTestFixtures.seedPrimaryStaff(jdbc, caseId, officerId);
 
 		TestSecurityContext.setJwt(jwtDecoder.decode(officerToken), jwtAuthenticationConverter);
 		var hiddenInitiate = initiateHandler.handle(caseId, new InitiateInternalEvidenceUploadRequest(
@@ -236,7 +239,7 @@ class ConfirmInternalEvidenceUploadIntegrationTest {
 				new EvidenceFileMetadataRequest[] {
 						new EvidenceFileMetadataRequest("hidden.pdf", "application/pdf", TWELVE_BYTE_PDF.length),
 				}));
-		UUID hiddenId = UUID.fromString(hiddenInitiate.uploadUrls().get(0).evidenceId());
+		String hiddenId = hiddenInitiate.uploadUrls().get(0).friendlyEvidenceId();
 		uploadContentHandler.handleInternal(hiddenId, new ByteArrayInputStream(TWELVE_BYTE_PDF), TWELVE_BYTE_PDF.length);
 		confirmHandler.handle(new ConfirmEvidenceUploadCommand(hiddenId));
 
@@ -252,7 +255,7 @@ class ConfirmInternalEvidenceUploadIntegrationTest {
 				new EvidenceFileMetadataRequest[] {
 						new EvidenceFileMetadataRequest("shared.pdf", "application/pdf", TWELVE_BYTE_PDF.length),
 				}));
-		UUID sharedId = UUID.fromString(sharedInitiate.uploadUrls().get(0).evidenceId());
+		String sharedId = sharedInitiate.uploadUrls().get(0).friendlyEvidenceId();
 		uploadContentHandler.handleInternal(sharedId, new ByteArrayInputStream(TWELVE_BYTE_PDF), TWELVE_BYTE_PDF.length);
 		confirmHandler.handle(new ConfirmEvidenceUploadCommand(sharedId));
 
@@ -261,11 +264,6 @@ class ConfirmInternalEvidenceUploadIntegrationTest {
 		assertThat(detailAfterShared.evidence()).hasSize(1);
 		var content = citizenContentHandler.handle(sharedId);
 		assertThat(content.fileName()).isEqualTo("shared.pdf");
-	}
-
-	private static UUID parseEvidenceIdFromKey(String storageKey) {
-		String[] parts = storageKey.split("/");
-		return UUID.fromString(parts[2]);
 	}
 
 	private UUID insertAssignedCase(String caseCode, InternalCaseStatus status) {
@@ -302,6 +300,7 @@ class ConfirmInternalEvidenceUploadIntegrationTest {
 				1,
 				Timestamp.from(now),
 				Timestamp.from(now));
+		CaseStaffTestFixtures.seedPrimaryStaff(jdbc, caseId, OFFICER_DEMO_ID);
 		return caseId;
 	}
 }

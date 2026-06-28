@@ -16,6 +16,7 @@ import com.crime_report.modules.reportCase.domain.ReportCaseRow;
 import com.crime_report.modules.reportCase.service.CaseAccessAuditLogger;
 import com.crime_report.modules.reportCase.service.CaseActivityRecorder;
 import com.crime_report.modules.reportCase.service.CaseEvidenceLoader;
+import com.crime_report.modules.reportCase.service.CaseStaffLoader;
 import com.crime_report.modules.reportCase.service.CaseTimelineLoader;
 import com.crime_report.modules.reportCase.service.EvidenceSummaryLoader;
 import com.crime_report.modules.reportCase.service.ReportCaseResponseMapper;
@@ -33,6 +34,7 @@ public class GetInternalReportCaseDetailQueryHandler {
 	private final CaseAccessAuditLogger accessAuditLogger;
 	private final ReportCaseResponseMapper responseMapper;
 	private final CaseActivityRecorder activityRecorder;
+	private final CaseStaffLoader caseStaffLoader;
 
 	public GetInternalReportCaseDetailQueryHandler(
 			ReportCaseJdbcRepository reportCaseRepository,
@@ -43,7 +45,8 @@ public class GetInternalReportCaseDetailQueryHandler {
 			CaseTimelineLoader caseTimelineLoader,
 			CaseAccessAuditLogger accessAuditLogger,
 			ReportCaseResponseMapper responseMapper,
-			CaseActivityRecorder activityRecorder) {
+			CaseActivityRecorder activityRecorder,
+			CaseStaffLoader caseStaffLoader) {
 		this.reportCaseRepository = reportCaseRepository;
 		this.currentUserService = currentUserService;
 		this.caseAccessPolicy = caseAccessPolicy;
@@ -53,6 +56,7 @@ public class GetInternalReportCaseDetailQueryHandler {
 		this.accessAuditLogger = accessAuditLogger;
 		this.responseMapper = responseMapper;
 		this.activityRecorder = activityRecorder;
+		this.caseStaffLoader = caseStaffLoader;
 	}
 
 	@Transactional
@@ -71,10 +75,11 @@ public class GetInternalReportCaseDetailQueryHandler {
 		var evidence = evidenceLoader.loadForCase(caseId);
 		var evidenceSummary = evidenceSummaryLoader.loadForCaseId(caseId);
 		var activityLog = caseTimelineLoader.loadInternalActivityLog(caseRow);
+		var caseStaff = caseStaffLoader.loadForCase(caseId);
 
 		accessAuditLogger.logInternalDetailAccess(user, caseId, caseRow.caseCode());
 
-		return responseMapper.toInternalDetail(detailRow, evidence, evidenceSummary, activityLog);
+		return responseMapper.toInternalDetail(detailRow, evidence, evidenceSummary, activityLog, caseStaff);
 	}
 
 	private boolean beginVerificationIfAssignedOfficerOpensNewCase(CurrentUser user, ReportCaseRow caseRow) {

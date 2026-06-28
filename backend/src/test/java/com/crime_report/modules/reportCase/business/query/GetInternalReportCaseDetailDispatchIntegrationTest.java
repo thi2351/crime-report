@@ -6,11 +6,11 @@ import com.crime_report.modules.auth.business.command.LoginHandler;
 import com.crime_report.modules.auth.business.command.RegisterCitizenHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
 import com.crime_report.modules.auth.service.JwtTokenService;
-import com.crime_report.modules.dispatch.service.DispatchCaseAssigner;
 import com.crime_report.modules.evidence.service.EvidenceStorageService;
 import com.crime_report.modules.reportCase.business.command.SubmitReportCaseCommand;
 import com.crime_report.modules.reportCase.business.command.SubmitReportCaseHandler;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
+import com.crime_report.modules.reportCase.service.UnitQueueRouter;
 import com.crime_report.testsupport.CitizenTestFixtures;
 import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
@@ -22,23 +22,20 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-import java.sql.Timestamp;
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * AC9 — submit + dispatch assigns officer.demo; detail open transitions to VERIFYING.
+ * Unit queue submit path — detail GET is read-only until claim (story 10.10 removes legacy auto-VERIFYING).
  */
 @IntegrationTest
 @TestPropertySource(properties =
 		"spring.datasource.url=jdbc:h2:mem:report_case_test_internal_detail_dispatch;MODE=PostgreSQL;DB_CLOSE_DELAY=-1")
 class GetInternalReportCaseDetailDispatchIntegrationTest {
 
-	private static final UUID OFFICER_DEMO_ID = UUID.fromString("b0000001-0000-4000-8000-000000000002");
-	private static final UUID SHIFT_OFFICER_DEMO2 = UUID.fromString("e0000001-0000-4000-8000-000000000002");
+	private static final UUID UNIT_W7948 = UUID.fromString("f0000001-0000-4000-8000-000000000001");
 	private static final String DISPATCH_DETAIL_CASE_DESCRIPTION = "Dispatch to detail integration test case";
 
 	@MockitoBean
@@ -51,7 +48,7 @@ class GetInternalReportCaseDetailDispatchIntegrationTest {
 	private SubmitReportCaseHandler submitHandler;
 
 	@Autowired
-	private DispatchCaseAssigner dispatchCaseAssigner;
+	private UnitQueueRouter unitQueueRouter;
 
 	@Autowired
 	private GetInternalReportCaseDetailQueryHandler detailHandler;
@@ -73,10 +70,6 @@ class GetInternalReportCaseDetailDispatchIntegrationTest {
 
 	@BeforeEach
 	void resetDispatchDetailCases() {
-		jdbc.update(
-				"UPDATE duty_shifts SET ends_at = ? WHERE id = ?",
-				Timestamp.from(Instant.parse("2027-01-01T00:00:00Z")),
-				SHIFT_OFFICER_DEMO2);
 		jdbc.update("DELETE FROM case_events");
 		jdbc.update("DELETE FROM case_status_histories");
 		jdbc.update("DELETE FROM case_dispatch_audits");
@@ -89,25 +82,21 @@ class GetInternalReportCaseDetailDispatchIntegrationTest {
 	}
 
 	@Test
-	void dispatchedCaseDetailOpenBeginsVerificationForAssignedOfficer() {
-		jdbc.update(
-				"UPDATE duty_shifts SET ends_at = ? WHERE id = ?",
-				Timestamp.from(Instant.parse("2020-01-01T00:00:00Z")),
-				SHIFT_OFFICER_DEMO2);
-
-		UUID caseId = submitCaseForWard7948("dispatch.detail.ac9");
-		dispatchCaseAssigner.assign(caseId);
+	void queuedCaseDetailStaysNewWithoutOfficerAssignment() {
+		UUID caseId = submitCaseForWard7948("dispatch.detail.queue");
+		unitQueueRouter.routeOnCitizenSubmit(caseId);
 
 		authenticateOfficer();
 
 		var detail = detailHandler.handle(caseId);
 
 		assertThat(detail.id()).isEqualTo(caseId);
-		assertThat(detail.primaryOfficerId()).isEqualTo(OFFICER_DEMO_ID);
-		assertThat(detail.status()).isEqualTo(InternalCaseStatus.VERIFYING.name());
+		assertThat(detail.primaryOfficerId()).isNull();
+		assertThat(detail.handlingUnitId()).isEqualTo(UNIT_W7948);
+		assertThat(detail.status()).isEqualTo(InternalCaseStatus.NEW.name());
 		assertThat(detail.activityLog()).anySatisfy(entry ->
-				assertThat(entry.eventType()).isIn("CASE_OPENED", "STATUS_CHANGED"));
-		assertThat(detail.activityLog()).anySatisfy(entry ->
+				assertThat(entry.eventType()).isEqualTo("CASE_QUEUED"));
+		assertThat(detail.activityLog()).noneSatisfy(entry ->
 				assertThat(entry.eventType()).isEqualTo("OFFICER_ASSIGNED"));
 	}
 

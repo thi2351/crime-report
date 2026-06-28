@@ -62,8 +62,8 @@ HTTP JSON
 
 ```java
 ValidationErrors.create()
-    .addIf(caseRow.assignedUnitId() == null, Errors.ROUTING_SOURCE_UNIT_REQUIRED)
-    .addIf(hasPendingRouting(caseRow, caseId), Errors.ROUTING_REQUEST_PENDING)
+    .addIf(caseRow.assignedUnitId() == null, RoutingErrors.ROUTING_SOURCE_UNIT_REQUIRED)
+    .addIf(hasPendingRouting(caseRow, caseId), RoutingErrors.ROUTING_REQUEST_PENDING)
     .throwIfAny();
 ```
 

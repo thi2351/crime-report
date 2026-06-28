@@ -1,5 +1,8 @@
 package com.crime_report.modules.reportCase.business.command;
 
+import com.crime_report.shared.exception.EvidenceErrors;
+import com.crime_report.shared.exception.ReportCaseErrors;
+
 import com.crime_report.modules.anonymity.service.StubSubjectLookupKeyDeriver;
 import com.crime_report.modules.auth.business.command.RegisterCitizenCommand;
 import com.crime_report.modules.auth.business.command.RegisterCitizenHandler;
@@ -199,7 +202,7 @@ class SubmitReportCaseIntegrationTest {
 				"fake-key")))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
-						.contains(Errors.UNKNOWN_WARD_CODE));
+						.contains(ReportCaseErrors.UNKNOWN_WARD_CODE));
 		assertThat(countReportCases()).isEqualTo(caseCountBefore);
 	}
 
@@ -222,7 +225,7 @@ class SubmitReportCaseIntegrationTest {
 				"fake-key")))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
-						.contains(Errors.PROVINCE_CODE_REQUIRED));
+						.contains(ReportCaseErrors.PROVINCE_CODE_REQUIRED));
 		assertThat(countReportCases()).isEqualTo(caseCountBefore);
 	}
 
@@ -234,7 +237,7 @@ class SubmitReportCaseIntegrationTest {
 	void submitWithEvidenceFiles_returnsPresignedUrls() {
 		when(storageService.buildStorageKey(any(), any(), anyString())).thenReturn("cases/fake/key");
 		when(storageService.bucket()).thenReturn("evidence");
-		when(storageService.createPresignedPutUrl(anyString(), anyInt(), any()))
+		when(storageService.createPresignedPutUrl(anyString(), any(), anyInt(), any()))
 				.thenReturn("https://minio.test/fake-upload-url");
 
 		UUID userId = registerAndAuthenticate("submit.evidence", "submit.evidence@test.local");
@@ -256,7 +259,7 @@ class SubmitReportCaseIntegrationTest {
 		assertThat(result.evidenceUploadUrls()).hasSize(1);
 		assertThat(result.evidenceUploadUrls().get(0).uploadUrl())
 				.isEqualTo("https://minio.test/fake-upload-url");
-		assertThat(result.evidenceUploadUrls().get(0).evidenceId()).isNotBlank();
+		assertThat(result.evidenceUploadUrls().get(0).friendlyEvidenceId()).isNotBlank();
 
 		// DB: evidence_files row persisted with PendingUpload status
 		String uploadStatus = jdbc.queryForObject(
@@ -273,9 +276,9 @@ class SubmitReportCaseIntegrationTest {
 	@Test
 	void submitWithThreeEvidenceFiles_returnsThreePresignedUrls() {
 		when(storageService.buildStorageKey(any(), any(), anyString()))
-				.thenAnswer(inv -> "cases/" + inv.getArgument(0) + "/" + inv.getArgument(1) + "/" + inv.getArgument(2));
+				.thenAnswer(inv -> "cases/" + inv.getArgument(0) + "/" + inv.getArgument(1) + "_" + inv.getArgument(2));
 		when(storageService.bucket()).thenReturn("evidence");
-		when(storageService.createPresignedPutUrl(anyString(), anyInt(), any()))
+		when(storageService.createPresignedPutUrl(anyString(), any(), anyInt(), any()))
 				.thenAnswer(inv -> "https://storage.test/upload/" + inv.getArgument(0));
 
 		UUID userId = registerAndAuthenticate("submit.multi", "submit.multi@test.local");
@@ -299,7 +302,7 @@ class SubmitReportCaseIntegrationTest {
 
 		assertThat(result.evidenceUploadUrls()).hasSize(3);
 		assertThat(result.evidenceUploadUrls())
-				.extracting(SubmitReportCaseResult.EvidenceUploadUrl::evidenceId)
+				.extracting(SubmitReportCaseResult.EvidenceUploadUrl::friendlyEvidenceId)
 				.doesNotHaveDuplicates();
 
 		Integer evidenceCount = jdbc.queryForObject(
@@ -337,7 +340,7 @@ class SubmitReportCaseIntegrationTest {
 				subjectLookupKey)))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
-						.contains(Errors.EVIDENCE_FILE_TOO_LARGE));
+						.contains(EvidenceErrors.EVIDENCE_FILE_TOO_LARGE));
 
 		assertThat(countReportCases()).isEqualTo(caseCountBefore);
 		assertThat(countPendingEvidence()).isEqualTo(evidenceCountBefore);
@@ -401,7 +404,7 @@ class SubmitReportCaseIntegrationTest {
 	void submitWithEvidenceFiles_viaHttp_returnsPresignedUrls() throws Exception {
 		when(storageService.buildStorageKey(any(), any(), anyString())).thenReturn("cases/fake/key");
 		when(storageService.bucket()).thenReturn("evidence");
-		when(storageService.createPresignedPutUrl(anyString(), anyInt(), any()))
+		when(storageService.createPresignedPutUrl(anyString(), any(), anyInt(), any()))
 				.thenReturn("https://minio.test/fake-upload-url");
 
 		int caseCountBefore = countReportCases();
@@ -416,7 +419,7 @@ class SubmitReportCaseIntegrationTest {
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.evidenceUploadUrls").isArray())
 				.andExpect(jsonPath("$.evidenceUploadUrls.length()").value(1))
-				.andExpect(jsonPath("$.evidenceUploadUrls[0].evidenceId").isNotEmpty())
+				.andExpect(jsonPath("$.evidenceUploadUrls[0].friendlyEvidenceId").isNotEmpty())
 				.andExpect(jsonPath("$.evidenceUploadUrls[0].uploadUrl")
 						.value("https://minio.test/fake-upload-url"));
 
@@ -593,7 +596,7 @@ class SubmitReportCaseIntegrationTest {
 				"fake-key")))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
-						.contains(Errors.UNKNOWN_CRIME_CATEGORY));
+						.contains(ReportCaseErrors.UNKNOWN_CRIME_CATEGORY));
 		assertThat(countReportCases()).isEqualTo(caseCountBefore);
 	}
 
@@ -631,7 +634,7 @@ class SubmitReportCaseIntegrationTest {
 				"fake-key")))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
-						.contains(Errors.UNKNOWN_CRIME_CATEGORY));
+						.contains(ReportCaseErrors.UNKNOWN_CRIME_CATEGORY));
 		assertThat(countReportCases()).isEqualTo(caseCountBefore);
 	}
 
@@ -666,7 +669,7 @@ class SubmitReportCaseIntegrationTest {
 				"fake-key")))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
-						.contains(Errors.UNKNOWN_CRIME_CATEGORY));
+						.contains(ReportCaseErrors.UNKNOWN_CRIME_CATEGORY));
 		assertThat(countReportCases()).isEqualTo(caseCountBefore);
 	}
 
@@ -700,7 +703,7 @@ class SubmitReportCaseIntegrationTest {
 				subjectLookupKey)))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
-						.contains(Errors.CITIZEN_PROFILE_INCOMPLETE));
+						.contains(ReportCaseErrors.CITIZEN_PROFILE_INCOMPLETE));
 		assertThat(countReportCases()).isEqualTo(caseCountBefore);
 	}
 

@@ -1,7 +1,5 @@
 package com.crime_report.modules.reportCase.domain;
 
-import com.crime_report.shared.exception.ReportCaseErrors;
-
 import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;

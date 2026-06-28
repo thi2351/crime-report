@@ -28,7 +28,8 @@ public record InternalReportCaseDetailResponse(
 		int version,
 		EvidenceSummaryResponse evidenceSummary,
 		List<CaseEventView> activityLog,
-		List<EvidenceItem> evidence) {
+		List<EvidenceItem> evidence,
+		List<CaseStaffMemberResponse> caseStaff) {
 
 	public record EvidenceItem(
 			UUID id,

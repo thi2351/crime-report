@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 import com.crime_report.modules.anonymity.service.SubjectLookupKeyDeriver;
 import com.crime_report.modules.auth.domain.CurrentUser;
 import com.crime_report.modules.auth.domain.RoleCode;
+import com.crime_report.modules.reportCase.docEntities.repository.CaseAssignmentJdbcRepository;
 import com.crime_report.modules.reportCase.docEntities.repository.CaseRoutingRequestJdbcRepository;
 import com.crime_report.modules.reportCase.docEntities.repository.CitizenCaseLinkJdbcRepository;
 import com.crime_report.modules.reportCase.domain.ReportCaseRow;
@@ -23,16 +24,22 @@ public class CaseAccessPolicy {
 	private final SubjectLookupKeyDeriver subjectLookupKeyDeriver;
 	private final CaseRoutingRequestJdbcRepository routingRequestRepository;
 	private final CaseRoutingPolicy routingPolicy;
+	private final CaseAssignmentJdbcRepository caseAssignmentRepository;
+	private final CommanderStaffPolicy commanderStaffPolicy;
 
 	public CaseAccessPolicy(
 			CitizenCaseLinkJdbcRepository citizenCaseLinkRepository,
 			SubjectLookupKeyDeriver subjectLookupKeyDeriver,
 			CaseRoutingRequestJdbcRepository routingRequestRepository,
-			CaseRoutingPolicy routingPolicy) {
+			CaseRoutingPolicy routingPolicy,
+			CaseAssignmentJdbcRepository caseAssignmentRepository,
+			CommanderStaffPolicy commanderStaffPolicy) {
 		this.citizenCaseLinkRepository = citizenCaseLinkRepository;
 		this.subjectLookupKeyDeriver = subjectLookupKeyDeriver;
 		this.routingRequestRepository = routingRequestRepository;
 		this.routingPolicy = routingPolicy;
+		this.caseAssignmentRepository = caseAssignmentRepository;
+		this.commanderStaffPolicy = commanderStaffPolicy;
 	}
 
 	public void requireCaseOwner(CurrentUser user, UUID caseId) {
@@ -84,7 +91,36 @@ public class CaseAccessPolicy {
 		if (pending != null && routingPolicy.isTargetUnit(user, pending)) {
 			return;
 		}
-		requireJurisdiction(user, caseRow);
+		requireCanViewByUnit(user, caseRow);
+	}
+
+	/**
+	 * Unit queue visibility: handling unit, receiving unit (read-only), geographic jurisdiction, or national scope.
+	 */
+	public void requireCanViewByUnit(CurrentUser user, ReportCaseRow caseRow) {
+		if (user.hasScopeAll()) {
+			return;
+		}
+		if (belongsToUnit(user, caseRow.handlingUnitId())) {
+			return;
+		}
+		if (belongsToUnit(user, caseRow.receivingUnitId())) {
+			return;
+		}
+		if (matchesGeographicJurisdiction(user, caseRow)) {
+			return;
+		}
+		throw Errors.notFound(ReportCaseErrors.REPORT_CASE_NOT_FOUND);
+	}
+
+	/**
+	 * Mutations require active PRIMARY or SUPPORTING assignment — unit membership alone is not enough.
+	 */
+	public void requireCaseStaff(CurrentUser user, ReportCaseRow caseRow) {
+		if (caseAssignmentRepository.isActiveStaff(caseRow.id(), user.id())) {
+			return;
+		}
+		throw Errors.forbidden(ReportCaseErrors.NOT_ON_CASE_STAFF);
 	}
 
 	public void requireAssignedOfficerForTransfer(CurrentUser user, ReportCaseRow caseRow) {
@@ -93,21 +129,41 @@ public class CaseAccessPolicy {
 		}
 	}
 
-	/**
-	 * Case is assigned to this officer directly, or to a police unit linked on the officer's jurisdiction.
-	 */
-	public void requireAssignedCase(CurrentUser user, ReportCaseRow caseRow) {
+	/** PRIMARY assignee or commander/admin with jurisdiction over the case location. */
+	public void requireCanInitiateTransfer(CurrentUser user, ReportCaseRow caseRow) {
 		if (caseRow.primaryOfficerId() != null && caseRow.primaryOfficerId().equals(user.id())) {
 			return;
 		}
-		UUID handlingUnitId = caseRow.handlingUnitId();
-		if (handlingUnitId != null) {
-			for (var jurisdiction : user.jurisdictions()) {
-				if (handlingUnitId.equals(jurisdiction.unitId())) {
-					return;
-				}
+		if (user.hasRole(RoleCode.COMMANDER) || user.hasRole(RoleCode.ADMIN)) {
+			commanderStaffPolicy.requireCanManageStaff(user, caseRow);
+			return;
+		}
+		throw Errors.forbidden(ReportCaseErrors.TRANSFER_NOT_ASSIGNED_OFFICER);
+	}
+
+	/**
+	 * @deprecated Use {@link #requireCaseStaff} — unit jurisdiction no longer grants mutate access.
+	 */
+	public void requireAssignedCase(CurrentUser user, ReportCaseRow caseRow) {
+		requireCaseStaff(user, caseRow);
+	}
+
+	private static boolean belongsToUnit(CurrentUser user, UUID unitId) {
+		if (unitId == null) {
+			return false;
+		}
+		return user.jurisdictions().stream().anyMatch(j -> unitId.equals(j.unitId()));
+	}
+
+	private static boolean matchesGeographicJurisdiction(CurrentUser user, ReportCaseRow caseRow) {
+		for (var jurisdiction : user.jurisdictions()) {
+			if (JurisdictionMatcher.matches(
+					jurisdiction,
+					caseRow.provinceCode(),
+					caseRow.wardCode())) {
+				return true;
 			}
 		}
-		throw Errors.notFound(ReportCaseErrors.REPORT_CASE_NOT_FOUND);
+		return false;
 	}
 }

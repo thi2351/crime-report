@@ -94,26 +94,26 @@ class LocalEvidenceUploadIntegrationTest {
 				subjectLookupKey));
 
 		assertThat(result.evidenceUploadUrls()).hasSize(1);
-		String evidenceId = result.evidenceUploadUrls().get(0).evidenceId();
+		String friendlyEvidenceId = result.evidenceUploadUrls().get(0).friendlyEvidenceId();
 		assertThat(result.evidenceUploadUrls().get(0).uploadUrl())
-				.endsWith("/api/citizen/evidences/" + evidenceId + "/content");
+				.endsWith("/api/citizen/evidences/" + friendlyEvidenceId + "/content");
 
-		mockMvc.perform(put("/api/citizen/evidences/" + evidenceId + "/content")
+		mockMvc.perform(put("/api/citizen/evidences/" + friendlyEvidenceId + "/content")
 						.header("Authorization", "Bearer " + registered.accessToken())
 						.contentType(MediaType.IMAGE_JPEG)
 						.content(content))
 				.andExpect(status().isNoContent());
 
 		String storageKey = jdbc.queryForObject(
-				"SELECT storage_key FROM evidence_files WHERE id = ?",
+				"SELECT storage_key FROM evidence_files WHERE friendly_evidence_id = ?",
 				String.class,
-				UUID.fromString(evidenceId));
+				friendlyEvidenceId);
 		assertThat(storageService.objectExists(storageKey)).isTrue();
 
 		String uploadStatus = jdbc.queryForObject(
-				"SELECT upload_status FROM evidence_files WHERE id = ?",
+				"SELECT upload_status FROM evidence_files WHERE friendly_evidence_id = ?",
 				String.class,
-				UUID.fromString(evidenceId));
+				friendlyEvidenceId);
 		assertThat(uploadStatus).isEqualTo("PendingUpload");
 	}
 
@@ -140,19 +140,19 @@ class LocalEvidenceUploadIntegrationTest {
 						"photo.jpg", "image/jpeg", content.length)),
 				subjectLookupKey));
 
-		String evidenceId = result.evidenceUploadUrls().get(0).evidenceId();
+		String friendlyEvidenceId = result.evidenceUploadUrls().get(0).friendlyEvidenceId();
 
-		mockMvc.perform(put("/api/citizen/evidences/" + evidenceId + "/content")
+		mockMvc.perform(put("/api/citizen/evidences/" + friendlyEvidenceId + "/content")
 						.header("Authorization", "Bearer " + registered.accessToken())
 						.contentType(MediaType.IMAGE_JPEG)
 						.content(content))
 				.andExpect(status().isNoContent());
 
-		mockMvc.perform(post("/api/citizen/evidences/" + evidenceId + "/confirm-upload")
+		mockMvc.perform(post("/api/citizen/evidences/" + friendlyEvidenceId + "/confirm-upload")
 						.header("Authorization", "Bearer " + registered.accessToken()))
 				.andExpect(status().isOk());
 
-		mockMvc.perform(get("/api/citizen/evidences/" + evidenceId + "/content")
+		mockMvc.perform(get("/api/citizen/evidences/" + friendlyEvidenceId + "/content")
 						.header("Authorization", "Bearer " + registered.accessToken()))
 				.andExpect(status().isOk())
 				.andExpect(content().contentTypeCompatibleWith(MediaType.IMAGE_JPEG))

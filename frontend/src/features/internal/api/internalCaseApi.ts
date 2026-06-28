@@ -55,6 +55,15 @@ export type InternalEvidenceItem = {
   uploaderType: string;
 };
 
+export type CaseStaffMember = {
+  userId: string;
+  username: string;
+  assignmentRole: 'PRIMARY' | 'SUPPORTING' | string;
+  addedByUserId: string;
+  addedByUsername: string | null;
+  assignedAt: string;
+};
+
 export type InternalCaseDetail = {
   id: string;
   caseCode: string;
@@ -77,6 +86,7 @@ export type InternalCaseDetail = {
   primaryOfficerUsername: string | null;
   handlingUnitName: string | null;
   version: number;
+  caseStaff: CaseStaffMember[];
   evidenceSummary: {
     totalFiles: number;
     pendingUpload: number;
@@ -89,6 +99,18 @@ export type InternalCaseDetail = {
 
 const BASE = '/api/internal/report-cases';
 
+export type DutyShiftMe = {
+  onDuty: boolean;
+  unitId: string | null;
+  unitName: string | null;
+  wardCode: string | null;
+  shiftEndsAt: string | null;
+};
+
+export function getMyDutyShift(): Promise<DutyShiftMe> {
+  return apiClient<DutyShiftMe>('/api/internal/duty-shifts/me');
+}
+
 export type ListInternalCasesParams = {
   page?: number;
   size?: number;
@@ -98,6 +120,8 @@ export type ListInternalCasesParams = {
   provinceCode?: string | null;
   wardCode?: string | null;
   assignedToMe?: boolean;
+  unitQueue?: boolean;
+  queuePhase?: 'VERIFICATION' | 'INVESTIGATION';
   search?: string | null;
 };
 
@@ -115,12 +139,44 @@ export function listInternalCases(
   if (params.provinceCode) search.set('provinceCode', params.provinceCode);
   if (params.wardCode) search.set('wardCode', params.wardCode);
   if (params.assignedToMe) search.set('assignedToMe', 'true');
+  if (params.unitQueue) search.set('unitQueue', 'true');
+  if (params.queuePhase) search.set('queuePhase', params.queuePhase);
   if (params.search?.trim()) search.set('search', params.search.trim());
   return apiClient<PageResponse<InternalCaseSummary>>(`${BASE}?${search}`);
 }
 
 export function getInternalCaseDetail(caseId: string): Promise<InternalCaseDetail> {
   return apiClient<InternalCaseDetail>(`${BASE}/${encodeURIComponent(caseId)}`);
+}
+
+export function claimInternalCase(caseId: string): Promise<InternalCaseDetail> {
+  return apiClient<InternalCaseDetail>(`${BASE}/${encodeURIComponent(caseId)}/claim`, {
+    method: 'POST',
+    body: {},
+  });
+}
+
+export function assignPrimaryOfficer(
+  caseId: string,
+  body: { assignedOfficerId: string; version: number },
+): Promise<void> {
+  return apiClient<void>(`${BASE}/${encodeURIComponent(caseId)}/assignment`, {
+    method: 'PATCH',
+    body,
+  });
+}
+
+export function addCaseStaff(caseId: string, userId: string): Promise<InternalCaseDetail> {
+  return apiClient<InternalCaseDetail>(`${BASE}/${encodeURIComponent(caseId)}/staff`, {
+    method: 'POST',
+    body: { userId },
+  });
+}
+
+export function removeCaseStaff(caseId: string, userId: string): Promise<void> {
+  return apiClient<void>(`${BASE}/${encodeURIComponent(caseId)}/staff/${encodeURIComponent(userId)}`, {
+    method: 'DELETE',
+  });
 }
 
 export type PoliceUnitSummary = {

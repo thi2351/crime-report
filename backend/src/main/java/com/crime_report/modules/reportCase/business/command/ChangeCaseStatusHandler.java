@@ -60,7 +60,7 @@ public class ChangeCaseStatusHandler {
 	public void handle(ChangeCaseStatusCommand command) {
 		var user = currentUserService.requireCurrentUser();
 		var caseRow = reportCaseRepository.requireById(command.caseId());
-		caseAccessPolicy.requireJurisdiction(user, caseRow);
+		caseAccessPolicy.requireCanViewByUnit(user, caseRow);
 
 		if (command.toStatus() == InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION) {
 			handleTransferToInvestigation(user, caseRow, command);
@@ -74,6 +74,8 @@ public class ChangeCaseStatusHandler {
 				throw new org.springframework.security.access.AccessDeniedException("Cannot mark spam");
 			}
 		}
+
+		caseAccessPolicy.requireCaseStaff(user, caseRow);
 
 		InternalCaseStatus fromStatus = caseRow.internalStatus();
 		CaseStatusTransition.validateOrBadRequest(fromStatus, command.toStatus());

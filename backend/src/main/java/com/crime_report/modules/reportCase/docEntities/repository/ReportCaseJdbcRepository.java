@@ -465,6 +465,22 @@ public class ReportCaseJdbcRepository {
 				unitId);
 	}
 
+	public int assignPrimaryOfficer(UUID caseId, UUID officerId, int expectedVersion, Instant updatedAt) {
+		return jdbc.update(
+				"""
+				UPDATE report_cases
+				SET primary_officer_id = ?,
+				    auto_assigned = FALSE,
+				    version = version + 1,
+				    updated_at = ?
+				WHERE id = ? AND version = ? AND deleted_at IS NULL
+				""",
+				officerId,
+				Timestamp.from(updatedAt),
+				caseId,
+				expectedVersion);
+	}
+
 	public java.util.Optional<String> findCategoryCodeByCaseId(UUID caseId) {
 		var codes = jdbc.query(
 				"""
@@ -526,11 +542,14 @@ public class ReportCaseJdbcRepository {
 		List<Object> params = new ArrayList<>(officerListQuery.params());
 		params.add(limit);
 		params.add(offset);
+		String orderBy = filter.unitQueueSort()
+				? " ORDER BY COALESCE(rc.urgency_score, 0) DESC, rc.reported_at ASC"
+				: " ORDER BY rc.reported_at " + sortDirection.toSqlKeyword();
 		return jdbc.query(
 				listSelectSql()
 						+ officerListQuery.fromClause()
 						+ officerListQuery.whereClause()
-						+ " ORDER BY rc.reported_at " + sortDirection.toSqlKeyword()
+						+ orderBy
 						+ " LIMIT ? OFFSET ?",
 				LIST_ROW_MAPPER,
 				params.toArray());
@@ -581,6 +600,11 @@ public class ReportCaseJdbcRepository {
 		if (filter.primaryOfficerId() != null) {
 			where.append(" AND rc.primary_officer_id = ?");
 			params.add(filter.primaryOfficerId());
+		}
+		if (filter.unitQueue()) {
+			where.append(" AND rc.primary_officer_id IS NULL");
+			where.append(" AND rc.handling_unit_id = ?");
+			params.add(filter.queueUnitId());
 		}
 		if (filter.searchText() != null) {
 			String pattern = "%" + filter.searchText() + "%";

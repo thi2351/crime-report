@@ -7,6 +7,7 @@ import com.crime_report.modules.reportCase.business.query.GetInternalReportCases
 import com.crime_report.modules.reportCase.docEntities.repository.CrimeCategoryJpaRepository;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.modules.reportCase.domain.InternalReportCaseListFilter;
+import com.crime_report.modules.reportCase.domain.UnitQueuePhase;
 import com.crime_report.modules.urgencyscoring.domain.UrgencyLevel;
 import com.crime_report.shared.exception.ErrorItem;
 import com.crime_report.shared.exception.Errors;
@@ -25,14 +26,17 @@ public class InternalReportCaseListFilterValidator {
 	private final CrimeCategoryJpaRepository categoryRepository;
 	private final CurrentUserService currentUserService;
 	private final InternalReportCaseLocationFilterPolicy locationFilterPolicy;
+	private final UnitQueueListFilterPolicy unitQueueListFilterPolicy;
 
 	public InternalReportCaseListFilterValidator(
 			CrimeCategoryJpaRepository categoryRepository,
 			CurrentUserService currentUserService,
-			InternalReportCaseLocationFilterPolicy locationFilterPolicy) {
+			InternalReportCaseLocationFilterPolicy locationFilterPolicy,
+			UnitQueueListFilterPolicy unitQueueListFilterPolicy) {
 		this.categoryRepository = categoryRepository;
 		this.currentUserService = currentUserService;
 		this.locationFilterPolicy = locationFilterPolicy;
+		this.unitQueueListFilterPolicy = unitQueueListFilterPolicy;
 	}
 
 	public GetInternalReportCasesQuery validateAndBuild(
@@ -47,15 +51,26 @@ public class InternalReportCaseListFilterValidator {
 			Instant reportedFrom,
 			Instant reportedTo,
 			Boolean assignedToMe,
-			String search) {
+			String search,
+			Boolean unitQueue,
+			String queuePhase) {
 		SortDirection direction = parseSortDirection(sortDirection);
-		InternalCaseStatus internalStatus = parseStatus(status);
 		UrgencyLevel level = parseUrgencyLevel(urgencyLevel);
 		String validatedCategoryCode = validateCategoryCode(categoryCode);
 		var user = currentUserService.requireCurrentUser();
 		var locationFilter = locationFilterPolicy.validateAndNormalize(user, provinceCode, wardCode);
 		validateReportedRange(reportedFrom, reportedTo);
+		validateUnitQueueParams(unitQueue, queuePhase, assignedToMe);
+
+		boolean unitQueueActive = Boolean.TRUE.equals(unitQueue);
+		UnitQueuePhase resolvedPhase = unitQueueActive ? parseQueuePhase(queuePhase) : null;
+		InternalCaseStatus internalStatus = unitQueueActive
+				? resolvedPhase.queueStatus()
+				: parseStatus(status);
 		UUID primaryOfficerId = Boolean.TRUE.equals(assignedToMe) ? user.id() : null;
+		UUID queueUnitId = unitQueueActive
+				? unitQueueListFilterPolicy.resolveQueueUnitId(user, resolvedPhase)
+				: null;
 		String searchText = normalizeSearch(search);
 
 		return new GetInternalReportCasesQuery(
@@ -70,7 +85,31 @@ public class InternalReportCaseListFilterValidator {
 						reportedFrom,
 						reportedTo,
 						primaryOfficerId,
-						searchText));
+						searchText,
+						unitQueueActive,
+						resolvedPhase,
+						queueUnitId,
+						unitQueueActive));
+	}
+
+	private static void validateUnitQueueParams(Boolean unitQueue, String queuePhase, Boolean assignedToMe) {
+		if (Boolean.TRUE.equals(unitQueue) && Boolean.TRUE.equals(assignedToMe)) {
+			throw Errors.badRequest(ReportCaseErrors.UNIT_QUEUE_REQUIRES_EXCLUSIVE_FILTERS);
+		}
+		if (queuePhase != null && !queuePhase.isBlank() && !Boolean.TRUE.equals(unitQueue)) {
+			throw Errors.badRequest(ReportCaseErrors.QUEUE_PHASE_REQUIRES_UNIT_QUEUE);
+		}
+	}
+
+	private static UnitQueuePhase parseQueuePhase(String queuePhase) {
+		if (queuePhase == null || queuePhase.isBlank()) {
+			return UnitQueuePhase.VERIFICATION;
+		}
+		try {
+			return UnitQueuePhase.valueOf(queuePhase.trim().toUpperCase());
+		} catch (IllegalArgumentException ex) {
+			throw Errors.badRequest(ReportCaseErrors.INVALID_QUEUE_PHASE);
+		}
 	}
 
 	private static String normalizeSearch(String search) {
