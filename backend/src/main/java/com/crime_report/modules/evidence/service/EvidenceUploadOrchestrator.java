@@ -1,9 +1,13 @@
 package com.crime_report.modules.evidence.service;
 
+import com.crime_report.shared.exception.EvidenceErrors;
+
 import com.crime_report.modules.evidence.docEntities.EvidenceFileEntity;
 import com.crime_report.modules.evidence.docEntities.repository.EvidenceFileJpaRepository;
 import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
 import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
+import com.crime_report.modules.reportCase.domain.ReportCaseRow;
+import com.crime_report.shared.exception.Errors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -32,17 +36,48 @@ public class EvidenceUploadOrchestrator {
 	private final EvidenceFileJpaRepository evidenceRepository;
 	private final EvidenceStorageService storageService;
 	private final EvidenceUploadValidationService validationService;
+	private final CaseEvidenceUploadPolicy uploadPolicy;
 	private final int uploadTtlHours;
 
 	public EvidenceUploadOrchestrator(
 			EvidenceFileJpaRepository evidenceRepository,
 			EvidenceStorageService storageService,
 			EvidenceUploadValidationService validationService,
+			CaseEvidenceUploadPolicy uploadPolicy,
 			@Value("${app.evidence.upload-ttl-hours:24}") int uploadTtlHours) {
 		this.evidenceRepository = evidenceRepository;
 		this.storageService = storageService;
 		this.validationService = validationService;
+		this.uploadPolicy = uploadPolicy;
 		this.uploadTtlHours = uploadTtlHours;
+	}
+
+	public List<EvidenceUploadUrl> initiateAppend(InitiateEvidenceAppendCommand command) {
+		ReportCaseRow caseRow = resolveCaseForAppend(command);
+		boolean visibleToCitizen = command.uploaderType() == EvidenceUploaderType.CITIZEN || command.visibleToCitizen();
+		return createPendingUploads(new PendingUploadRequest(
+				caseRow.id(),
+				command.user().id(),
+				command.uploaderType(),
+				visibleToCitizen,
+				command.files()));
+	}
+
+	private ReportCaseRow resolveCaseForAppend(InitiateEvidenceAppendCommand command) {
+		return switch (command.uploaderType()) {
+			case CITIZEN -> {
+				if (command.caseCode() == null || command.caseCode().isBlank()) {
+					throw Errors.badRequest(EvidenceErrors.EVIDENCE_INVALID_APPEND_COMMAND);
+				}
+				yield uploadPolicy.requireCitizenUploadCase(command.user(), command.caseCode());
+			}
+			case INTERNAL -> {
+				if (command.caseId() == null) {
+					throw Errors.badRequest(EvidenceErrors.EVIDENCE_INVALID_APPEND_COMMAND);
+				}
+				yield uploadPolicy.requireInternalUploadCase(command.user(), command.caseId());
+			}
+		};
 	}
 
 	public List<EvidenceUploadUrl> createPendingUploads(PendingUploadRequest request) {

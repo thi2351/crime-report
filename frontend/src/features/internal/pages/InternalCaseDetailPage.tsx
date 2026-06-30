@@ -4,14 +4,22 @@ import { ArrowLeft, MapPin, Paperclip, ExternalLink, Upload, Loader2, AlertCircl
 import { getAccessTokenSubject as getUserIdFromJwt } from '@/features/auth/jwtUtils';
 import { getInternalCaseDetail, type InternalCaseDetail, type InternalEvidenceItem } from '@/features/internal/api/internalCaseApi';
 import {
-  canMutateAsStaff,
   canUploadEvidence,
+  canAccessTransferTab,
+  canResolveCloseCase,
+  canSpamCloseCase,
+  canReopenCase,
 } from '@/features/internal/internalCaseAccess';
 import { CaseClaimBanner } from '@/features/internal/components/CaseClaimBanner';
+import { CloseCaseDialog } from '@/features/internal/components/CloseCaseDialog';
+import { ReopenCaseDialog } from '@/features/internal/components/ReopenCaseDialog';
+import { SpamCloseDialog } from '@/features/internal/components/SpamCloseDialog';
 import { CaseDetailHeader } from '@/features/internal/components/CaseDetailHeader';
 import { CaseHistoryTab } from '@/features/internal/components/CaseHistoryTab';
+import { CaseNotesPanel } from '@/features/internal/components/CaseNotesPanel';
 import { CaseTeamPanel } from '@/features/internal/components/CaseTeamPanel';
 import { CaseTransferTab } from '@/features/internal/components/CaseTransferTab';
+import { NoteVersionHistoryDialog } from '@/features/internal/components/NoteVersionHistoryDialog';
 import { useMyDutyShift } from '@/features/internal/hooks/useMyDutyShift';
 import { initiateInternalEvidenceUpload, uploadInternalEvidenceContent } from '@/features/internal/api/internalEvidenceApi';
 import { fetchEvidenceBlob } from '@/features/evidence/api/evidenceApi';
@@ -31,17 +39,13 @@ const COPY = {
   forbidden: 'Bạn không có quyền xem vụ việc này.',
   loadError: 'Không thể tải chi tiết vụ việc.',
   notFound: 'Không tìm thấy vụ việc.',
-  assignmentTitle: 'Phân công',
-  assignmentEmpty: 'Chưa có cán bộ được gán vụ việc này.',
-  assignedOfficer: 'Cán bộ phụ trách',
-  assignedUnit: 'Đơn vị',
   category: 'Danh mục',
   urgency: 'Mức độ khẩn',
   reportedAt: 'Tiếp nhận',
   occurredAt: 'Xảy ra',
   description: 'Mô tả',
   locationLoading: 'Đang tải địa điểm...',
-  happeningNow: 'Đang diễn ra',
+  happeningNow: 'Vừa xảy ra',
   hasWeapon: 'Có vũ khí',
   hasInjuredPeople: 'Có người bị thương',
   evidenceTitle: 'Bằng chứng',
@@ -50,10 +54,9 @@ const COPY = {
   tabInfo: 'Thông tin',
   tabTransfer: 'Chuyển giao',
   tabHistory: 'Lịch sử',
+  transferTabDisabled: 'Bạn không có quyền chuyển giao vụ việc này.',
   internalModeNote:
     'Chế độ xem nội bộ — nhận vụ việc từ hàng đợi đơn vị trước khi thao tác xử lý.',
-  transferSectionTitle: 'Chuyển sang điều tra',
-  transferSectionHelp: 'Kết thúc xác minh, chuyển sang điều tra viên.',
   viewEvidence: 'Xem',
   fileOpenError: 'Không thể mở tệp',
   uploadSectionTitle: 'Tải bằng chứng',
@@ -64,6 +67,9 @@ const COPY = {
   visibilityInternal: 'Nội bộ',
   visibilityShared: 'Chia sẻ với dân',
   pickFiles: 'Chọn tệp',
+  closeResolved: 'Đóng hồ sơ',
+  markSpam: 'Tin giả',
+  reopen: 'Mở lại',
 } as const;
 
 const DETAIL_TABS = ['info', 'transfer', 'history'] as const;
@@ -83,14 +89,14 @@ const UPLOAD_STATUS_LABELS: Record<string, string> = {
 function InternalEvidenceViewRow({ item }: { item: InternalEvidenceItem }) {
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [viewError, setViewError] = useState<string | null>(null);
-  const canView = item.uploadStatus === 'Uploaded';
+  const canView = item.uploadStatus === 'Uploaded' && Boolean(item.evidenceId);
 
   async function openEvidence() {
     if (!canView || loadingPreview) return;
     setViewError(null);
     setLoadingPreview(true);
     try {
-      const blob = await fetchEvidenceBlob(item.id, { audience: 'internal' });
+      const blob = await fetchEvidenceBlob(item.evidenceId, { audience: 'internal' });
       const url = URL.createObjectURL(blob);
       window.open(url, '_blank', 'noopener,noreferrer');
       window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
@@ -160,8 +166,9 @@ function InternalEvidenceUploadPanel({
     setError(null);
     setSuccess(null);
     setUploading(true);
+    const fileArray = Array.from(files);
+    let confirmedCount = 0;
     try {
-      const fileArray = Array.from(files);
       const initiate = await initiateInternalEvidenceUpload(
         caseId,
         visibleToCitizen,
@@ -175,12 +182,19 @@ function InternalEvidenceUploadPanel({
         const slot = initiate.uploadUrls[i];
         if (!slot) continue;
         await uploadInternalEvidenceContent(slot.uploadUrl, fileArray[i], slot.evidenceId);
+        confirmedCount++;
       }
       setSuccess(COPY.uploadSuccess);
       if (fileInputRef.current) fileInputRef.current.value = '';
       onUploaded();
     } catch {
-      setError(COPY.uploadError);
+      if (confirmedCount > 0) {
+        setError(`Đã tải ${confirmedCount} tệp; một số tệp thất bại.`);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+        onUploaded();
+      } else {
+        setError(COPY.uploadError);
+      }
     } finally {
       setUploading(false);
     }
@@ -239,6 +253,18 @@ export function InternalCaseDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [shareWithReporter, setShareWithReporter] = useState(false);
+  const [versionHistoryOpen, setVersionHistoryOpen] = useState(false);
+  const [versionHistoryNoteId, setVersionHistoryNoteId] = useState<string | null>(null);
+  const [versionHistoryHighlight, setVersionHistoryHighlight] = useState<number | null>(null);
+  const [closeDialogOpen, setCloseDialogOpen] = useState(false);
+  const [spamDialogOpen, setSpamDialogOpen] = useState(false);
+  const [reopenDialogOpen, setReopenDialogOpen] = useState(false);
+
+  function openVersionHistory(noteId: string, highlightVersion?: number) {
+    setVersionHistoryNoteId(noteId);
+    setVersionHistoryHighlight(highlightVersion ?? null);
+    setVersionHistoryOpen(true);
+  }
 
   const tabParam = searchParams.get('tab');
   const activeTab: DetailTab = isDetailTab(tabParam) ? tabParam : 'info';
@@ -319,7 +345,10 @@ export function InternalCaseDetailPage() {
     );
   }
 
-  const isStaff = canMutateAsStaff(detail, currentUserId);
+  const canAccessTransfer = canAccessTransferTab(detail, currentUserId);
+  const showResolveClose = canResolveCloseCase(detail, currentUserId);
+  const showSpamClose = canSpamCloseCase(detail, currentUserId);
+  const showReopen = canReopenCase(detail, currentUserId);
 
   return (
     <div className="mx-auto max-w-[900px] px-6 py-6 pb-20">
@@ -333,6 +362,38 @@ export function InternalCaseDetailPage() {
       </button>
 
       <CaseDetailHeader detail={detail} duty={duty} dutyLoading={dutyLoading} />
+
+      {(showResolveClose || showSpamClose || showReopen) && caseId && (
+        <div className="mb-4 flex flex-wrap gap-2">
+          {showResolveClose && (
+            <button
+              type="button"
+              onClick={() => setCloseDialogOpen(true)}
+              className="rounded bg-primary px-3 py-2 text-sm text-primary-foreground hover:bg-primary/90"
+            >
+              {COPY.closeResolved}
+            </button>
+          )}
+          {showSpamClose && (
+            <button
+              type="button"
+              onClick={() => setSpamDialogOpen(true)}
+              className="rounded border border-destructive/30 bg-destructive/10 px-3 py-2 text-sm text-destructive hover:bg-destructive/15"
+            >
+              {COPY.markSpam}
+            </button>
+          )}
+          {showReopen && (
+            <button
+              type="button"
+              onClick={() => setReopenDialogOpen(true)}
+              className="rounded border border-border px-3 py-2 text-sm hover:bg-canvas"
+            >
+              {COPY.reopen}
+            </button>
+          )}
+        </div>
+      )}
 
       {caseId && (
         <div className="mb-4">
@@ -349,7 +410,13 @@ export function InternalCaseDetailPage() {
       <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as DetailTab)} className="gap-4">
         <TabsList>
           <TabsTrigger value="info">{COPY.tabInfo}</TabsTrigger>
-          <TabsTrigger value="transfer">{COPY.tabTransfer}</TabsTrigger>
+          <TabsTrigger
+            value="transfer"
+            disabled={!canAccessTransfer}
+            title={!canAccessTransfer ? COPY.transferTabDisabled : undefined}
+          >
+            {COPY.tabTransfer}
+          </TabsTrigger>
           <TabsTrigger value="history">{COPY.tabHistory}</TabsTrigger>
         </TabsList>
 
@@ -457,7 +524,7 @@ export function InternalCaseDetailPage() {
                 </section>
               )}
 
-              {caseId && detail && isStaff && canUploadEvidence(detail, currentUserId) && (
+              {caseId && detail && canUploadEvidence(detail, currentUserId) && (
                 <InternalEvidenceUploadPanel
                   caseId={caseId}
                   visibleToCitizen={shareWithReporter}
@@ -468,6 +535,15 @@ export function InternalCaseDetailPage() {
             </div>
 
             <div className="flex flex-col gap-3">
+              {caseId && detail && (
+                <CaseNotesPanel
+                  caseId={caseId}
+                  detail={detail}
+                  currentUserId={currentUserId}
+                  onUpdated={() => void loadDetail(caseId)}
+                  onOpenVersionHistory={openVersionHistory}
+                />
+              )}
               {caseId && (
                 <CaseTeamPanel
                   caseId={caseId}
@@ -488,16 +564,51 @@ export function InternalCaseDetailPage() {
               caseId={caseId}
               detail={detail}
               currentUserId={currentUserId}
-              onRouted={() => navigate('/internal/cases')}
-              onTransferred={() => void loadDetail(caseId)}
+              onSuccess={() => void loadDetail(caseId)}
             />
           )}
         </TabsContent>
 
         <TabsContent value="history">
-          <CaseHistoryTab detail={detail} />
+          <CaseHistoryTab detail={detail} onViewNoteVersion={openVersionHistory} />
         </TabsContent>
       </Tabs>
+
+      {caseId && (
+        <NoteVersionHistoryDialog
+          open={versionHistoryOpen}
+          onOpenChange={setVersionHistoryOpen}
+          caseId={caseId}
+          noteId={versionHistoryNoteId}
+          highlightVersion={versionHistoryHighlight}
+        />
+      )}
+
+      {caseId && detail && (
+        <>
+          <CloseCaseDialog
+            open={closeDialogOpen}
+            onOpenChange={setCloseDialogOpen}
+            caseId={caseId}
+            detail={detail}
+            onSuccess={() => void loadDetail(caseId)}
+          />
+          <SpamCloseDialog
+            open={spamDialogOpen}
+            onOpenChange={setSpamDialogOpen}
+            caseId={caseId}
+            detail={detail}
+            onSuccess={() => void loadDetail(caseId)}
+          />
+          <ReopenCaseDialog
+            open={reopenDialogOpen}
+            onOpenChange={setReopenDialogOpen}
+            caseId={caseId}
+            detail={detail}
+            onSuccess={() => void loadDetail(caseId)}
+          />
+        </>
+      )}
     </div>
   );
 }

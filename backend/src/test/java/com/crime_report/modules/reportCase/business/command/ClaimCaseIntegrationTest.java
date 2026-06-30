@@ -6,7 +6,9 @@ import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.shared.exception.ValidatorException;
 import com.crime_report.testsupport.IntegrationTest;
+import com.crime_report.testsupport.QueuedCaseTestFixtures;
 import com.crime_report.testsupport.TestSecurityContext;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -34,9 +36,10 @@ class ClaimCaseIntegrationTest {
 	private static final UUID CATEGORY_ID = UUID.fromString("e0000001-0000-4000-8000-000000000001");
 	private static final UUID OFFICER_DEMO = UUID.fromString("b0000001-0000-4000-8000-000000000002");
 	private static final UUID OFFICER_DEMO2 = UUID.fromString("b0000001-0000-4000-8000-000000000008");
-	private static final UUID INVESTIGATOR_DEMO = UUID.fromString("b0000001-0000-4000-8000-000000000003");
+	private static final UUID INVESTIGATOR_CYBER = UUID.fromString("b0000001-0000-4000-8000-000000000018");
 	private static final UUID OFFICER_W524 = UUID.fromString("b0000001-0000-4000-8000-00000000000a");
 	private static final UUID UNIT_W7948 = UUID.fromString("f0000001-0000-4000-8000-000000000001");
+	private static final UUID UNIT_PA05 = UUID.fromString("f0000001-0000-4000-8000-000000000006");
 
 	@Autowired
 	private LoginHandler loginHandler;
@@ -68,6 +71,19 @@ class ClaimCaseIntegrationTest {
 		jdbc.update("DELETE FROM report_cases WHERE case_code LIKE 'RC-CLAIM-%'");
 	}
 
+	@AfterEach
+	void restoreInvestigatorDutyShifts() {
+		jdbc.update(
+				"""
+				UPDATE duty_shifts
+				SET ends_at = ?
+				WHERE user_id = ? AND unit_id = ? AND role_on_duty = 'INVESTIGATOR'
+				""",
+				Timestamp.from(Instant.parse("2027-01-01T00:00:00Z")),
+				INVESTIGATOR_CYBER,
+				UNIT_PA05);
+	}
+
 	@Test
 	void onDutyClaimSuccess() {
 		UUID caseId = insertQueuedCase("RC-CLAIM-OK");
@@ -80,6 +96,11 @@ class ClaimCaseIntegrationTest {
 		assertThat(loadCaseStatus(caseId)).isEqualTo(InternalCaseStatus.VERIFYING.name());
 		assertThat(primaryAssignmentExists(caseId, OFFICER_DEMO)).isTrue();
 		assertThat(eventCount(caseId, "CASE_CLAIMED")).isEqualTo(1L);
+		String claimPayload = jdbc.queryForObject(
+				"SELECT payload FROM case_events WHERE case_id = ? AND event_type = 'CASE_CLAIMED'",
+				String.class,
+				caseId);
+		assertThat(claimPayload).contains("\"unitId\":");
 		assertThat(eventCount(caseId, "STATUS_CHANGED")).isGreaterThanOrEqualTo(1L);
 	}
 
@@ -145,6 +166,45 @@ class ClaimCaseIntegrationTest {
 	}
 
 	@Test
+	void investigatorClaimSuccessAtPa05() {
+		UUID caseId = insertInvestigationQueueCase("RC-CLAIM-INV");
+		authenticate("investigator.p12.cyber");
+
+		var detail = claimHandler.handle(new ClaimCaseCommand(caseId));
+
+		assertThat(detail.status()).isEqualTo(InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION.name());
+		assertThat(loadOfficerId(caseId)).isEqualTo(INVESTIGATOR_CYBER);
+		assertThat(loadCaseStatus(caseId)).isEqualTo(InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION.name());
+		assertThat(primaryAssignmentExists(caseId, INVESTIGATOR_CYBER)).isTrue();
+		assertThat(eventCount(caseId, "CASE_CLAIMED")).isEqualTo(1L);
+	}
+
+	@Test
+	void investigatorOffDutyClaimDenied() {
+		UUID caseId = insertInvestigationQueueCase("RC-CLAIM-INVOFF");
+		jdbc.update(
+				"UPDATE duty_shifts SET ends_at = ? WHERE user_id = ?",
+				Timestamp.from(Instant.parse("2020-01-01T00:00:00Z")),
+				INVESTIGATOR_CYBER);
+		authenticate("investigator.p12.cyber");
+
+		assertThatThrownBy(() -> claimHandler.handle(new ClaimCaseCommand(caseId)))
+				.isInstanceOf(ValidatorException.class)
+				.satisfies(ex -> assertThat(((ValidatorException) ex).getHttpCode()).isEqualTo(HttpStatus.FORBIDDEN));
+	}
+
+	@Test
+	void investigatorSecondClaimReturns409() {
+		UUID caseId = insertInvestigationQueueCase("RC-CLAIM-INV409");
+		authenticate("investigator.p12.cyber");
+		claimHandler.handle(new ClaimCaseCommand(caseId));
+
+		assertThatThrownBy(() -> claimHandler.handle(new ClaimCaseCommand(caseId)))
+				.isInstanceOf(ValidatorException.class)
+				.satisfies(ex -> assertThat(((ValidatorException) ex).getHttpCode()).isEqualTo(HttpStatus.CONFLICT));
+	}
+
+	@Test
 	void offDutyClaimDenied() {
 		UUID caseId = insertQueuedCase("RC-CLAIM-OFF");
 		authenticate("investigator.demo");
@@ -193,9 +253,9 @@ class ClaimCaseIntegrationTest {
 		assertThat(primaryAssignmentExists(caseId2, OFFICER_DEMO)).isTrue();
 	}
 
-	private UUID insertQueuedCase(String caseCode) {
+	private UUID insertInvestigationQueueCase(String caseCode) {
 		UUID caseId = UUID.randomUUID();
-		Instant now = Instant.parse("2026-04-01T10:00:00Z");
+		Instant reportedAt = Instant.parse("2026-04-01T10:00:00Z");
 		jdbc.update(
 				"""
 				INSERT INTO report_cases (
@@ -203,16 +263,16 @@ class ClaimCaseIntegrationTest {
 				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
 				    province_code, ward_code, address_text,
-				    handling_unit_id, primary_officer_id, receiving_unit_id, auto_assigned, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				    handling_unit_id, primary_officer_id, receiving_unit_id, version, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
-				CATEGORY_ID,
-				"Claim test case",
-				Timestamp.from(now),
-				Timestamp.from(now),
-				InternalCaseStatus.NEW.name(),
+				UUID.fromString("e0000001-0000-4000-8000-000000000004"),
+				"Investigation claim test case",
+				Timestamp.from(reportedAt),
+				Timestamp.from(reportedAt),
+				InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION.name(),
 				false,
 				false,
 				false,
@@ -221,15 +281,19 @@ class ClaimCaseIntegrationTest {
 				"Preliminary",
 				"12",
 				"7948",
-				"Test",
-				UNIT_W7948,
+				"Test address",
+				UNIT_PA05,
 				null,
 				UNIT_W7948,
-				false,
 				1,
-				Timestamp.from(now),
-				Timestamp.from(now));
+				Timestamp.from(reportedAt),
+				Timestamp.from(reportedAt));
 		return caseId;
+	}
+
+	private UUID insertQueuedCase(String caseCode) {
+		return QueuedCaseTestFixtures.insertQueuedCase(
+				jdbc, caseCode, UNIT_W7948, UNIT_W7948, "7948", null, "Claim test case");
 	}
 
 	private void authenticate(String username) {

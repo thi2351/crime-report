@@ -11,8 +11,15 @@ public final class CaseStatusTransition {
 
 	private static final Map<InternalCaseStatus, Set<InternalCaseStatus>> ALLOWED = Map.of(
 			InternalCaseStatus.NEW, EnumSet.of(InternalCaseStatus.VERIFYING, InternalCaseStatus.SPAM),
-			InternalCaseStatus.VERIFYING, EnumSet.of(InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION),
-			InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION, EnumSet.of(InternalCaseStatus.RESOLVED));
+			InternalCaseStatus.VERIFYING, EnumSet.of(
+					InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION,
+					InternalCaseStatus.RESOLVED,
+					InternalCaseStatus.SPAM),
+			InternalCaseStatus.WAITING_FOR_TRANSFER, EnumSet.of(
+					InternalCaseStatus.RESOLVED),
+			InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION, EnumSet.of(
+					InternalCaseStatus.RESOLVED,
+					InternalCaseStatus.SPAM));
 
 	private CaseStatusTransition() {
 	}

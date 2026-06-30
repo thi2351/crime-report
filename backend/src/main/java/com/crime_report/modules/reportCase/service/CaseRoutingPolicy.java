@@ -28,7 +28,8 @@ import com.crime_report.shared.exception.Errors;
  *   <li>ESCALATE — {@link InternalCaseStatus#VERIFYING} or
  *       {@link InternalCaseStatus#TRANSFERRED_TO_INVESTIGATION} (up to provincial command)</li>
  * </ul>
- * Investigation handoff to a unit still uses {@code ChangeCaseStatus}, not this policy.
+ * Investigation handoff uses {@link InitiateInvestigationHandoffHandler} and
+ * {@link RoutingType#INVESTIGATION} — not ward TRANSFER/ESCALATE classification.
  */
 @Component
 public class CaseRoutingPolicy {
@@ -54,6 +55,12 @@ public class CaseRoutingPolicy {
 	}
 
 	public void requireRoutingAllowed(RoutingType routingType, InternalCaseStatus status) {
+		if (routingType == RoutingType.INVESTIGATION) {
+			if (status != InternalCaseStatus.VERIFYING) {
+				throw Errors.badRequest(RoutingErrors.ROUTING_INVALID_STATUS);
+			}
+			return;
+		}
 		if (routingType == RoutingType.ESCALATE) {
 			if (!allowsEscalate(status)) {
 				throw Errors.badRequest(RoutingErrors.ROUTING_INVALID_STATUS);
@@ -75,6 +82,9 @@ public class CaseRoutingPolicy {
 
 	public InternalCaseStatus caseStatusAfterAccept(
 			RoutingType routingType, InternalCaseStatus statusBeforePending) {
+		if (routingType == RoutingType.INVESTIGATION) {
+			return InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION;
+		}
 		return routingType == RoutingType.TRANSFER
 				? InternalCaseStatus.VERIFYING
 				: statusBeforePending;
@@ -138,13 +148,23 @@ public class CaseRoutingPolicy {
 		return routingType == RoutingType.ESCALATE;
 	}
 
+	public boolean isInvestigationHandoff(RoutingType routingType) {
+		return routingType == RoutingType.INVESTIGATION;
+	}
+
 	public String acceptAuditReason(RoutingType routingType) {
+		if (isInvestigationHandoff(routingType)) {
+			return DispatchAuditReason.INVESTIGATION_HANDOFF_ACCEPTED.name();
+		}
 		return isEscalation(routingType)
 				? DispatchAuditReason.ESCALATE_ACCEPTED.name()
 				: DispatchAuditReason.TRANSFER_ACCEPTED.name();
 	}
 
 	public String rejectAuditReason(RoutingType routingType) {
+		if (isInvestigationHandoff(routingType)) {
+			return DispatchAuditReason.INVESTIGATION_HANDOFF_REJECTED.name();
+		}
 		return isEscalation(routingType)
 				? DispatchAuditReason.ESCALATE_REJECTED.name()
 				: DispatchAuditReason.TRANSFER_REJECTED.name();

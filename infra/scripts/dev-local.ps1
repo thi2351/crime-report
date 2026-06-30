@@ -1,5 +1,5 @@
 # Local dev: Docker = postgres + redis only; backend + worker + frontend on host.
-# Evidence uploads land in repo storage/evidence/ (visible in Explorer).
+# Evidence: APP_EVIDENCE_STORAGE_* from infra/.env (AWS S3 or local disk).
 #
 # Usage (from repo root):
 #   .\infra\scripts\dev-local.ps1
@@ -111,6 +111,21 @@ function Import-DotEnv([string]$path) {
 
 Import-DotEnv $envFile
 
+$storagePath = ($evidenceDir -replace "\\", "/")
+$evidenceMode = if ($env:APP_EVIDENCE_STORAGE_MODE) { $env:APP_EVIDENCE_STORAGE_MODE.Trim() } else { "local" }
+if ($evidenceMode -eq "s3") {
+    if (-not $env:APP_EVIDENCE_STORAGE_S3_BUCKET -or -not $env:APP_EVIDENCE_STORAGE_S3_REGION) {
+        Write-Host "S3 mode requires APP_EVIDENCE_STORAGE_S3_BUCKET and APP_EVIDENCE_STORAGE_S3_REGION in infra/.env" -ForegroundColor Red
+        exit 1
+    }
+    $evidenceHint = "AWS S3 s3://$($env:APP_EVIDENCE_STORAGE_S3_BUCKET) ($($env:APP_EVIDENCE_STORAGE_S3_REGION))"
+} else {
+    if (-not $env:APP_EVIDENCE_STORAGE_LOCAL_BASE_PATH) {
+        $env:APP_EVIDENCE_STORAGE_LOCAL_BASE_PATH = $storagePath
+    }
+    $evidenceHint = "local → $storagePath"
+}
+
 function Escape-ForSingleQuoted([string]$s) {
     return $s.Replace("'", "''")
 }
@@ -118,16 +133,7 @@ function Escape-ForSingleQuoted([string]$s) {
 $dbPass = Escape-ForSingleQuoted $env:SPRING_DATASOURCE_PASSWORD
 $jwt = Escape-ForSingleQuoted $env:JWT_SECRET
 $dek = Escape-ForSingleQuoted $env:ANONYMITY_DEK
-$storagePath = ($evidenceDir -replace "\\", "/")
 $envFileForChild = ($envFile -replace "\\", "/")
-$evidenceMode = $env:APP_EVIDENCE_STORAGE_MODE
-if ([string]::IsNullOrWhiteSpace($evidenceMode)) { $evidenceMode = "local" }
-
-if ($evidenceMode -eq "s3") {
-    $evidenceHint = "S3 bucket $($env:APP_EVIDENCE_STORAGE_S3_BUCKET) ($($env:APP_EVIDENCE_STORAGE_S3_REGION))"
-} else {
-    $evidenceHint = $storagePath
-}
 
 $loadEnvBlock = @"
 function Import-DotEnv([string]`$path) {
@@ -144,12 +150,6 @@ function Import-DotEnv([string]`$path) {
 Import-DotEnv '$envFileForChild'
 "@
 
-$localEvidenceLine = if ($evidenceMode -ne "s3") {
-    "`$env:APP_EVIDENCE_STORAGE_LOCAL_BASE_PATH = '$storagePath'"
-} else {
-    ""
-}
-
 $backendCmd = @"
 Set-Location '$backendDir'
 $loadEnvBlock
@@ -159,7 +159,6 @@ $loadEnvBlock
 `$env:SPRING_DATA_REDIS_HOST = 'localhost'
 `$env:JWT_SECRET = '$jwt'
 `$env:ANONYMITY_DEK = '$dek'
-$localEvidenceLine
 Write-Host 'Backend → http://localhost:8080' -ForegroundColor Green
 Write-Host 'Evidence → $evidenceHint' -ForegroundColor Green
 .\mvnw spring-boot:run '-Dspring-boot.run.profiles=local'
@@ -174,7 +173,6 @@ $loadEnvBlock
 `$env:SPRING_DATA_REDIS_HOST = 'localhost'
 `$env:JWT_SECRET = '$jwt'
 `$env:ANONYMITY_DEK = '$dek'
-$localEvidenceLine
 Write-Host 'Worker → DISPATCH_CASE jobs (Redis queue, no HTTP port)' -ForegroundColor Green
 .\mvnw spring-boot:run '-Dspring-boot.run.profiles=local,worker'
 "@
@@ -199,6 +197,13 @@ function Test-TcpPort([string]$HostName, [int]$Port) {
 
 Write-Host ""
 Write-Host "Opening backend and worker in new terminals..." -ForegroundColor Cyan
+
+if (Test-TcpPort "127.0.0.1" 8080) {
+    Write-Host "Port 8080 already in use — stop docker backend first:" -ForegroundColor Red
+    Write-Host "  cd infra; docker compose stop backend-api worker frontend" -ForegroundColor Yellow
+    exit 1
+}
+
 Start-Process pwsh -ArgumentList "-NoExit", "-Command", $backendCmd
 Start-Sleep -Seconds 2
 Start-Process pwsh -ArgumentList "-NoExit", "-Command", $workerCmd

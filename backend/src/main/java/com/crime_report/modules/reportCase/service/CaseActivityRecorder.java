@@ -196,9 +196,16 @@ public class CaseActivityRecorder {
 				occurredAt);
 	}
 
-	public void recordCaseClaimed(UUID caseId, CurrentUser officer, Instant occurredAt) {
+	public void recordCaseClaimed(UUID caseId, CurrentUser officer, UUID unitId, Instant occurredAt) {
 		Map<String, Object> payload = new LinkedHashMap<>();
 		payload.put("userId", officer.id().toString());
+		if (unitId != null) {
+			payload.put("unitId", unitId.toString());
+			String unitName = unitName(unitId);
+			if (unitName != null) {
+				payload.put("unitName", unitName);
+			}
+		}
 		payload.put("role", CaseAssignmentRole.PRIMARY.name());
 		payload.put("addedByUserId", officer.id().toString());
 		record(
@@ -206,7 +213,7 @@ public class CaseActivityRecorder {
 				CaseActivityEventType.CASE_CLAIMED,
 				CaseActivityActorKind.OFFICER,
 				officer.id(),
-				null,
+				unitId,
 				officer.username(),
 				payload,
 				Map.of("status", InternalCaseStatus.NEW.name()),
@@ -308,33 +315,6 @@ public class CaseActivityRecorder {
 				occurredAt);
 	}
 
-	public void recordOfficerAssigned(
-			UUID caseId,
-			UUID officerId,
-			UUID unitId,
-			String dispatchReason,
-			Instant occurredAt) {
-		String officerUsername = userRepository.findUsernameById(officerId).orElse("cán bộ");
-		String unitName = unitId != null ? unitName(unitId) : null;
-		Map<String, Object> payload = CaseActivityPayloadMapper.withTransferDetail(
-				new LinkedHashMap<>(), null, unitName, officerUsername);
-		if (dispatchReason != null) {
-			payload.put("dispatchReason", dispatchReason);
-		}
-		record(
-				caseId,
-				CaseActivityEventType.OFFICER_ASSIGNED,
-				CaseActivityActorKind.SYSTEM,
-				officerId,
-				unitId,
-				SYSTEM_LABEL,
-				payload,
-				null,
-				null,
-				CaseActivityVisibility.INTERNAL,
-				occurredAt);
-	}
-
 	public void recordRoutingRequested(
 			UUID caseId,
 			CurrentUser initiator,
@@ -353,6 +333,51 @@ public class CaseActivityRecorder {
 				initiator.id(),
 				fromUnitId,
 				initiator.username(),
+				payload,
+				null,
+				null,
+				CaseActivityVisibility.INTERNAL,
+				occurredAt);
+	}
+
+	public void recordUnitTransferred(
+			UUID caseId,
+			CurrentUser approver,
+			UUID sourceUnitId,
+			UUID targetUnitId,
+			UUID receivingUnitId,
+			String reason,
+			Instant occurredAt) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		if (sourceUnitId != null) {
+			payload.put("sourceUnitId", sourceUnitId.toString());
+		}
+		if (targetUnitId != null) {
+			payload.put("targetUnitId", targetUnitId.toString());
+		}
+		if (receivingUnitId != null) {
+			payload.put("receivingUnitId", receivingUnitId.toString());
+			String receivingUnitName = unitName(receivingUnitId);
+			if (receivingUnitName != null) {
+				payload.put("receivingUnitName", receivingUnitName);
+			}
+		}
+		payload.put("approvedByUserId", approver.id().toString());
+		if (reason != null && !reason.isBlank()) {
+			payload.put("reason", reason);
+		}
+		payload = CaseActivityPayloadMapper.withTransferDetail(
+				payload,
+				unitName(sourceUnitId),
+				unitName(targetUnitId),
+				null);
+		record(
+				caseId,
+				CaseActivityEventType.UNIT_TRANSFERRED,
+				CaseActivityActorKind.OFFICER,
+				approver.id(),
+				targetUnitId,
+				approver.username(),
 				payload,
 				null,
 				null,
@@ -417,19 +442,23 @@ public class CaseActivityRecorder {
 				occurredAt);
 	}
 
-	public void recordEvidenceUploaded(
+	public void recordEvidenceAdded(
 			UUID caseId,
 			UUID actorUserId,
 			CaseActivityActorKind actorKind,
 			String actorLabel,
 			String fileName,
+			String uploaderType,
+			boolean visibleToCitizen,
 			Instant occurredAt) {
 		Map<String, Object> payload = CaseActivityPayloadMapper.withSubjectDetail(
 				new LinkedHashMap<>(), CaseActivitySubjectType.EVIDENCE, fileName);
 		payload.put("evidenceFileName", fileName);
+		payload.put("uploaderType", uploaderType);
+		payload.put("visibleToCitizen", visibleToCitizen);
 		record(
 				caseId,
-				CaseActivityEventType.EVIDENCE_UPLOADED,
+				CaseActivityEventType.EVIDENCE_ADDED,
 				actorKind,
 				actorUserId,
 				null,
@@ -441,14 +470,93 @@ public class CaseActivityRecorder {
 				occurredAt);
 	}
 
-	public void recordEvidenceUploadedByOfficer(UUID caseId, CurrentUser officer, String fileName, Instant occurredAt) {
-		recordEvidenceUploaded(
-				caseId, officer.id(), CaseActivityActorKind.OFFICER, officer.username(), fileName, occurredAt);
+	public void recordEvidenceAddedByOfficer(
+			UUID caseId,
+			CurrentUser officer,
+			String fileName,
+			String uploaderType,
+			boolean visibleToCitizen,
+			Instant occurredAt) {
+		recordEvidenceAdded(
+				caseId,
+				officer.id(),
+				CaseActivityActorKind.OFFICER,
+				officer.username(),
+				fileName,
+				uploaderType,
+				visibleToCitizen,
+				occurredAt);
 	}
 
-	public void recordEvidenceUploadedByCitizen(UUID caseId, UUID citizenId, String fileName, Instant occurredAt) {
-		recordEvidenceUploaded(
-				caseId, citizenId, CaseActivityActorKind.CITIZEN, CITIZEN_LABEL, fileName, occurredAt);
+	public void recordEvidenceAddedByCitizen(
+			UUID caseId,
+			UUID citizenId,
+			String fileName,
+			boolean visibleToCitizen,
+			Instant occurredAt) {
+		recordEvidenceAdded(
+				caseId,
+				citizenId,
+				CaseActivityActorKind.CITIZEN,
+				CITIZEN_LABEL,
+				fileName,
+				"CITIZEN",
+				visibleToCitizen,
+				occurredAt);
+	}
+
+	public void recordNoteUpdated(
+			UUID caseId,
+			CurrentUser actor,
+			UUID noteId,
+			int fromVersion,
+			int toVersion,
+			Instant occurredAt) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("noteId", noteId.toString());
+		payload.put("fromVersion", fromVersion);
+		payload.put("toVersion", toVersion);
+		record(
+				caseId,
+				CaseActivityEventType.NOTE_UPDATED,
+				CaseActivityActorKind.OFFICER,
+				actor.id(),
+				null,
+				actor.username(),
+				payload,
+				null,
+				null,
+				CaseActivityVisibility.INTERNAL,
+				occurredAt);
+	}
+
+	public void recordCaseClosed(
+			UUID caseId,
+			CurrentUser actor,
+			InternalCaseStatus closureType,
+			int closureSequence,
+			String descriptionSummary,
+			boolean hasFile,
+			Instant occurredAt) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("closureType", closureType.name());
+		payload.put("closureSequence", closureSequence);
+		payload.put("hasFile", hasFile);
+		if (descriptionSummary != null && !descriptionSummary.isBlank()) {
+			payload.put("descriptionSummary", descriptionSummary);
+		}
+		record(
+				caseId,
+				CaseActivityEventType.CASE_CLOSED,
+				CaseActivityActorKind.OFFICER,
+				actor.id(),
+				null,
+				actor.username(),
+				payload,
+				null,
+				null,
+				CaseActivityVisibility.INTERNAL,
+				occurredAt);
 	}
 
 	public void recordFieldUpdated(

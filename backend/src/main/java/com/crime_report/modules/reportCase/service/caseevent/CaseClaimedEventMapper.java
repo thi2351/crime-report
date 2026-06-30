@@ -25,11 +25,14 @@ public class CaseClaimedEventMapper implements CaseEventViewMapper {
 	public CaseEventView toView(CaseEvent event) {
 		Map<String, Object> payload = payload(event);
 		String role = stringValue(payload, "role");
+		String unit = stringValue(payload, "unitName");
 		return baseView(
 				event,
 				"Nhận xử lý vụ việc",
 				event.actorLabel() + " nhận xử lý vụ việc",
 				"claim",
-				details(detail("Vai trò", role)));
+				details(
+						detail("Vai trò", role),
+						detail("Đơn vị", unit)));
 	}
 }

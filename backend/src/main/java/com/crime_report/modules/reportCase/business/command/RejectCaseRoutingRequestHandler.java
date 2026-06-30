@@ -12,6 +12,7 @@ import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.dispatch.docentities.repository.CaseDispatchAuditJdbcRepository;
 import com.crime_report.modules.reportCase.docEntities.repository.CaseRoutingRequestJdbcRepository;
 import com.crime_report.modules.reportCase.docEntities.repository.PoliceUnitJdbcRepository;
+import com.crime_report.modules.reportCase.docEntities.repository.ReportCaseJdbcRepository;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.modules.reportCase.domain.QueueReason;
 import com.crime_report.modules.reportCase.domain.RouteToUnitQueueCommand;
@@ -26,6 +27,7 @@ public class RejectCaseRoutingRequestHandler {
 
 	private final CaseRoutingRequestJdbcRepository routingRequestRepository;
 	private final PoliceUnitJdbcRepository policeUnitRepository;
+	private final ReportCaseJdbcRepository reportCaseRepository;
 	private final CaseDispatchAuditJdbcRepository dispatchAuditRepository;
 	private final CaseRoutingPolicy routingPolicy;
 	private final CurrentUserService currentUserService;
@@ -35,6 +37,7 @@ public class RejectCaseRoutingRequestHandler {
 	public RejectCaseRoutingRequestHandler(
 			CaseRoutingRequestJdbcRepository routingRequestRepository,
 			PoliceUnitJdbcRepository policeUnitRepository,
+			ReportCaseJdbcRepository reportCaseRepository,
 			CaseDispatchAuditJdbcRepository dispatchAuditRepository,
 			CaseRoutingPolicy routingPolicy,
 			CurrentUserService currentUserService,
@@ -42,6 +45,7 @@ public class RejectCaseRoutingRequestHandler {
 			UnitQueueRouter unitQueueRouter) {
 		this.routingRequestRepository = routingRequestRepository;
 		this.policeUnitRepository = policeUnitRepository;
+		this.reportCaseRepository = reportCaseRepository;
 		this.dispatchAuditRepository = dispatchAuditRepository;
 		this.routingPolicy = routingPolicy;
 		this.currentUserService = currentUserService;
@@ -69,14 +73,20 @@ public class RejectCaseRoutingRequestHandler {
 				command.reason());
 
 		var fromUnit = policeUnitRepository.requireById(request.fromUnitId());
-		unitQueueRouter.routeAfterRouting(
-				new RouteToUnitQueueCommand(
-						request.caseId(),
-						fromUnit.id(),
-						QueueReason.ROUTING_REJECT_RETURN,
-						request.caseStatusBefore()),
-				fromUnit.wardCode(),
-				now);
+		if (routingPolicy.isInvestigationHandoff(request.routingType())) {
+			reportCaseRepository.restoreAfterInvestigationHandoffReject(
+					request.caseId(), fromUnit.id(), request.caseStatusBefore());
+		}
+		else {
+			unitQueueRouter.routeAfterRouting(
+					new RouteToUnitQueueCommand(
+							request.caseId(),
+							fromUnit.id(),
+							QueueReason.ROUTING_REJECT_RETURN,
+							request.caseStatusBefore()),
+					fromUnit.wardCode(),
+					now);
+		}
 
 		dispatchAuditRepository.insert(
 				UUID.randomUUID(),

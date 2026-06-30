@@ -7,12 +7,14 @@ import org.springframework.stereotype.Component;
 
 import com.crime_report.modules.evidence.docEntities.EvidenceFileEntity;
 import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
+import com.crime_report.modules.reportCase.domain.CaseClosureResultRow;
 import com.crime_report.modules.reportCase.domain.PublicStatusMapper;
 import com.crime_report.modules.reportCase.domain.ReportCaseRow;
 import com.crime_report.modules.reportCase.domain.ReportCaseWithCategoryRow;
 import com.crime_report.modules.reportCase.webModels.CaseStaffMemberResponse;
 import com.crime_report.modules.reportCase.webModels.CitizenReportCaseDetailResponse;
 import com.crime_report.modules.reportCase.webModels.CitizenReportCaseSummaryResponse;
+import com.crime_report.modules.reportCase.webModels.ClosureResultResponse;
 import com.crime_report.modules.reportCase.webModels.EvidenceSummaryResponse;
 import com.crime_report.modules.reportCase.webModels.InternalReportCaseDetailResponse;
 import com.crime_report.modules.reportCase.webModels.InternalReportCaseSummaryResponse;
@@ -43,7 +45,8 @@ public class ReportCaseResponseMapper {
 			ReportCaseRow row,
 			List<EvidenceFileEntity> evidence,
 			EvidenceSummaryResponse evidenceSummary,
-			List<PublicTimelineEntry> timeline) {
+			List<PublicTimelineEntry> timeline,
+			ClosureResultResponse closureResult) {
 		var publicStatus = PublicStatusMapper.toPublic(row.internalStatus());
 		return new CitizenReportCaseDetailResponse(
 				row.caseCode(),
@@ -59,7 +62,12 @@ public class ReportCaseResponseMapper {
 				evidence.stream()
 						.filter(e -> e.getUploadStatus() != EvidenceUploadStatus.Deleted)
 						.map(ReportCaseResponseMapper::toCitizenEvidenceItem)
-						.toList());
+						.toList(),
+				closureResult);
+	}
+
+	public ClosureResultResponse toClosureResult(CaseClosureResultRow row) {
+		return new ClosureResultResponse(row.descriptionText(), row.fileName(), row.hasFile());
 	}
 
 	public InternalReportCaseSummaryResponse toInternalSummary(ReportCaseWithCategoryRow row) {

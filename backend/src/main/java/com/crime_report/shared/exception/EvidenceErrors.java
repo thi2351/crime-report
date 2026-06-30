@@ -11,11 +11,17 @@ public final class EvidenceErrors {
 	public static final ErrorItem CASE_CLOSED_FOR_EVIDENCE =
 			new ErrorItem("reportCase", "closed", "Case is closed; evidence upload is not allowed.");
 
+	public static final ErrorItem CASE_NOT_IN_EVIDENCE_UPLOAD_PHASE =
+			new ErrorItem("reportCase", "wrong_phase", "Case is not in a phase that allows staff evidence upload.");
+
 	public static final ErrorItem EVIDENCE_UPLOAD_NOT_ALLOWED =
 			new ErrorItem("evidence", "forbidden", "You are not allowed to upload evidence for this case.");
 
 	public static final ErrorItem EVIDENCE_UPLOAD_USER_MISMATCH =
 			new ErrorItem("evidence", "forbidden", "Only the user who initiated the upload may upload this file.");
+
+	public static final ErrorItem EVIDENCE_INVALID_APPEND_COMMAND =
+			new ErrorItem("upload", "invalid_command", "Invalid evidence append command for uploader type.");
 
 	public static final ErrorItem EVIDENCE_TOO_MANY_FILES =
 			new ErrorItem("evidenceFiles", "too_many", "Too many evidence files in one request.");

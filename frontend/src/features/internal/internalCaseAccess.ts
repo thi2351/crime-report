@@ -58,17 +58,8 @@ export function canClaimCase(detail: InternalCaseDetail): boolean {
   return getStoredUser()?.permissions?.includes('report_case:change_status') ?? false;
 }
 
-export function canClaimSummary(caseSummary: {
-  primaryOfficerId: string | null;
-  status: string;
-}): boolean {
-  if (caseSummary.primaryOfficerId) {
-    return false;
-  }
-  if (caseSummary.status !== 'NEW' && caseSummary.status !== 'TRANSFERRED_TO_INVESTIGATION') {
-    return false;
-  }
-  return getStoredUser()?.permissions?.includes('report_case:change_status') ?? false;
+export function canResolveRouting(): boolean {
+  return getStoredUser()?.permissions?.includes('report_case:reroute') ?? false;
 }
 
 export function canMutateAsStaff(detail: InternalCaseDetail, currentUserId: string | null): boolean {
@@ -76,6 +67,13 @@ export function canMutateAsStaff(detail: InternalCaseDetail, currentUserId: stri
     return isPrimaryOnCase(detail, currentUserId);
   }
   return detail.caseStaff.some((m) => m.userId === currentUserId);
+}
+
+export function canEditCaseNotes(detail: InternalCaseDetail, currentUserId: string | null): boolean {
+  if (!getStoredUser()?.permissions?.includes('report_case:change_status')) {
+    return false;
+  }
+  return canMutateAsStaff(detail, currentUserId);
 }
 
 export function canAdjustRouting(detail: InternalCaseDetail, currentUserId: string | null): boolean {
@@ -107,12 +105,71 @@ export function canTransferToInvestigation(
   return isPrimaryOnCase(detail, currentUserId);
 }
 
+export function canAccessTransferTab(
+  detail: InternalCaseDetail,
+  currentUserId: string | null,
+): boolean {
+  return canAdjustRouting(detail, currentUserId) || canTransferToInvestigation(detail, currentUserId);
+}
+
 export function canUploadEvidence(detail: InternalCaseDetail, currentUserId: string | null): boolean {
   if (!currentUserId || !canMutateAsStaff(detail, currentUserId)) {
     return false;
   }
-  if (detail.status !== 'NEW' && detail.status !== 'VERIFYING') {
+  const uploadPhases = ['VERIFYING', 'WAITING_FOR_TRANSFER', 'TRANSFERRED_TO_INVESTIGATION'] as const;
+  if (!uploadPhases.includes(detail.status as (typeof uploadPhases)[number])) {
     return false;
   }
   return getStoredUser()?.permissions?.includes('evidence:upload_assigned') ?? false;
+}
+
+const SPAM_CLOSE_STATUSES = ['NEW', 'VERIFYING', 'TRANSFERRED_TO_INVESTIGATION'] as const;
+
+const SPAM_CLOSE_ROLES = ['DUTY_OFFICER', 'INVESTIGATOR', 'COMMANDER', 'ADMIN'] as const;
+
+const RESOLVE_CLOSE_STATUSES = [
+  'VERIFYING',
+  'WAITING_FOR_TRANSFER',
+  'TRANSFERRED_TO_INVESTIGATION',
+] as const;
+
+export function canCloseCase(detail: InternalCaseDetail, currentUserId: string | null): boolean {
+  return canResolveCloseCase(detail, currentUserId) || canSpamCloseCase(detail, currentUserId);
+}
+
+export function canResolveCloseCase(
+  detail: InternalCaseDetail,
+  currentUserId: string | null,
+): boolean {
+  if (!currentUserId || !canMutateAsStaff(detail, currentUserId)) {
+    return false;
+  }
+  if (!RESOLVE_CLOSE_STATUSES.includes(detail.status as (typeof RESOLVE_CLOSE_STATUSES)[number])) {
+    return false;
+  }
+  return getStoredUser()?.permissions?.includes('report_case:change_status') ?? false;
+}
+
+export function canSpamCloseCase(detail: InternalCaseDetail, currentUserId: string | null): boolean {
+  if (!currentUserId || !canMutateAsStaff(detail, currentUserId)) {
+    return false;
+  }
+  if (!SPAM_CLOSE_STATUSES.includes(detail.status as (typeof SPAM_CLOSE_STATUSES)[number])) {
+    return false;
+  }
+  if (!getStoredUser()?.permissions?.includes('report_case:change_status')) {
+    return false;
+  }
+  const roles = getStoredUser()?.roles ?? [];
+  return SPAM_CLOSE_ROLES.some((role) => roles.includes(role));
+}
+
+export function canReopenCase(detail: InternalCaseDetail, currentUserId: string | null): boolean {
+  if (!currentUserId || !canMutateAsStaff(detail, currentUserId)) {
+    return false;
+  }
+  if (detail.status !== 'RESOLVED' && detail.status !== 'SPAM') {
+    return false;
+  }
+  return getStoredUser()?.permissions?.includes('report_case:change_status') ?? false;
 }

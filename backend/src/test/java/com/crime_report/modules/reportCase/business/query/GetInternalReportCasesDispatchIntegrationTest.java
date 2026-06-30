@@ -1,18 +1,16 @@
 package com.crime_report.modules.reportCase.business.query;
 
-import com.crime_report.modules.anonymity.service.StubSubjectLookupKeyDeriver;
 import com.crime_report.modules.auth.business.command.LoginCommand;
 import com.crime_report.modules.auth.business.command.LoginHandler;
 import com.crime_report.modules.auth.business.command.RegisterCitizenHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
 import com.crime_report.modules.auth.service.JwtTokenService;
 import com.crime_report.modules.evidence.service.EvidenceStorageService;
-import com.crime_report.modules.reportCase.business.command.SubmitReportCaseCommand;
 import com.crime_report.modules.reportCase.business.command.SubmitReportCaseHandler;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.modules.reportCase.service.InternalReportCaseListFilterValidator;
 import com.crime_report.modules.reportCase.service.UnitQueueRouter;
-import com.crime_report.testsupport.CitizenTestFixtures;
+import com.crime_report.testsupport.DispatchRoutingTestFixtures;
 import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
 import org.junit.jupiter.api.BeforeEach;
@@ -23,13 +21,12 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Unit queue submit path — queued cases are visible in ward list but not in assignedToMe until claimed.
+ * E2E submit → route → unit queue list; assignedToMe excludes unclaimed cases.
  */
 @IntegrationTest
 @TestPropertySource(properties =
@@ -84,17 +81,24 @@ class GetInternalReportCasesDispatchIntegrationTest {
 	}
 
 	@Test
-	void queuedCaseVisibleInWardListButNotAssignedToMe() {
-		UUID caseId = submitCaseForWard7948("dispatch.list.queue");
+	void routedCaseVisibleInUnitQueueButNotAssignedToMe() {
+		UUID caseId = DispatchRoutingTestFixtures.submitCaseForWard7948(
+				registerHandler,
+				submitHandler,
+				jwtDecoder,
+				jwtAuthenticationConverter,
+				jwtTokenService,
+				"dispatch.list.queue",
+				DISPATCH_LIST_CASE_DESCRIPTION);
 		unitQueueRouter.routeOnCitizenSubmit(caseId);
 
 		authenticateOfficer();
 
-		var wardQuery = filterValidator.validateAndBuild(
-				0, 20, "desc", null, null, null, null, null, null, null, null, null, null, null);
-		var wardPage = listHandler.handle(wardQuery);
+		var unitQueueQuery = filterValidator.validateAndBuild(
+				0, 20, "desc", null, null, null, null, null, null, null, null, null, true, null);
+		var unitQueuePage = listHandler.handle(unitQueueQuery);
 
-		assertThat(wardPage.content())
+		assertThat(unitQueuePage.content())
 				.anySatisfy(row -> {
 					assertThat(row.id()).isEqualTo(caseId);
 					assertThat(row.status()).isEqualTo(InternalCaseStatus.NEW.name());
@@ -107,31 +111,6 @@ class GetInternalReportCasesDispatchIntegrationTest {
 		var assignedPage = listHandler.handle(assignedQuery);
 
 		assertThat(assignedPage.content()).noneMatch(row -> row.id().equals(caseId));
-	}
-
-	private UUID submitCaseForWard7948(String username) {
-		UUID userId = registerAndAuthenticateCitizen(username, username + "@test.local");
-		String subjectLookupKey = new StubSubjectLookupKeyDeriver().compute(userId);
-		var result = submitHandler.handle(new SubmitReportCaseCommand(
-				"SOCIAL_ORDER",
-				DISPATCH_LIST_CASE_DESCRIPTION,
-				null,
-				10.7720,
-				106.6979,
-				"12",
-				"7948",
-				"Test address",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
-				List.of(),
-				subjectLookupKey));
-		return result.caseId();
-	}
-
-	private UUID registerAndAuthenticateCitizen(String username, String email) {
-		var registered = registerHandler.handle(CitizenTestFixtures.registerCommand(username, email));
-		var jwt = jwtDecoder.decode(registered.accessToken());
-		TestSecurityContext.setJwt(jwt, jwtAuthenticationConverter);
-		return jwtTokenService.fromJwt(jwt).id();
 	}
 
 	private void authenticateOfficer() {

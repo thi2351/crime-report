@@ -11,28 +11,32 @@ import static com.crime_report.modules.reportCase.service.caseevent.CaseEventMap
 import static com.crime_report.modules.reportCase.service.caseevent.CaseEventMapperSupport.detail;
 import static com.crime_report.modules.reportCase.service.caseevent.CaseEventMapperSupport.details;
 import static com.crime_report.modules.reportCase.service.caseevent.CaseEventMapperSupport.payload;
-import static com.crime_report.modules.reportCase.service.caseevent.CaseEventMapperSupport.stringValue;
 
 @Component
-public class EvidenceUploadedEventMapper implements CaseEventViewMapper {
+public class NoteUpdatedEventMapper implements CaseEventViewMapper {
 
 	@Override
 	public String supportedEventType() {
-		return CaseActivityEventType.EVIDENCE_UPLOADED.name();
+		return CaseActivityEventType.NOTE_UPDATED.name();
 	}
 
 	@Override
 	public CaseEventView toView(CaseEvent event) {
 		Map<String, Object> payload = payload(event);
-		String fileName = stringValue(payload, "evidenceFileName");
-		if (fileName == null) {
-			fileName = stringValue(payload, "subjectLabel");
-		}
+		Object fromVersion = payload.get("fromVersion");
+		Object toVersion = payload.get("toVersion");
+		String versionTransition = fromVersion != null && toVersion != null
+				? fromVersion + " → " + toVersion
+				: null;
 		return baseView(
 				event,
-				"Tải lên bằng chứng",
-				event.actorLabel() + " tải lên bằng chứng mới",
-				"evidence",
-				details(detail("Tên tệp", fileName)));
+				"Cập nhật ghi chú",
+				event.actorLabel() + " cập nhật ghi chú nội bộ",
+				"edit",
+				details(
+						detail("Phiên bản", versionTransition),
+						detail("noteId", payload.get("noteId")),
+						detail("fromVersion", fromVersion),
+						detail("toVersion", toVersion)));
 	}
 }

@@ -1,5 +1,7 @@
 package com.crime_report.modules.evidence.business.command;
 
+import com.crime_report.shared.exception.EvidenceErrors;
+
 import com.crime_report.modules.auth.business.command.LoginCommand;
 import com.crime_report.modules.auth.business.command.LoginHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
@@ -8,6 +10,7 @@ import com.crime_report.modules.evidence.service.EvidenceStorageService;
 import com.crime_report.modules.evidence.webModels.EvidenceFileMetadataRequest;
 import com.crime_report.modules.evidence.webModels.InitiateInternalEvidenceUploadRequest;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
+import com.crime_report.shared.exception.ValidatorException;
 import com.crime_report.testsupport.CaseStaffTestFixtures;
 import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
@@ -24,6 +27,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
@@ -84,6 +88,50 @@ class InitiateInternalEvidenceUploadIntegrationTest {
 				String.class,
 				caseId);
 		assertThat(uploaderType).isEqualTo(EvidenceUploaderType.INTERNAL.name());
+	}
+
+	@Test
+	void initiateInternalUpload_succeedsInInvestigationPhase() {
+		authenticateOfficer();
+		UUID caseId = insertAssignedCase("RC-INT-INIT-INV", InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION);
+
+		var response = initiateHandler.handle(caseId, new InitiateInternalEvidenceUploadRequest(
+				false,
+				new EvidenceFileMetadataRequest[] {
+						new EvidenceFileMetadataRequest("scene.jpg", "image/jpeg", 2048),
+				}));
+
+		assertThat(response.uploadUrls()).hasSize(1);
+	}
+
+	@Test
+	void initiateInternalUpload_rejectsNewStatus() {
+		authenticateOfficer();
+		UUID caseId = insertAssignedCase("RC-INT-INIT-NEW", InternalCaseStatus.NEW);
+
+		assertThatThrownBy(() -> initiateHandler.handle(caseId, new InitiateInternalEvidenceUploadRequest(
+				false,
+				new EvidenceFileMetadataRequest[] {
+						new EvidenceFileMetadataRequest("report.pdf", "application/pdf", 4096),
+				})))
+				.isInstanceOf(ValidatorException.class)
+				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
+						.contains(EvidenceErrors.CASE_NOT_IN_EVIDENCE_UPLOAD_PHASE));
+	}
+
+	@Test
+	void initiateInternalUpload_rejectsClosedCase() {
+		authenticateOfficer();
+		UUID caseId = insertAssignedCase("RC-INT-INIT-CLOSED", InternalCaseStatus.RESOLVED);
+
+		assertThatThrownBy(() -> initiateHandler.handle(caseId, new InitiateInternalEvidenceUploadRequest(
+				false,
+				new EvidenceFileMetadataRequest[] {
+						new EvidenceFileMetadataRequest("report.pdf", "application/pdf", 4096),
+				})))
+				.isInstanceOf(ValidatorException.class)
+				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
+						.contains(EvidenceErrors.CASE_CLOSED_FOR_EVIDENCE));
 	}
 
 	private void authenticateOfficer() {

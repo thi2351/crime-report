@@ -160,7 +160,6 @@ class InternalReportCaseListFilterValidatorTest {
 
 		assertThat(query.filter().unitQueue()).isTrue();
 		assertThat(query.filter().status()).isEqualTo(InternalCaseStatus.NEW);
-		assertThat(query.filter().queuePhase()).isEqualTo(UnitQueuePhase.VERIFICATION);
 		assertThat(query.filter().queueUnitId()).isEqualTo(QUEUE_UNIT_ID);
 		assertThat(query.filter().unitQueueSort()).isTrue();
 	}
@@ -171,7 +170,6 @@ class InternalReportCaseListFilterValidatorTest {
 				0, 20, "desc", null, null, null, null, null, null, null, null, null, true, "INVESTIGATION");
 
 		assertThat(query.filter().status()).isEqualTo(InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION);
-		assertThat(query.filter().queuePhase()).isEqualTo(UnitQueuePhase.INVESTIGATION);
 	}
 
 	private static CrimeCategoryEntity activeCategory(String code) {

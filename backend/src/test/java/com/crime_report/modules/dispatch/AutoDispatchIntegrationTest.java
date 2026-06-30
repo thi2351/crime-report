@@ -76,8 +76,6 @@ class AutoDispatchIntegrationTest {
 	void submitRoutesCaseToW7948UnitQueue() {
 		UUID caseId = submitCase("dispatch.happy", "SOCIAL_ORDER", "12", "7948");
 
-		unitQueueRouter.routeOnCitizenSubmit(caseId);
-
 		var row = loadCaseRow(caseId);
 		assertThat(row.officerId()).isNull();
 		assertThat(row.unitId()).isEqualTo(UNIT_W7948);

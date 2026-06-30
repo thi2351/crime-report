@@ -11,7 +11,7 @@ import com.crime_report.modules.reportCase.domain.PublicCaseStatus;
 import com.crime_report.modules.reportCase.domain.ReportCaseRow;
 import com.crime_report.modules.reportCase.service.caseevent.CaseEventViewMapperRegistry;
 import com.crime_report.modules.reportCase.service.caseevent.CaseSubmittedEventMapper;
-import com.crime_report.modules.reportCase.service.caseevent.EvidenceUploadedEventMapper;
+import com.crime_report.modules.reportCase.service.caseevent.EvidenceAddedEventMapper;
 import com.crime_report.modules.reportCase.service.caseevent.RoutingAcceptedEventMapper;
 import com.crime_report.modules.reportCase.service.caseevent.StatusChangedEventMapper;
 import com.crime_report.modules.reportCase.service.caseevent.UnknownCaseEventMapper;
@@ -155,7 +155,7 @@ class CaseTimelineLoaderTest {
 		CaseEvent event = new CaseEvent(
 				UUID.randomUUID(),
 				caseId,
-				CaseActivityEventType.EVIDENCE_UPLOADED,
+				CaseActivityEventType.EVIDENCE_ADDED,
 				CaseActivityActorKind.OFFICER,
 				UUID.randomUUID(),
 				null,
@@ -163,24 +163,31 @@ class CaseTimelineLoaderTest {
 				"officer.demo",
 				CaseEventSource.WEB_APP,
 				CaseEventSeverity.INFO,
-				"officer.demo tải lên bằng chứng: photo.jpg",
+				"officer.demo thêm bằng chứng mới",
 				"""
-				{"pattern":"SUBJECT","subjectType":"EVIDENCE","subjectLabel":"photo.jpg","evidenceFileName":"photo.jpg"}
+				{"pattern":"SUBJECT","subjectType":"EVIDENCE","subjectLabel":"photo.jpg","evidenceFileName":"photo.jpg","uploaderType":"INTERNAL","visibleToCitizen":true}
 				""",
 				null,
 				null,
 				CaseActivityVisibility.INTERNAL,
 				true,
 				occurredAt);
-		CaseEventView view = new EvidenceUploadedEventMapper().toView(event);
+		CaseEventView view = new EvidenceAddedEventMapper().toView(event);
 		when(caseEventQueryService.getCaseTimeline(caseId)).thenReturn(List.of(view));
 
 		var log = loader.loadInternalActivityLog(sampleCase(caseId, InternalCaseStatus.VERIFYING, occurredAt));
 
+		assertThat(log.get(0).title()).isEqualTo("Thêm bằng chứng");
 		assertThat(log.get(0).details()).anySatisfy(item -> {
 			assertThat(item.label()).isEqualTo("Tên tệp");
 			assertThat(item.value()).isEqualTo("photo.jpg");
 		});
+	}
+
+	@Test
+	void fromStored_mapsLegacyEvidenceUploadedToEvidenceAdded() {
+		assertThat(CaseActivityEventType.fromStored("EVIDENCE_UPLOADED"))
+				.isEqualTo(CaseActivityEventType.EVIDENCE_ADDED);
 	}
 
 	@Test

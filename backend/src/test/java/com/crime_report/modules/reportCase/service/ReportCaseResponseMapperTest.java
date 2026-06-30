@@ -59,9 +59,10 @@ class ReportCaseResponseMapperTest {
 		var timeline = List.of(new PublicTimelineEntry(
 				PublicCaseStatus.RECEIVED, "Your report has been received.", now.minusSeconds(3600)));
 
-		var response = mapper.toCitizenDetail(row, List.of(pending, uploaded, deleted), summary, timeline);
+		var response = mapper.toCitizenDetail(row, List.of(pending, uploaded, deleted), summary, timeline, null);
 
 		assertThat(response.publicStatus()).isEqualTo(PublicCaseStatus.UNDER_REVIEW);
+		assertThat(response.closureResult()).isNull();
 		assertThat(response.descriptionSummary()).hasSize(160).endsWith("...");
 		assertThat(response.location().provinceCode()).isEqualTo("11");
 		assertThat(response.evidenceSummary()).isEqualTo(summary);

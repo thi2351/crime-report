@@ -1,13 +1,21 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { ArrowLeft, MapPin, Calendar, Clock, Paperclip, ExternalLink } from 'lucide-react';
+import { ArrowLeft, MapPin, Calendar, Clock, Paperclip, ExternalLink, Upload, Loader2, AlertCircle } from 'lucide-react';
+import { toast } from 'sonner';
 import {
   getCaseDetail,
+  isCaseClosedForCitizen,
+  fetchClosureFileBlob,
   type CaseDetail,
   type EvidenceItem,
   type PublicCaseStatus,
 } from '@/features/report-case/api/reportCaseApi';
-import { fetchEvidenceBlob } from '@/features/evidence/api/evidenceApi';
+import {
+  fetchEvidenceBlob,
+  initiateCitizenEvidenceUpload,
+  uploadCitizenEvidenceContent,
+  cancelPendingUploadsByCaseCode,
+} from '@/features/evidence/api/evidenceApi';
 import { resolveLocationLabels } from '@/features/report-case/api/locationApi';
 import { ApiError } from '@/shared/api/types';
 
@@ -71,6 +79,64 @@ function uploadStatusLabel(status: string): string {
 
 function isImageMime(mime: string | null | undefined): boolean {
   return mime?.startsWith('image/') ?? false;
+}
+
+function ClosureResultSection({ detail }: { detail: CaseDetail }) {
+  const result = detail.closureResult;
+  const [downloading, setDownloading] = useState(false);
+  const [downloadError, setDownloadError] = useState<string | null>(null);
+
+  if (!isCaseClosedForCitizen(detail.publicStatus) || !result) {
+    return null;
+  }
+
+  async function downloadFile() {
+    if (!result?.hasFile || downloading) return;
+    setDownloadError(null);
+    setDownloading(true);
+    try {
+      const blob = await fetchClosureFileBlob(detail.caseCode);
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = result.fileName ?? 'ket-qua-xu-ly';
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch {
+      setDownloadError('Không thể tải tệp kết quả.');
+    } finally {
+      setDownloading(false);
+    }
+  }
+
+  return (
+    <Section title="Kết quả xử lý">
+      <p className="text-sm text-gray-800 whitespace-pre-wrap">{result.description}</p>
+      {result.hasFile && (
+        <div className="mt-3">
+          <button
+            type="button"
+            onClick={() => void downloadFile()}
+            disabled={downloading}
+            className="inline-flex items-center gap-1.5 text-sm text-primary hover:underline disabled:opacity-50"
+          >
+            {downloading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <ExternalLink className="h-4 w-4" />
+            )}
+            Tải {result.fileName ?? 'tệp đính kèm'}
+          </button>
+          {downloadError && (
+            <p className="mt-1 text-xs text-red-600 flex items-center gap-1">
+              <AlertCircle className="h-3 w-3" />
+              {downloadError}
+            </p>
+          )}
+        </div>
+      )}
+    </Section>
+  );
 }
 
 function EvidenceViewRow({ item }: { item: EvidenceItem }) {
@@ -160,6 +226,99 @@ function EvidenceViewRow({ item }: { item: EvidenceItem }) {
   );
 }
 
+function CitizenEvidenceUploadPanel({
+  caseCode,
+  onUploaded,
+}: {
+  caseCode: string;
+  onUploaded: () => void;
+}) {
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleFiles(files: FileList | null) {
+    if (!files || files.length === 0 || uploading) return;
+    setError(null);
+    setUploading(true);
+    const fileArray = Array.from(files);
+    let initiate: Awaited<ReturnType<typeof initiateCitizenEvidenceUpload>> | null = null;
+    let confirmedCount = 0;
+    try {
+      initiate = await initiateCitizenEvidenceUpload(
+        caseCode,
+        fileArray.map((f) => ({
+          fileName: f.name,
+          mimeType: f.type || 'application/octet-stream',
+          fileSize: f.size,
+        })),
+      );
+      for (let i = 0; i < fileArray.length; i++) {
+        const slot = initiate.uploadUrls[i];
+        if (!slot) continue;
+        await uploadCitizenEvidenceContent(slot.uploadUrl, fileArray[i], slot.evidenceId);
+        confirmedCount++;
+      }
+      toast.success('Đã tải bằng chứng lên');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      onUploaded();
+    } catch {
+      if (initiate) {
+        const pendingIds = initiate.uploadUrls
+          .slice(confirmedCount)
+          .map((u) => u.evidenceId)
+          .filter(Boolean);
+        if (pendingIds.length > 0) {
+          try {
+            await cancelPendingUploadsByCaseCode(caseCode, pendingIds);
+          } catch {
+            // best-effort cleanup
+          }
+        }
+      }
+      if (confirmedCount > 0) {
+        setError(`Đã tải ${confirmedCount} tệp; một số tệp thất bại.`);
+        if (fileInputRef.current) fileInputRef.current.value = '';
+        onUploaded();
+      } else {
+        setError('Tải bằng chứng thất bại. Thử lại.');
+      }
+    } finally {
+      setUploading(false);
+    }
+  }
+
+  return (
+    <div className="mt-3 space-y-2 border-t border-border pt-3">
+      <p className="text-xs text-gray-500">Thêm bằng chứng mới</p>
+      <div className="flex flex-wrap items-center gap-2">
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          className="hidden"
+          onChange={(e) => void handleFiles(e.target.files)}
+        />
+        <button
+          type="button"
+          disabled={uploading}
+          onClick={() => fileInputRef.current?.click()}
+          className="inline-flex items-center gap-2 rounded bg-primary px-3 py-2 text-sm text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
+        >
+          {uploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
+          {uploading ? 'Đang tải lên…' : 'Chọn tệp'}
+        </button>
+      </div>
+      {error && (
+        <p className="text-sm text-red-600 flex items-center gap-1">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
 // ── Skeleton ──────────────────────────────────────────────────────────────────
 
 function Skeleton() {
@@ -199,6 +358,13 @@ export function CaseDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [notFound, setNotFound] = useState(false);
+
+  const reloadDetail = () => {
+    if (!caseCode) return;
+    void getCaseDetail(caseCode).then(setDetail).catch(() => {
+      setError('Không thể tải thông tin vụ việc.');
+    });
+  };
 
   useEffect(() => {
     if (!caseCode) return;
@@ -322,14 +488,23 @@ export function CaseDetailPage() {
             </Section>
           )}
 
+          <ClosureResultSection detail={detail} />
+
           {/* Evidence */}
-          {detail.evidenceSummary.totalFiles > 0 && (
+          {(detail.evidenceSummary.totalFiles > 0 || !isCaseClosedForCitizen(detail.publicStatus)) && (
             <Section title={`Bằng chứng (${detail.evidenceSummary.totalFiles})`}>
-              <ul className="space-y-2">
-                {detail.evidence.map((e) => (
-                  <EvidenceViewRow key={e.evidenceId ?? e.fileName} item={e} />
-                ))}
-              </ul>
+              {detail.evidence.length > 0 ? (
+                <ul className="space-y-2">
+                  {detail.evidence.map((e) => (
+                    <EvidenceViewRow key={e.evidenceId ?? e.fileName} item={e} />
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-sm text-gray-500">Chưa có bằng chứng nào.</p>
+              )}
+              {!isCaseClosedForCitizen(detail.publicStatus) && caseCode && (
+                <CitizenEvidenceUploadPanel caseCode={caseCode} onUploaded={reloadDetail} />
+              )}
             </Section>
           )}
         </>

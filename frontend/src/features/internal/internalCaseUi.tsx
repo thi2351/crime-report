@@ -1,4 +1,4 @@
-import type { InternalCaseStatus } from '@/features/internal/api/internalCaseApi';
+import type { InternalCaseStatus, RoutingType } from '@/features/internal/api/internalCaseApi';
 
 const ASSIGNMENT_LABEL_SELF = 'Bạn';
 const ASSIGNMENT_LABEL_UNKNOWN_OFFICER = 'Cán bộ không xác định';
@@ -19,42 +19,22 @@ const URGENCY_LABELS: Record<string, string> = {
   CRITICAL: 'Khẩn cấp',
 };
 
+const ROUTING_TYPE_LABELS: Record<RoutingType, string> = {
+  TRANSFER: 'Chuyển phường',
+  ESCALATE: 'Chuyển cấp tỉnh',
+  INVESTIGATION: 'Chuyển sang điều tra',
+};
+
+export function routingTypeLabel(routingType: RoutingType): string {
+  return ROUTING_TYPE_LABELS[routingType] ?? ROUTING_TYPE_LABELS.TRANSFER;
+}
+
 export function internalStatusLabel(status: InternalCaseStatus | string): string {
   if (status in INTERNAL_STATUS_LABELS) {
     return INTERNAL_STATUS_LABELS[status as InternalCaseStatus];
   }
   return status;
 }
-
-type BadgeVariant = 'default' | 'blue' | 'amber' | 'green' | 'gray' | 'red';
-
-export function internalStatusVariant(status: InternalCaseStatus | string): BadgeVariant {
-  switch (status) {
-    case 'NEW':
-      return 'default';
-    case 'VERIFYING':
-      return 'blue';
-    case 'WAITING_FOR_TRANSFER':
-      return 'amber';
-    case 'TRANSFERRED_TO_INVESTIGATION':
-      return 'amber';
-    case 'RESOLVED':
-      return 'green';
-    case 'SPAM':
-      return 'red';
-    default:
-      return 'gray';
-  }
-}
-
-export const INTERNAL_BADGE_CLASSES: Record<BadgeVariant, string> = {
-  default: 'bg-[#F3F4F6] text-[#374151]',
-  blue: 'bg-[#EEF4FF] text-[#1D4ED8]',
-  amber: 'bg-[#FFF7ED] text-[#EA580C]',
-  green: 'bg-[#EDFFF5] text-[#15803D]',
-  gray: 'bg-gray-100 text-gray-500',
-  red: 'bg-red-50 text-red-700',
-};
 
 export type TintedBadge = { color: string; bg: string; label: string };
 

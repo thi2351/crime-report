@@ -16,7 +16,8 @@ public record CitizenReportCaseDetailResponse(
 		NormalizedLocationResponse location,
 		List<PublicTimelineEntry> timeline,
 		EvidenceSummaryResponse evidenceSummary,
-		List<EvidenceItem> evidence) {
+		List<EvidenceItem> evidence,
+		ClosureResultResponse closureResult) {
 
 	public record EvidenceItem(
 			String friendlyEvidenceId,

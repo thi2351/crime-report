@@ -1,7 +1,6 @@
 package com.crime_report.worker;
 
 import com.crime_report.modules.dispatch.job.DispatchCaseJob;
-import com.crime_report.modules.dispatch.job.UnitStaffCaseJob;
 import com.crime_report.shared.job.JobPayload;
 import com.crime_report.shared.job.JobQueue;
 import com.crime_report.shared.job.JobType;
@@ -26,15 +25,10 @@ public class JobWorkerRunner {
 
 	private final JobQueue jobQueue;
 	private final DispatchCaseJob dispatchCaseJob;
-	private final UnitStaffCaseJob unitStaffCaseJob;
 
-	public JobWorkerRunner(
-			JobQueue jobQueue,
-			DispatchCaseJob dispatchCaseJob,
-			UnitStaffCaseJob unitStaffCaseJob) {
+	public JobWorkerRunner(JobQueue jobQueue, DispatchCaseJob dispatchCaseJob) {
 		this.jobQueue = jobQueue;
 		this.dispatchCaseJob = dispatchCaseJob;
-		this.unitStaffCaseJob = unitStaffCaseJob;
 	}
 
 	@Scheduled(fixedDelayString = "${app.worker.poll-interval-ms:2000}")
@@ -58,10 +52,6 @@ public class JobWorkerRunner {
 	private void processJob(JobPayload job) {
 		if (job.type() == JobType.DISPATCH_CASE) {
 			dispatchCaseJob.run(UUID.fromString(job.referenceId()));
-			return;
-		}
-		if (job.type() == JobType.UNIT_STAFF_CASE) {
-			unitStaffCaseJob.run(UUID.fromString(job.referenceId()));
 		}
 	}
 }

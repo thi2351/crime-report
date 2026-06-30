@@ -9,6 +9,7 @@ import {
   putEvidenceContent,
 } from '@/features/evidence/api/evidenceApi';
 import type { EvidenceUploadUrl } from '@/features/report-case/api/reportCaseApi';
+import { readEvidenceId } from '@/features/evidence/api/evidenceApi';
 
 type UploadLocationState = {
   caseCode: string;
@@ -46,7 +47,7 @@ function buildInitialSlots(
   return files.map((file, i) => {
     const urlSlot = evidenceUploadUrls[i];
     return {
-      evidenceId: urlSlot?.evidenceId ?? '',
+      evidenceId: readEvidenceId(urlSlot ?? {}),
       uploadUrl: urlSlot?.uploadUrl ?? '',
       file,
       phase: 'pending' as SlotPhase,

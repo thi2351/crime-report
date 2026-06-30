@@ -1,5 +1,15 @@
 import { apiClient, authorizedFetch } from '@/shared/api/apiClient';
 
+/** Backend JSON field; UI code uses {@link readEvidenceId}. */
+export type EvidenceIdWire = {
+  evidenceId?: string;
+  friendlyEvidenceId?: string;
+};
+
+export function readEvidenceId(raw: EvidenceIdWire): string {
+  return raw.evidenceId ?? raw.friendlyEvidenceId ?? '';
+}
+
 export type ConfirmEvidenceUploadResponse = {
   evidenceId: string;
   uploadStatus: string;
@@ -16,7 +26,7 @@ export type CancelPendingUploadsResponse = {
 };
 
 const LOCAL_EVIDENCE_PUT_PATH =
-  /^\/api\/(citizen|internal)\/evidences\/[^/]+\/content$/;
+  /^\/api\/(citizen|internal)\/(evidences|closure-attachments)\/[^/]+\/content$/;
 
 /** Local storage PUT goes through the app origin (/api proxy); S3 presigned stays absolute. */
 function resolveEvidencePutTarget(uploadUrl: string): { url: string; attachJwt: boolean } {
@@ -95,28 +105,31 @@ export async function putEvidenceContent(
 export async function confirmEvidenceUpload(
   evidenceId: string,
 ): Promise<ConfirmEvidenceUploadResponse> {
-  return apiClient<ConfirmEvidenceUploadResponse>(
+  const raw = await apiClient<ConfirmEvidenceUploadResponse & EvidenceIdWire>(
     `/api/citizen/evidences/${encodeURIComponent(evidenceId)}/confirm-upload`,
     { method: 'POST' },
   );
+  return { ...raw, evidenceId: readEvidenceId(raw) };
 }
 
 export async function confirmInternalEvidenceUpload(
   evidenceId: string,
 ): Promise<ConfirmEvidenceUploadResponse> {
-  return apiClient<ConfirmEvidenceUploadResponse>(
+  const raw = await apiClient<ConfirmEvidenceUploadResponse & EvidenceIdWire>(
     `/api/internal/evidences/${encodeURIComponent(evidenceId)}/confirm-upload`,
     { method: 'POST' },
   );
+  return { ...raw, evidenceId: readEvidenceId(raw) };
 }
 
 export async function cancelEvidenceUpload(
   evidenceId: string,
 ): Promise<CancelEvidenceUploadResponse> {
-  return apiClient<CancelEvidenceUploadResponse>(
+  const raw = await apiClient<CancelEvidenceUploadResponse & EvidenceIdWire>(
     `/api/citizen/evidences/${encodeURIComponent(evidenceId)}/cancel`,
     { method: 'POST' },
   );
+  return { ...raw, evidenceId: readEvidenceId(raw) };
 }
 
 export async function cancelPendingUploadsByCaseCode(
@@ -140,6 +153,43 @@ export async function uploadEvidenceContent(
 ): Promise<ConfirmEvidenceUploadResponse> {
   await putEvidenceContent(uploadUrl, file, signal);
   return confirmEvidenceUpload(evidenceId);
+}
+
+export type InitiateCitizenEvidenceUploadResponse = {
+  uploadUrls: { evidenceId: string; uploadUrl: string }[];
+};
+
+export type CitizenEvidenceFileMetadata = {
+  fileName: string;
+  mimeType: string;
+  fileSize: number;
+};
+
+export async function initiateCitizenEvidenceUpload(
+  caseCode: string,
+  files: CitizenEvidenceFileMetadata[],
+): Promise<InitiateCitizenEvidenceUploadResponse> {
+  const raw = await apiClient<{
+    uploadUrls: { friendlyEvidenceId: string; uploadUrl: string }[];
+  }>(`/api/citizen/evidences/by-case/${encodeURIComponent(caseCode)}/initiate`, {
+    method: 'POST',
+    body: { files },
+  });
+  return {
+    uploadUrls: raw.uploadUrls.map((u) => ({
+      evidenceId: readEvidenceId(u),
+      uploadUrl: u.uploadUrl,
+    })),
+  };
+}
+
+export async function uploadCitizenEvidenceContent(
+  uploadUrl: string,
+  file: File,
+  evidenceId: string,
+  signal?: AbortSignal,
+): Promise<ConfirmEvidenceUploadResponse> {
+  return uploadEvidenceContent(uploadUrl, file, evidenceId, signal);
 }
 
 export type EvidenceAudience = 'citizen' | 'internal';

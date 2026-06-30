@@ -3,7 +3,6 @@ package com.crime_report.shared.job;
 public enum JobType {
 	PROCESS_URGENCY_SCORE,
 	DISPATCH_CASE,
-	UNIT_STAFF_CASE,
 	RECONCILE_EVIDENCE_UPLOAD,
 	UPDATE_DASHBOARD_SUMMARY
 }

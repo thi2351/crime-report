@@ -44,16 +44,17 @@ public class CaseEvidenceUploadPolicy {
 		}
 		caseAccessPolicy.requireCanViewByUnit(user, caseRow);
 		caseAccessPolicy.requireCaseStaff(user, caseRow);
-		requireVerificationPhase(caseRow);
-		return requireOpenCase(caseRow);
+		requireOpenCase(caseRow);
+		requireStaffUploadPhase(caseRow);
+		return caseRow;
 	}
 
-	private static void requireVerificationPhase(ReportCaseRow caseRow) {
+	private static void requireStaffUploadPhase(ReportCaseRow caseRow) {
 		InternalCaseStatus status = caseRow.internalStatus();
-		if (status != InternalCaseStatus.NEW
-				&& status != InternalCaseStatus.VERIFYING
-				&& status != InternalCaseStatus.WAITING_FOR_TRANSFER) {
-			throw Errors.badRequest(EvidenceErrors.CASE_CLOSED_FOR_EVIDENCE);
+		if (status != InternalCaseStatus.VERIFYING
+				&& status != InternalCaseStatus.WAITING_FOR_TRANSFER
+				&& status != InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION) {
+			throw Errors.badRequest(EvidenceErrors.CASE_NOT_IN_EVIDENCE_UPLOAD_PHASE);
 		}
 	}
 

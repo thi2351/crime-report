@@ -45,6 +45,10 @@ public final class ReportCaseErrors {
 			new ErrorItem("handlingUnitId", "no_on_duty_investigator",
 					"No on-duty investigator is available at the selected unit.");
 
+	public static final ErrorItem INVESTIGATION_HANDOFF_REQUIRES_ACCEPT =
+			new ErrorItem("toStatus", "requires_accept",
+					"Investigation handoff must be initiated via investigation-handoff-requests and accepted by the target unit.");
+
 	public static final ErrorItem INVESTIGATION_TARGET_NOT_ALLOWED =
 			new ErrorItem("handlingUnitId", "not_allowed",
 					"The selected unit is not a valid investigation target for this case category.");
@@ -96,6 +100,43 @@ public final class ReportCaseErrors {
 
 	public static final ErrorItem UNIT_QUEUE_UNIT_NOT_RESOLVED =
 			new ErrorItem("unitQueue", "forbidden", "No eligible unit for unit queue filter.");
+
+	public static final ErrorItem CASE_NOTE_NOT_FOUND =
+			new ErrorItem("noteId", "not_found", "Case note not found.");
+
+	public static final ErrorItem CASE_CLOSED_FOR_NOTES =
+			new ErrorItem("reportCase", "closed", "Case is closed; notes cannot be created or updated.");
+
+	public static final ErrorItem CASE_NOTE_BODY_EMPTY =
+			new ErrorItem("bodyHtml", "required", "Note body must not be empty.");
+
+	public static final ErrorItem CLOSURE_RESULT_NOT_FOUND =
+			new ErrorItem("closure", "not_found", "Closure result not found.");
+
+	public static final ErrorItem CLOSURE_ATTACHMENT_NOT_FOUND =
+			new ErrorItem("closureAttachment", "not_found", "Closure attachment not found.");
+
+	public static final ErrorItem CASE_ALREADY_CLOSED =
+			new ErrorItem("reportCase", "closed", "Case is already closed.");
+
+	public static final ErrorItem CASE_NOT_CLOSED =
+			new ErrorItem("reportCase", "not_closed", "Case is not closed.");
+
+	public static final ErrorItem CLOSURE_RESULT_REQUIRED =
+			new ErrorItem("closure", "required", "A closure result description or file is required.");
+
+	public static final ErrorItem CLOSE_REQUIRES_CLOSE_ENDPOINT =
+			new ErrorItem("toStatus", "requires_close",
+					"Closing a case requires POST /close with a closure result.");
+
+	public static final ErrorItem CLOSURE_IMMUTABLE =
+			new ErrorItem("closure", "immutable", "Published closure results cannot be modified.");
+
+	public static final ErrorItem MARK_SPAM_NOT_ALLOWED =
+			new ErrorItem("toStatus", "forbidden", "Cannot mark case as spam.");
+
+	public static final ErrorItem MARK_SPAM_WHILE_ROUTING_PENDING =
+			new ErrorItem("toStatus", "routing_pending", "Cannot mark case as spam while a transfer is pending.");
 
 	private ReportCaseErrors() {
 	}

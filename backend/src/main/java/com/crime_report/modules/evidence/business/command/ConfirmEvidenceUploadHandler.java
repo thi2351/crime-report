@@ -55,14 +55,8 @@ public class ConfirmEvidenceUploadHandler {
 		}
 
 		caseAccessPolicy.requireCaseOwner(user, evidence.getCaseId());
+		uploadPolicy.requireCitizenUploadCase(user, evidence.getCaseId());
 		uploadPolicy.requireInitiator(user, evidence.getUploadedByUserId());
-
-		if (evidence.getUploadStatus() == EvidenceUploadStatus.Uploaded) {
-			return new ConfirmEvidenceUploadResult(
-					evidence.getFriendlyEvidenceId(),
-					evidence.getUploadStatus(),
-					evidence.getUploadedAt());
-		}
 
 		if (evidence.getUploadStatus() != EvidenceUploadStatus.PendingUpload) {
 			throw Errors.forbidden(INVALID_STATE);
@@ -77,7 +71,12 @@ public class ConfirmEvidenceUploadHandler {
 		evidence.setUpdatedAt(now);
 		evidenceRepository.save(evidence);
 
-		activityRecorder.recordEvidenceUploadedByCitizen(evidence.getCaseId(), user.id(), evidence.getFileName(), now);
+		activityRecorder.recordEvidenceAddedByCitizen(
+				evidence.getCaseId(),
+				user.id(),
+				evidence.getFileName(),
+				evidence.isVisibleToCitizen(),
+				now);
 
 		return new ConfirmEvidenceUploadResult(evidence.getFriendlyEvidenceId(), evidence.getUploadStatus(), now);
 	}

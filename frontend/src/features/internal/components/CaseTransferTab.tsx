@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { AlertCircle, Loader2 } from 'lucide-react';
+import { toast } from 'sonner';
 import {
-  changeInternalCaseStatus,
   getRoutingTargetUnits,
   initiateCaseRouting,
+  initiateInvestigationHandoff,
   listInvestigationTargetUnits,
   type InternalCaseDetail,
+  type InvestigationTargetUnit,
   type PoliceUnitSummary,
   type RoutingTargetOption,
 } from '@/features/internal/api/internalCaseApi';
@@ -15,41 +17,39 @@ import {
   isPrimaryOnCase,
 } from '@/features/internal/internalCaseAccess';
 import { SectionLabel } from '@/shared/components/SectionLabel';
-import { ApiError } from '@/shared/api/types';
+import { apiErrorMessage } from '@/shared/api/apiError';
 
 const COPY = {
-  placeholder:
-    'Chuyển giao vụ việc (điều chỉnh đơn vị, chuyển điều tra) sẽ có wizard đầy đủ ở phiên bản sau.',
-  transferSectionTitle: 'Chuyển sang điều tra',
-  transferSectionHelp: 'Kết thúc xác minh, chuyển sang điều tra viên.',
-  transferUnitLabel: 'Đơn vị điều tra',
-  transferConfirm: 'Xác nhận chuyển',
-  transferSuccess: 'Đã chuyển vụ việc sang điều tra',
-  transferError: 'Không thể chuyển vụ việc. Thử lại.',
-  transferNoUnitsAvailable:
-    'Không có đơn vị điều tra chuyên trách cho danh mục này trong tỉnh.',
+  readOnlyNoPermission:
+    'Bạn không có quyền chuyển giao vụ việc này. Liên hệ cán bộ được gán hoặc chỉ huy đơn vị.',
+  submitSuccessToast: 'Đã gửi yêu cầu chuyển. Chờ đơn vị nhận xác nhận.',
+  submit: 'Gửi yêu cầu',
+  reasonLabel: 'Lý do',
+  reasonRequired: 'Vui lòng nhập lý do chuyển giao.',
+  loadingUnits: 'Đang tải danh sách đơn vị...',
+  ward: {
+    sectionTitle: 'Điều chỉnh đơn vị phụ trách',
+    sectionHelp: 'Sai địa bàn hoặc cần cấp tỉnh tiếp nhận — đơn vị đích phải xác nhận.',
+    unitLabel: 'Chuyển sang đơn vị',
+    error: 'Không thể gửi yêu cầu. Thử lại.',
+    escalateSuffix: 'Chuyển cấp tỉnh',
+  },
+  investigation: {
+    sectionTitle: 'Chuyển sang điều tra',
+    sectionHelp: 'Kết thúc xác minh, chuyển sang điều tra viên. Đơn vị đích phải xác nhận.',
+    unitLabel: 'Đơn vị điều tra',
+    error: 'Không thể gửi yêu cầu. Thử lại.',
+    noUnits: 'Không có phòng điều tra khả dụng cho vụ việc này.',
+    recommendedTitle: 'Đề xuất',
+    scopeWard: 'Tổng hợp phường',
+    scopeProvince: 'Chuyên môn tỉnh',
+    selectUnit: 'Chọn đơn vị điều tra',
+  },
   transferAlreadyDone: 'Vụ việc đã chuyển sang điều tra — không thể chuyển lại ở bước xác minh.',
   transferWrongOfficer: 'Vụ việc đang gán cho {officer}.',
-  transferLoadingUnits: 'Đang tải danh sách đơn vị...',
-  transferSelectUnit: 'Chọn đơn vị điều tra',
-  routingSectionTitle: 'Điều chỉnh đơn vị phụ trách',
-  routingSectionHelp: 'Sai địa bàn hoặc cần cấp tỉnh tiếp nhận — đơn vị đích phải xác nhận.',
-  routingUnitLabel: 'Chuyển sang đơn vị',
-  routingReasonLabel: 'Lý do',
-  routingSubmit: 'Gửi yêu cầu',
-  routingTargetTransfer: 'Chuyển đơn vị',
-  routingTargetEscalate: 'Chuyển cấp tỉnh',
-  routingSuccess: 'Đã gửi yêu cầu điều chỉnh phạm vi',
-  routingError: 'Không thể gửi yêu cầu. Thử lại.',
-  routingLoadingUnits: 'Đang tải danh sách đơn vị...',
 } as const;
 
-function apiProblemMessage(err: ApiError): string | null {
-  const fromErrors = err.problem.errors?.find((e) => e.message)?.message;
-  if (fromErrors) return fromErrors;
-  if (err.problem.detail) return err.problem.detail;
-  return null;
-}
+type TransferPanelMode = 'wardRouting' | 'investigationHandoff';
 
 function transferBlockedHint(detail: InternalCaseDetail, currentUserId: string | null): string | null {
   if (detail.status === 'TRANSFERRED_TO_INVESTIGATION') {
@@ -68,186 +68,111 @@ function transferBlockedHint(detail: InternalCaseDetail, currentUserId: string |
   return null;
 }
 
-function RoutingAdjustmentPanel({
-  caseId,
-  detail,
-  onRouted,
-}: {
-  caseId: string;
-  detail: InternalCaseDetail;
-  onRouted: () => void;
-}) {
-  const [targets, setTargets] = useState<RoutingTargetOption[]>([]);
-  const [unitsLoading, setUnitsLoading] = useState(true);
-  const [targetUnitId, setTargetUnitId] = useState('');
-  const [reason, setReason] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    setUnitsLoading(true);
-    getRoutingTargetUnits(caseId)
-      .then((response) => {
-        if (!cancelled) {
-          setTargets(response.targets);
-          if (response.targets.length > 0) {
-            setTargetUnitId(response.targets[0].unit.id);
-          }
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setError(COPY.routingError);
-      })
-      .finally(() => {
-        if (!cancelled) setUnitsLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [caseId]);
-
-  const selectedTarget = targets.find((t) => t.unit.id === targetUnitId);
-
-  async function submit() {
-    if (submitting || !targetUnitId) return;
-    setError(null);
-    setSuccess(null);
-    setSubmitting(true);
-    try {
-      await initiateCaseRouting(caseId, {
-        targetUnitId,
-        reason:
-          reason.trim()
-          || (selectedTarget?.routingType === 'ESCALATE'
-            ? COPY.routingTargetEscalate
-            : COPY.routingTargetTransfer),
-        version: detail.version,
-      });
-      setSuccess(COPY.routingSuccess);
-      onRouted();
-    } catch (err) {
-      setError(err instanceof ApiError ? (apiProblemMessage(err) ?? COPY.routingError) : COPY.routingError);
-    } finally {
-      setSubmitting(false);
-    }
-  }
-
-  return (
-    <section className="rounded-lg border border-border bg-card p-4 space-y-3">
-      <SectionLabel>{COPY.routingSectionTitle}</SectionLabel>
-      <p className="text-xs text-muted-foreground">{COPY.routingSectionHelp}</p>
-      <label className="block text-sm space-y-1">
-        <span className="text-muted-foreground">{COPY.routingReasonLabel}</span>
-        <textarea
-          value={reason}
-          onChange={(e) => setReason(e.target.value)}
-          rows={2}
-          className="w-full rounded border border-input bg-canvas px-3 py-2 text-sm"
-          disabled={submitting}
-        />
-      </label>
-      {unitsLoading ? (
-        <p className="text-sm text-muted-foreground">{COPY.routingLoadingUnits}</p>
-      ) : (
-        <label className="block text-sm space-y-1">
-          <span className="text-muted-foreground">{COPY.routingUnitLabel}</span>
-          <select
-            value={targetUnitId}
-            onChange={(e) => setTargetUnitId(e.target.value)}
-            disabled={submitting || targets.length === 0}
-            className="w-full rounded border border-input bg-canvas px-3 py-2 text-sm"
-          >
-            {targets.length === 0 && <option value="">—</option>}
-            {targets.map((target) => (
-              <option key={target.unit.id} value={target.unit.id}>
-                {target.unit.name}
-                {target.routingType === 'ESCALATE' ? ` (${COPY.routingTargetEscalate})` : ''}
-              </option>
-            ))}
-          </select>
-        </label>
-      )}
-      <button
-        type="button"
-        onClick={() => void submit()}
-        disabled={submitting || unitsLoading || !targetUnitId}
-        className="inline-flex items-center gap-2 rounded bg-primary px-3 py-2 text-sm text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
-      >
-        {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-        {COPY.routingSubmit}
-      </button>
-      {success && <p className="text-sm text-green-700">{success}</p>}
-      {error && (
-        <p className="text-sm text-red-600 flex items-center gap-1">
-          <AlertCircle className="h-4 w-4 shrink-0" />
-          {error}
-        </p>
-      )}
-    </section>
-  );
+function investigationTargetLabel(unit: InvestigationTargetUnit): string {
+  const scope =
+    unit.scope === 'PROVINCE_SPECIALIZED'
+      ? COPY.investigation.scopeProvince
+      : COPY.investigation.scopeWard;
+  return `${unit.name} (${scope})`;
 }
 
-function TransferToInvestigationPanel({
+function recommendedUnitLabel(unit: PoliceUnitSummary, units: InvestigationTargetUnit[]): string {
+  const match = units.find((u) => u.id === unit.id);
+  if (match) return investigationTargetLabel(match);
+  return unit.name;
+}
+
+function TransferWizardPanel({
+  mode,
   caseId,
   detail,
-  onTransferred,
+  onSuccess,
 }: {
+  mode: TransferPanelMode;
   caseId: string;
   detail: InternalCaseDetail;
-  onTransferred: () => void;
+  onSuccess: () => void;
 }) {
-  const [units, setUnits] = useState<PoliceUnitSummary[]>([]);
+  const isWard = mode === 'wardRouting';
+  const sectionCopy = isWard ? COPY.ward : COPY.investigation;
+
+  const [routingTargets, setRoutingTargets] = useState<RoutingTargetOption[]>([]);
+  const [investigationUnits, setInvestigationUnits] = useState<InvestigationTargetUnit[]>([]);
+  const [recommended, setRecommended] = useState<PoliceUnitSummary[]>([]);
   const [unitsLoading, setUnitsLoading] = useState(true);
   const [unitsLoadError, setUnitsLoadError] = useState<string | null>(null);
   const [selectedUnitId, setSelectedUnitId] = useState('');
+  const [reason, setReason] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     setUnitsLoading(true);
     setUnitsLoadError(null);
-    listInvestigationTargetUnits(caseId)
-      .then((list) => {
-        if (!cancelled) {
-          setUnits(list);
-          if (list.length > 0) setSelectedUnitId(list[0].id);
-        }
-      })
+
+    const load = isWard
+      ? getRoutingTargetUnits(caseId).then((response) => {
+          if (cancelled) return;
+          setRoutingTargets(response.targets);
+          if (response.targets.length > 0) {
+            setSelectedUnitId(response.targets[0].unit.id);
+          }
+        })
+      : Promise.all([listInvestigationTargetUnits(caseId), getRoutingTargetUnits(caseId)]).then(
+          ([list, routingTargetsResponse]) => {
+            if (cancelled) return;
+            setInvestigationUnits(list);
+            setRecommended(routingTargetsResponse.recommendedInvestigationUnits ?? []);
+            if (list.length > 0) {
+              const preferred =
+                routingTargetsResponse.recommendedInvestigationUnits?.find((u) =>
+                  list.some((t) => t.id === u.id),
+                ) ?? list[0];
+              setSelectedUnitId(preferred.id);
+            }
+          },
+        );
+
+    load
       .catch((err) => {
         if (!cancelled) {
-          setUnitsLoadError(
-            err instanceof ApiError ? (apiProblemMessage(err) ?? COPY.transferError) : COPY.transferError,
-          );
+          setUnitsLoadError(apiErrorMessage(err, sectionCopy.error));
         }
       })
       .finally(() => {
         if (!cancelled) setUnitsLoading(false);
       });
+
     return () => {
       cancelled = true;
     };
-  }, [caseId]);
+  }, [caseId, isWard, sectionCopy.error]);
 
-  async function handleTransfer() {
-    if (!selectedUnitId || submitting) return;
+  const reasonReady = reason.trim().length > 0;
+
+  async function submit() {
+    if (submitting || !selectedUnitId || !reasonReady) return;
     setError(null);
-    setSuccess(null);
     setSubmitting(true);
     try {
-      await changeInternalCaseStatus(caseId, {
-        toStatus: 'TRANSFERRED_TO_INVESTIGATION',
-        handlingUnitId: selectedUnitId,
-        reason: 'Chuyển sang điều tra',
-        version: detail.version,
-      });
-      setSuccess(COPY.transferSuccess);
-      onTransferred();
+      if (isWard) {
+        await initiateCaseRouting(caseId, {
+          targetUnitId: selectedUnitId,
+          reason: reason.trim(),
+          version: detail.version,
+        });
+      } else {
+        await initiateInvestigationHandoff(caseId, {
+          targetUnitId: selectedUnitId,
+          reason: reason.trim(),
+          version: detail.version,
+        });
+      }
+      toast.success(COPY.submitSuccessToast);
+      onSuccess();
     } catch (err) {
-      setError(err instanceof ApiError ? (apiProblemMessage(err) ?? COPY.transferError) : COPY.transferError);
+      setError(apiErrorMessage(err, sectionCopy.error));
     } finally {
       setSubmitting(false);
     }
@@ -256,8 +181,8 @@ function TransferToInvestigationPanel({
   if (!unitsLoading && unitsLoadError) {
     return (
       <section className="rounded-lg border border-border bg-card p-4 space-y-3">
-        <SectionLabel>{COPY.transferSectionTitle}</SectionLabel>
-        <p className="text-xs text-muted-foreground">{COPY.transferSectionHelp}</p>
+        <SectionLabel>{sectionCopy.sectionTitle}</SectionLabel>
+        <p className="text-xs text-muted-foreground">{sectionCopy.sectionHelp}</p>
         <p className="text-sm text-red-600 flex items-center gap-1">
           <AlertCircle className="h-4 w-4 shrink-0" />
           {unitsLoadError}
@@ -266,50 +191,104 @@ function TransferToInvestigationPanel({
     );
   }
 
-  if (!unitsLoading && units.length === 0) {
+  if (!isWard && !unitsLoading && investigationUnits.length === 0) {
     return (
       <section className="rounded-lg border border-border bg-card p-4 space-y-3">
-        <SectionLabel>{COPY.transferSectionTitle}</SectionLabel>
-        <p className="text-xs text-muted-foreground">{COPY.transferSectionHelp}</p>
-        <p className="text-sm text-muted-foreground">{COPY.transferNoUnitsAvailable}</p>
+        <SectionLabel>{sectionCopy.sectionTitle}</SectionLabel>
+        <p className="text-xs text-muted-foreground">{sectionCopy.sectionHelp}</p>
+        <p className="text-sm text-muted-foreground">{COPY.investigation.noUnits}</p>
       </section>
     );
   }
 
+  const unitOptionsEmpty = isWard ? routingTargets.length === 0 : investigationUnits.length === 0;
+
   return (
     <section className="rounded-lg border border-border bg-card p-4 space-y-3">
-      <SectionLabel>{COPY.transferSectionTitle}</SectionLabel>
-      <p className="text-xs text-muted-foreground">{COPY.transferSectionHelp}</p>
+      <SectionLabel>{sectionCopy.sectionTitle}</SectionLabel>
+      <p className="text-xs text-muted-foreground">{sectionCopy.sectionHelp}</p>
       {unitsLoading ? (
-        <p className="text-sm text-muted-foreground">{COPY.transferLoadingUnits}</p>
+        <p className="text-sm text-muted-foreground">{COPY.loadingUnits}</p>
       ) : (
-        <label className="block text-sm space-y-1">
-          <span className="text-muted-foreground">{COPY.transferUnitLabel}</span>
-          <select
-            value={selectedUnitId}
-            onChange={(e) => setSelectedUnitId(e.target.value)}
-            disabled={submitting || units.length === 0}
-            className="w-full rounded border border-input bg-canvas px-3 py-2 text-sm"
-          >
-            {units.length === 0 && <option value="">{COPY.transferSelectUnit}</option>}
-            {units.map((u) => (
-              <option key={u.id} value={u.id}>
-                {u.name} ({u.code})
-              </option>
-            ))}
-          </select>
-        </label>
+        <>
+          {!isWard && recommended.length > 0 && (
+            <div className="space-y-2">
+              <p className="text-xs font-medium text-muted-foreground">
+                {COPY.investigation.recommendedTitle}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {recommended.map((unit) => {
+                  const isSelected = selectedUnitId === unit.id;
+                  const isHighlighted = unit.code === 'UNIT-PA05';
+                  return (
+                    <button
+                      key={unit.id}
+                      type="button"
+                      onClick={() => setSelectedUnitId(unit.id)}
+                      disabled={submitting}
+                      className={`rounded-md border px-3 py-2 text-left text-xs transition-colors disabled:opacity-50 ${
+                        isSelected
+                          ? 'border-primary bg-primary/5 text-primary'
+                          : 'border-border bg-canvas hover:border-primary/40'
+                      } ${isHighlighted ? 'ring-1 ring-primary/30' : ''}`}
+                    >
+                      <span className="block font-semibold">{unit.name}</span>
+                      <span className="text-muted-foreground">
+                        {recommendedUnitLabel(unit, investigationUnits)}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <label className="block text-sm space-y-1">
+            <span className="text-muted-foreground">{COPY.reasonLabel} *</span>
+            <textarea
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              rows={2}
+              className="w-full rounded border border-input bg-canvas px-3 py-2 text-sm"
+              disabled={submitting}
+              placeholder={COPY.reasonRequired}
+            />
+          </label>
+          <label className="block text-sm space-y-1">
+            <span className="text-muted-foreground">{sectionCopy.unitLabel}</span>
+            <select
+              value={selectedUnitId}
+              onChange={(e) => setSelectedUnitId(e.target.value)}
+              disabled={submitting || unitOptionsEmpty}
+              className="w-full rounded border border-input bg-canvas px-3 py-2 text-sm"
+            >
+              {unitOptionsEmpty && <option value="">—</option>}
+              {isWard
+                ? routingTargets.map((target) => (
+                    <option key={target.unit.id} value={target.unit.id}>
+                      {target.unit.name}
+                      {target.routingType === 'ESCALATE'
+                        ? ` (${COPY.ward.escalateSuffix})`
+                        : ''}
+                    </option>
+                  ))
+                : investigationUnits.map((unit) => (
+                    <option key={unit.id} value={unit.id}>
+                      {investigationTargetLabel(unit)}
+                    </option>
+                  ))}
+            </select>
+          </label>
+        </>
       )}
       <button
         type="button"
-        onClick={() => void handleTransfer()}
-        disabled={submitting || unitsLoading || !selectedUnitId}
+        onClick={() => void submit()}
+        disabled={submitting || unitsLoading || !selectedUnitId || !reasonReady}
         className="inline-flex items-center gap-2 rounded bg-primary px-3 py-2 text-sm text-primary-foreground hover:bg-primary/90 disabled:opacity-50"
       >
         {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
-        {COPY.transferConfirm}
+        {COPY.submit}
       </button>
-      {success && <p className="text-sm text-green-700">{success}</p>}
       {error && (
         <p className="text-sm text-red-600 flex items-center gap-1">
           <AlertCircle className="h-4 w-4 shrink-0" />
@@ -324,14 +303,12 @@ export function CaseTransferTab({
   caseId,
   detail,
   currentUserId,
-  onRouted,
-  onTransferred,
+  onSuccess,
 }: {
   caseId: string;
   detail: InternalCaseDetail;
   currentUserId: string | null;
-  onRouted: () => void;
-  onTransferred: () => void;
+  onSuccess: () => void;
 }) {
   const transferHint = transferBlockedHint(detail, currentUserId);
   const showRouting = canAdjustRouting(detail, currentUserId);
@@ -340,7 +317,7 @@ export function CaseTransferTab({
   if (!showRouting && !showTransfer && !transferHint) {
     return (
       <div className="rounded-lg border border-border bg-card p-8 text-center">
-        <p className="text-sm text-muted-foreground">{COPY.placeholder}</p>
+        <p className="text-sm text-muted-foreground">{COPY.readOnlyNoPermission}</p>
       </div>
     );
   }
@@ -348,18 +325,19 @@ export function CaseTransferTab({
   return (
     <div className="flex flex-col gap-3">
       {showRouting && (
-        <RoutingAdjustmentPanel caseId={caseId} detail={detail} onRouted={onRouted} />
+        <TransferWizardPanel mode="wardRouting" caseId={caseId} detail={detail} onSuccess={onSuccess} />
       )}
       {showTransfer && (
-        <TransferToInvestigationPanel
+        <TransferWizardPanel
+          mode="investigationHandoff"
           caseId={caseId}
           detail={detail}
-          onTransferred={onTransferred}
+          onSuccess={onSuccess}
         />
       )}
       {!showTransfer && transferHint && (
         <section className="rounded-lg border border-amber-200 bg-amber-50 p-4 space-y-2">
-          <SectionLabel>{COPY.transferSectionTitle}</SectionLabel>
+          <SectionLabel>{COPY.investigation.sectionTitle}</SectionLabel>
           <p className="text-sm text-amber-800">{transferHint}</p>
         </section>
       )}

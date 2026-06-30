@@ -11,6 +11,7 @@ import com.crime_report.modules.reportCase.domain.PublicCaseStatus;
 import com.crime_report.modules.reportCase.domain.PublicStatusMapper;
 import com.crime_report.modules.reportCase.domain.ReportCaseRow;
 import com.crime_report.modules.reportCase.domain.ReportCaseWithCategoryRow;
+import com.crime_report.modules.reportCase.domain.UnitQueueSql;
 import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.pagination.SortDirection;
 import org.springframework.dao.DuplicateKeyException;
@@ -349,22 +350,41 @@ public class ReportCaseJdbcRepository {
 		}
 	}
 
-	public void transferToInvestigation(UUID caseId, UUID unitId, int expectedVersion) {
+	public void restoreAfterInvestigationHandoffReject(
+			UUID caseId, UUID fromUnitId, InternalCaseStatus statusBefore) {
+		Instant now = Instant.now();
+		int updated = jdbc.update(
+				"""
+				UPDATE report_cases
+				SET status = ?, handling_unit_id = ?, version = version + 1, updated_at = ?
+				WHERE id = ? AND status = ? AND deleted_at IS NULL
+				""",
+				statusBefore.name(),
+				fromUnitId,
+				Timestamp.from(now),
+				caseId,
+				InternalCaseStatus.WAITING_FOR_TRANSFER.name());
+		if (updated == 0) {
+			throw Errors.badRequest(RoutingErrors.ROUTING_INVALID_STATUS);
+		}
+	}
+
+	public void acceptInvestigationHandoff(UUID caseId, UUID targetUnitId) {
 		Instant now = Instant.now();
 		int updated = jdbc.update(
 				"""
 				UPDATE report_cases
 				SET status = ?, handling_unit_id = ?, primary_officer_id = NULL, auto_assigned = FALSE,
 				    version = version + 1, updated_at = ?
-				WHERE id = ? AND version = ? AND deleted_at IS NULL
+				WHERE id = ? AND status = ? AND deleted_at IS NULL
 				""",
 				InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION.name(),
-				unitId,
+				targetUnitId,
 				Timestamp.from(now),
 				caseId,
-				expectedVersion);
+				InternalCaseStatus.WAITING_FOR_TRANSFER.name());
 		if (updated == 0) {
-			throw Errors.badRequest(ReportCaseErrors.REPORT_CASE_VERSION_CONFLICT);
+			throw Errors.badRequest(RoutingErrors.ROUTING_INVALID_STATUS);
 		}
 	}
 
@@ -423,46 +443,55 @@ public class ReportCaseJdbcRepository {
 		}
 	}
 
-	public int claimForVerification(UUID caseId, UUID officerId, UUID handlingUnitId, Instant occurredAt) {
+	public int claimUnassignedCase(
+			UUID caseId,
+			UUID officerId,
+			UUID handlingUnitId,
+			Instant occurredAt,
+			InternalCaseStatus requiredStatus,
+			InternalCaseStatus newStatus) {
+		if (newStatus != null) {
+			return jdbc.update(
+					"""
+					UPDATE report_cases
+					SET primary_officer_id = ?,
+					    status = ?,
+					    auto_assigned = FALSE,
+					    version = version + 1,
+					    updated_at = ?
+					WHERE id = ?
+					  AND status = ?
+					"""
+					+ UnitQueueSql.UNASSIGNED_AT_HANDLING_UNIT_UPDATE
+					+ """
+					  AND deleted_at IS NULL
+					""",
+					officerId,
+					newStatus.name(),
+					Timestamp.from(occurredAt),
+					caseId,
+					requiredStatus.name(),
+					handlingUnitId);
+		}
 		return jdbc.update(
 				"""
 				UPDATE report_cases
 				SET primary_officer_id = ?,
-				    status = ?,
 				    auto_assigned = FALSE,
 				    version = version + 1,
 				    updated_at = ?
 				WHERE id = ?
 				  AND status = ?
-				  AND primary_officer_id IS NULL
-				  AND handling_unit_id = ?
+				"""
+				+ UnitQueueSql.UNASSIGNED_AT_HANDLING_UNIT_UPDATE
+				+ """
 				  AND deleted_at IS NULL
 				""",
 				officerId,
-				InternalCaseStatus.VERIFYING.name(),
 				Timestamp.from(occurredAt),
 				caseId,
-				InternalCaseStatus.NEW.name(),
+				requiredStatus.name(),
 				handlingUnitId);
-	}
-
-	public int assignUnitStaff(UUID caseId, UUID officerId, UUID unitId) {
-		return jdbc.update(
-				"""
-				UPDATE report_cases
-				SET primary_officer_id = ?, handling_unit_id = ?, auto_assigned = TRUE, updated_at = ?
-				WHERE id = ?
-				  AND status = ?
-				  AND primary_officer_id IS NULL
-				  AND handling_unit_id = ?
-				  AND deleted_at IS NULL
-				""",
-				officerId,
-				unitId,
-				Timestamp.from(Instant.now()),
-				caseId,
-				InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION.name(),
-				unitId);
 	}
 
 	public int assignPrimaryOfficer(UUID caseId, UUID officerId, int expectedVersion, Instant updatedAt) {
@@ -602,8 +631,7 @@ public class ReportCaseJdbcRepository {
 			params.add(filter.primaryOfficerId());
 		}
 		if (filter.unitQueue()) {
-			where.append(" AND rc.primary_officer_id IS NULL");
-			where.append(" AND rc.handling_unit_id = ?");
+			where.append(UnitQueueSql.UNASSIGNED_AT_HANDLING_UNIT_LIST);
 			params.add(filter.queueUnitId());
 		}
 		if (filter.searchText() != null) {

@@ -144,7 +144,7 @@ class GetInternalReportCaseDetailIntegrationTest {
 	}
 
 	@Test
-	void assignedOfficerOpeningNewCaseBeginsVerification() {
+	void assignedOfficerOpeningNewCaseLeavesStatusNew() {
 		authenticateOfficer();
 
 		UUID caseId = UUID.randomUUID();
@@ -155,21 +155,18 @@ class GetInternalReportCaseDetailIntegrationTest {
 
 		var detail = detailHandler.handle(caseId);
 
-		assertThat(detail.status()).isEqualTo(InternalCaseStatus.VERIFYING.name());
-		assertThat(detail.version()).isEqualTo(2);
-		assertThat(detail.activityLog()).anySatisfy(entry -> {
-			assertThat(entry.eventType()).isEqualTo("CASE_OPENED");
-			assertThat(entry.details()).anySatisfy(item ->
-					assertThat(item.value()).isEqualTo("Đang xác minh"));
-		});
+		assertThat(detail.status()).isEqualTo(InternalCaseStatus.NEW.name());
+		assertThat(detail.version()).isEqualTo(1);
+		assertThat(detail.activityLog()).noneSatisfy(entry ->
+				assertThat(entry.eventType()).isEqualTo("CASE_OPENED"));
 
 		String dbStatus = jdbc.queryForObject(
 				"SELECT status FROM report_cases WHERE id = ?", String.class, caseId);
-		assertThat(dbStatus).isEqualTo(InternalCaseStatus.VERIFYING.name());
+		assertThat(dbStatus).isEqualTo(InternalCaseStatus.NEW.name());
 	}
 
 	@Test
-	void secondDetailFetchAfterVerificationIsIdempotent() {
+	void repeatedGetOnNewCaseIsReadOnly() {
 		authenticateOfficer();
 
 		UUID caseId = UUID.randomUUID();
@@ -181,14 +178,14 @@ class GetInternalReportCaseDetailIntegrationTest {
 		detailHandler.handle(caseId);
 		var second = detailHandler.handle(caseId);
 
-		assertThat(second.status()).isEqualTo(InternalCaseStatus.VERIFYING.name());
-		assertThat(second.version()).isEqualTo(2);
-		Long eventCount = jdbc.queryForObject(
+		assertThat(second.status()).isEqualTo(InternalCaseStatus.NEW.name());
+		assertThat(second.version()).isEqualTo(1);
+		Long statusChangeCount = jdbc.queryForObject(
 				"SELECT COUNT(*) FROM case_events WHERE case_id = ? AND event_type = ?",
 				Long.class,
 				caseId,
 				"STATUS_CHANGED");
-		assertThat(eventCount).isGreaterThanOrEqualTo(1L);
+		assertThat(statusChangeCount).isZero();
 	}
 
 	@Test

@@ -1,5 +1,6 @@
 package com.crime_report.modules.reportCase.service;
 
+import com.crime_report.modules.reportCase.domain.InvestigationTargetScope;
 import com.crime_report.modules.reportCase.domain.UnitLevel;
 import com.crime_report.modules.reportCase.domain.UnitType;
 import com.crime_report.testsupport.IntegrationTest;
@@ -18,40 +19,52 @@ class TransferTargetResolverIntegrationTest {
 	private static final UUID CATEGORY_CYBER = UUID.fromString("e0000001-0000-4000-8000-000000000004");
 	private static final UUID UNIT_PA05 = UUID.fromString("f0000001-0000-4000-8000-000000000006");
 	private static final UUID UNIT_CID = UUID.fromString("f0000001-0000-4000-8000-000000000007");
+	private static final UUID UNIT_INV_W7948 = UUID.fromString("f0000001-0000-4000-8000-000000000008");
 	private static final UUID UNIT_W7948 = UUID.fromString("f0000001-0000-4000-8000-000000000001");
 
 	@Autowired
 	private TransferTargetResolver transferTargetResolver;
 
 	@Test
-	void cyberCategoryReturnsPa05InvestigationOffice() {
-		var targets = transferTargetResolver.findInvestigationTargets(CATEGORY_CYBER, "12");
+	void cyberCategoryReturnsWardGeneralAndPa05() {
+		var targets = transferTargetResolver.findInvestigationTargetsWithScope(CATEGORY_CYBER, "12", "7948");
 
-		assertThat(targets).hasSize(1);
-		assertThat(targets.get(0).id()).isEqualTo(UNIT_PA05);
-		assertThat(targets.get(0).code()).isEqualTo("UNIT-PA05");
-		assertThat(targets.get(0).unitType()).isEqualTo(UnitType.INVESTIGATION_OFFICE);
-		assertThat(targets.get(0).unitLevel()).isEqualTo(UnitLevel.PROVINCE);
+		assertThat(targets).hasSize(2);
+		assertThat(targets.get(0).unit().id()).isEqualTo(UNIT_INV_W7948);
+		assertThat(targets.get(0).scope()).isEqualTo(InvestigationTargetScope.WARD_GENERAL);
+		assertThat(targets.get(1).unit().id()).isEqualTo(UNIT_PA05);
+		assertThat(targets.get(1).scope()).isEqualTo(InvestigationTargetScope.PROVINCE_SPECIALIZED);
+		assertThat(targets.get(1).unit().unitType()).isEqualTo(UnitType.INVESTIGATION_OFFICE);
+		assertThat(targets.get(1).unit().unitLevel()).isEqualTo(UnitLevel.PROVINCE);
 	}
 
 	@Test
-	void drugsCategoryReturnsCidInvestigationOffice() {
-		var targets = transferTargetResolver.findInvestigationTargets(CATEGORY_DRUGS, "12");
+	void drugsCategoryReturnsWardGeneralAndCid() {
+		var targets = transferTargetResolver.findInvestigationTargetsWithScope(CATEGORY_DRUGS, "12", "7948");
 
-		assertThat(targets).hasSize(1);
-		assertThat(targets.get(0).id()).isEqualTo(UNIT_CID);
-		assertThat(targets.get(0).code()).isEqualTo("UNIT-CID-P12");
+		assertThat(targets).hasSize(2);
+		assertThat(targets.get(0).unit().id()).isEqualTo(UNIT_INV_W7948);
+		assertThat(targets.get(1).unit().id()).isEqualTo(UNIT_CID);
 	}
 
 	@Test
-	void socialOrderCategoryReturnsEmpty() {
+	void socialOrderCategoryReturnsWardGeneralOnly() {
+		var targets = transferTargetResolver.findInvestigationTargetsWithScope(CATEGORY_SOCIAL_ORDER, "12", "7948");
+
+		assertThat(targets).hasSize(1);
+		assertThat(targets.get(0).unit().id()).isEqualTo(UNIT_INV_W7948);
+		assertThat(targets.get(0).scope()).isEqualTo(InvestigationTargetScope.WARD_GENERAL);
+	}
+
+	@Test
+	void socialOrderWithoutWardCodeReturnsEmpty() {
 		assertThat(transferTargetResolver.findInvestigationTargets(CATEGORY_SOCIAL_ORDER, "12")).isEmpty();
 	}
 
 	@Test
 	void excludesWardGeneralPoliceUnits() {
-		var targets = transferTargetResolver.findInvestigationTargets(CATEGORY_CYBER, "12");
+		var targets = transferTargetResolver.findInvestigationTargetsWithScope(CATEGORY_CYBER, "12", "7948");
 
-		assertThat(targets).extracting(u -> u.id()).doesNotContain(UNIT_W7948);
+		assertThat(targets).extracting(t -> t.unit().id()).doesNotContain(UNIT_W7948);
 	}
 }

@@ -142,9 +142,19 @@ class CaseRoutingRequestIntegrationTest {
 		assertThat(loadOfficerId(caseId)).isNull();
 		assertThat(activeAssignmentCount(caseId)).isZero();
 		assertThat(eventCount(caseId, "CASE_QUEUED")).isEqualTo(1L);
+		assertThat(eventCount(caseId, "UNIT_TRANSFERRED")).isEqualTo(1L);
+		assertUnitTransferredPayload(
+				caseId,
+				UNIT_W7948,
+				UNIT_W524,
+				UNIT_W7948,
+				"Wrong ward reported");
 		assertThat(auditExists(caseId, DispatchAuditReason.TRANSFER_ACCEPTED.name())).isTrue();
 
 		authenticate("officer.demo");
+		var detail = detailHandler.handle(caseId);
+		assertThat(detail.activityLog()).anySatisfy(entry ->
+				assertThat(entry.eventType()).isEqualTo("UNIT_TRANSFERRED"));
 		assertThatCode(() -> detailHandler.handle(caseId)).doesNotThrowAnyException();
 	}
 
@@ -189,6 +199,7 @@ class CaseRoutingRequestIntegrationTest {
 		assertThat(loadAssignedUnitId(caseId)).isEqualTo(UNIT_P12);
 		assertThat(loadOfficerId(caseId)).isNull();
 		assertThat(eventCount(caseId, "CASE_QUEUED")).isEqualTo(1L);
+		assertThat(eventCount(caseId, "UNIT_TRANSFERRED")).isEqualTo(1L);
 		assertThat(auditExists(caseId, DispatchAuditReason.ESCALATE_ACCEPTED.name())).isTrue();
 	}
 
@@ -451,6 +462,27 @@ class CaseRoutingRequestIntegrationTest {
 				Long.class,
 				caseId,
 				eventType);
+	}
+
+	private void assertUnitTransferredPayload(
+			UUID caseId,
+			UUID sourceUnitId,
+			UUID targetUnitId,
+			UUID receivingUnitId,
+			String reason) {
+		String payloadJson = jdbc.queryForObject(
+				"""
+				SELECT payload FROM case_events
+				WHERE case_id = ? AND event_type = 'UNIT_TRANSFERRED'
+				LIMIT 1
+				""",
+				String.class,
+				caseId);
+		assertThat(payloadJson).contains("\"sourceUnitId\":\"" + sourceUnitId + "\"");
+		assertThat(payloadJson).contains("\"targetUnitId\":\"" + targetUnitId + "\"");
+		assertThat(payloadJson).contains("\"receivingUnitId\":\"" + receivingUnitId + "\"");
+		assertThat(payloadJson).contains("\"approvedByUserId\":");
+		assertThat(payloadJson).contains("\"reason\":\"" + reason + "\"");
 	}
 
 	private Long activeAssignmentCount(UUID caseId) {

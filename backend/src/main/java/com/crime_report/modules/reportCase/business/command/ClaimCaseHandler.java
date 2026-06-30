@@ -10,7 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.crime_report.modules.auth.domain.CurrentUser;
-import com.crime_report.modules.auth.domain.Jurisdiction;
+import com.crime_report.modules.auth.service.CaseAccessPolicy;
 import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.dispatch.docentities.repository.DispatchQueryRepository;
 import com.crime_report.modules.reportCase.business.query.GetInternalReportCaseDetailQueryHandler;
@@ -55,57 +55,87 @@ public class ClaimCaseHandler {
 		ReportCaseRow caseRow = reportCaseRepository.requireById(command.caseId());
 
 		requireMemberOfHandlingUnit(user, caseRow);
-		requireVerificationClaimPhase(caseRow);
-		requireOnDutyAtHandlingUnit(user, caseRow.handlingUnitId());
+
+		return switch (caseRow.internalStatus()) {
+			case NEW -> claimForVerification(user, command, caseRow);
+			case TRANSFERRED_TO_INVESTIGATION -> claimForInvestigation(user, command, caseRow);
+			default -> {
+				assertUnassigned(caseRow);
+				throw Errors.badRequest(RoutingErrors.CLAIM_WRONG_PHASE);
+			}
+		};
+	}
+
+	private InternalReportCaseDetailResponse claimForVerification(
+			CurrentUser user, ClaimCaseCommand command, ReportCaseRow caseRow) {
+		assertUnassigned(caseRow);
+		requireOnDutyForRole(user, caseRow.handlingUnitId(), "DUTY_OFFICER");
 		CaseStatusTransition.validateOrBadRequest(InternalCaseStatus.NEW, InternalCaseStatus.VERIFYING);
 
 		Instant occurredAt = Instant.now();
-		int updated = reportCaseRepository.claimForVerification(
-				command.caseId(), user.id(), caseRow.handlingUnitId(), occurredAt);
+		int updated = reportCaseRepository.claimUnassignedCase(
+				command.caseId(),
+				user.id(),
+				caseRow.handlingUnitId(),
+				occurredAt,
+				InternalCaseStatus.NEW,
+				InternalCaseStatus.VERIFYING);
 		if (updated == 0) {
-			throwClaimConflict(reportCaseRepository.requireById(command.caseId()));
+			rethrowClaimConflict(command.caseId());
 		}
+		return completeClaim(user, command.caseId(), caseRow.handlingUnitId(), occurredAt);
+	}
 
-		caseAssignmentRepository.insertPrimary(command.caseId(), user.id(), user.id(), occurredAt);
-		activityRecorder.recordCaseClaimed(command.caseId(), user, occurredAt);
-		return detailHandler.handle(command.caseId());
+	private InternalReportCaseDetailResponse claimForInvestigation(
+			CurrentUser user, ClaimCaseCommand command, ReportCaseRow caseRow) {
+		assertUnassigned(caseRow);
+		requireOnDutyForRole(user, caseRow.handlingUnitId(), "INVESTIGATOR");
+
+		Instant occurredAt = Instant.now();
+		int updated = reportCaseRepository.claimUnassignedCase(
+				command.caseId(),
+				user.id(),
+				caseRow.handlingUnitId(),
+				occurredAt,
+				InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION,
+				null);
+		if (updated == 0) {
+			rethrowClaimConflict(command.caseId());
+		}
+		return completeClaim(user, command.caseId(), caseRow.handlingUnitId(), occurredAt);
+	}
+
+	private InternalReportCaseDetailResponse completeClaim(
+			CurrentUser user, UUID caseId, UUID handlingUnitId, Instant occurredAt) {
+		caseAssignmentRepository.insertPrimary(caseId, user.id(), user.id(), occurredAt);
+		activityRecorder.recordCaseClaimed(caseId, user, handlingUnitId, occurredAt);
+		return detailHandler.handle(caseId);
+	}
+
+	private void rethrowClaimConflict(UUID caseId) {
+		ReportCaseRow refreshed = reportCaseRepository.requireById(caseId);
+		if (refreshed.primaryOfficerId() != null) {
+			throw Errors.conflict(RoutingErrors.CASE_ALREADY_CLAIMED);
+		}
+		throw Errors.badRequest(RoutingErrors.CLAIM_WRONG_PHASE);
 	}
 
 	private static void requireMemberOfHandlingUnit(CurrentUser user, ReportCaseRow caseRow) {
 		UUID handlingUnitId = caseRow.handlingUnitId();
-		if (handlingUnitId == null) {
-			throw Errors.forbidden(RoutingErrors.CLAIM_NOT_IN_HANDLING_UNIT);
-		}
-		boolean member = user.jurisdictions().stream()
-				.map(Jurisdiction::unitId)
-				.anyMatch(handlingUnitId::equals);
-		if (!member) {
+		if (handlingUnitId == null || !CaseAccessPolicy.isMemberOfUnit(user, handlingUnitId)) {
 			throw Errors.forbidden(RoutingErrors.CLAIM_NOT_IN_HANDLING_UNIT);
 		}
 	}
 
-	private static void requireVerificationClaimPhase(ReportCaseRow caseRow) {
+	private static void assertUnassigned(ReportCaseRow caseRow) {
 		if (caseRow.primaryOfficerId() != null) {
 			throw Errors.conflict(RoutingErrors.CASE_ALREADY_CLAIMED);
 		}
-		if (caseRow.internalStatus() != InternalCaseStatus.NEW) {
-			throw Errors.badRequest(RoutingErrors.CLAIM_WRONG_PHASE);
-		}
 	}
 
-	private void requireOnDutyAtHandlingUnit(CurrentUser user, UUID handlingUnitId) {
-		if (!dispatchQueryRepository.isOnDutyDutyOfficerAtUnit(user.id(), handlingUnitId)) {
+	private void requireOnDutyForRole(CurrentUser user, UUID handlingUnitId, String roleOnDuty) {
+		if (!dispatchQueryRepository.isOnDutyRoleAtUnit(user.id(), handlingUnitId, roleOnDuty)) {
 			throw Errors.forbidden(RoutingErrors.OFF_DUTY_CANNOT_CLAIM);
 		}
-	}
-
-	private static void throwClaimConflict(ReportCaseRow caseRow) {
-		if (caseRow.primaryOfficerId() != null) {
-			throw Errors.conflict(RoutingErrors.CASE_ALREADY_CLAIMED);
-		}
-		if (caseRow.internalStatus() != InternalCaseStatus.NEW) {
-			throw Errors.badRequest(RoutingErrors.CLAIM_WRONG_PHASE);
-		}
-		throw Errors.conflict(RoutingErrors.CASE_ALREADY_CLAIMED);
 	}
 }

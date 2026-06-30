@@ -158,23 +158,83 @@ class ConfirmInternalEvidenceUploadIntegrationTest {
 				String.class,
 				friendlyEvidenceId);
 		assertThat(status).isEqualTo(EvidenceUploadStatus.Uploaded.name());
+
+		Integer addedEvents = jdbc.queryForObject(
+				"SELECT COUNT(*) FROM case_events WHERE case_id = ? AND event_type = 'EVIDENCE_ADDED'",
+				Integer.class,
+				caseId);
+		assertThat(addedEvents).isEqualTo(1);
 	}
 
 	@Test
-	void initiateRejectedWhenCaseTransferred() {
-		UUID caseId = insertAssignedCase("RC-INT-CONF-002", InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION);
-
-		assertThatThrownBy(() -> initiateHandler.handle(caseId, new InitiateInternalEvidenceUploadRequest(
+	void putContent_rejectsWhenAlreadyUploaded() throws Exception {
+		UUID caseId = insertAssignedCase("RC-INT-CONF-PUT", InternalCaseStatus.VERIFYING);
+		var initiate = initiateHandler.handle(caseId, new InitiateInternalEvidenceUploadRequest(
 				false,
 				new EvidenceFileMetadataRequest[] {
-						new EvidenceFileMetadataRequest("report.pdf", "application/pdf", 4096),
-				})))
+						new EvidenceFileMetadataRequest("report.pdf", "application/pdf", TWELVE_BYTE_PDF.length),
+				}));
+		String friendlyEvidenceId = initiate.uploadUrls().get(0).friendlyEvidenceId();
+
+		mockMvc.perform(put("/api/internal/evidences/" + friendlyEvidenceId + "/content")
+						.header("Authorization", "Bearer " + officerToken)
+						.contentType(MediaType.APPLICATION_PDF)
+						.content(TWELVE_BYTE_PDF))
+				.andExpect(status().isNoContent());
+
+		TestSecurityContext.setJwt(jwtDecoder.decode(officerToken), jwtAuthenticationConverter);
+		confirmHandler.handle(new ConfirmEvidenceUploadCommand(friendlyEvidenceId));
+
+		mockMvc.perform(put("/api/internal/evidences/" + friendlyEvidenceId + "/content")
+						.header("Authorization", "Bearer " + officerToken)
+						.contentType(MediaType.APPLICATION_PDF)
+						.content(TWELVE_BYTE_PDF))
+				.andExpect(status().isForbidden());
+	}
+
+	@Test
+	void confirm_rejectsWhenAlreadyUploaded() throws Exception {
+		UUID caseId = insertAssignedCase("RC-INT-CONF-RECONF", InternalCaseStatus.VERIFYING);
+		var initiate = initiateHandler.handle(caseId, new InitiateInternalEvidenceUploadRequest(
+				false,
+				new EvidenceFileMetadataRequest[] {
+						new EvidenceFileMetadataRequest("report.pdf", "application/pdf", TWELVE_BYTE_PDF.length),
+				}));
+		String friendlyEvidenceId = initiate.uploadUrls().get(0).friendlyEvidenceId();
+
+		uploadContentHandler.handleInternal(
+				friendlyEvidenceId, new ByteArrayInputStream(TWELVE_BYTE_PDF), TWELVE_BYTE_PDF.length);
+		confirmHandler.handle(new ConfirmEvidenceUploadCommand(friendlyEvidenceId));
+
+		assertThatThrownBy(() -> confirmHandler.handle(new ConfirmEvidenceUploadCommand(friendlyEvidenceId)))
 				.isInstanceOf(ValidatorException.class);
 	}
 
 	@Test
+	void initiatePutConfirm_succeedsWhenCaseTransferred() throws Exception {
+		UUID caseId = insertAssignedCase("RC-INT-CONF-002", InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION);
+
+		var initiate = initiateHandler.handle(caseId, new InitiateInternalEvidenceUploadRequest(
+				false,
+				new EvidenceFileMetadataRequest[] {
+						new EvidenceFileMetadataRequest("report.pdf", "application/pdf", TWELVE_BYTE_PDF.length),
+				}));
+		String friendlyEvidenceId = initiate.uploadUrls().get(0).friendlyEvidenceId();
+
+		mockMvc.perform(put("/api/internal/evidences/" + friendlyEvidenceId + "/content")
+						.header("Authorization", "Bearer " + officerToken)
+						.contentType(MediaType.APPLICATION_PDF)
+						.content(TWELVE_BYTE_PDF))
+				.andExpect(status().isNoContent());
+
+		TestSecurityContext.setJwt(jwtDecoder.decode(officerToken), jwtAuthenticationConverter);
+		var result = confirmHandler.handle(new ConfirmEvidenceUploadCommand(friendlyEvidenceId));
+		assertThat(result.uploadStatus()).isEqualTo(EvidenceUploadStatus.Uploaded);
+	}
+
+	@Test
 	void confirmEndpoint_returnsJsonBody() throws Exception {
-		UUID caseId = insertAssignedCase("RC-INT-CONF-003", InternalCaseStatus.NEW);
+		UUID caseId = insertAssignedCase("RC-INT-CONF-003", InternalCaseStatus.VERIFYING);
 
 		var initiate = initiateHandler.handle(caseId, new InitiateInternalEvidenceUploadRequest(
 				true,

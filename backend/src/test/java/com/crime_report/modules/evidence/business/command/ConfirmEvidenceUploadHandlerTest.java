@@ -159,7 +159,7 @@ class ConfirmEvidenceUploadHandlerTest {
 	}
 
 	@Test
-	void confirm_idempotentWhenAlreadyUploaded() {
+	void confirm_rejectsWhenAlreadyUploaded() {
 		UUID evidenceId = UUID.randomUUID();
 		Instant uploadedAt = Instant.parse("2026-06-22T10:05:00Z");
 		EvidenceFileEntity evidence = pendingEvidence(evidenceId, userId);
@@ -170,13 +170,12 @@ class ConfirmEvidenceUploadHandlerTest {
 		doNothing().when(caseAccessPolicy).requireCaseOwner(user, evidence.getCaseId());
 		doNothing().when(uploadPolicy).requireInitiator(user, userId);
 
-		var result = handler.handle(new ConfirmEvidenceUploadCommand(friendlyEvidenceId));
+		assertThatThrownBy(() -> handler.handle(new ConfirmEvidenceUploadCommand(friendlyEvidenceId)))
+				.isInstanceOf(ValidatorException.class)
+				.satisfies(ex -> assertThat(((ValidatorException) ex).getHttpCode().value()).isEqualTo(403));
 
 		verify(storedObjectVerificationService, never()).verifyForConfirm(any());
 		verify(evidenceRepository, never()).save(any());
-		assertThat(result.friendlyEvidenceId()).isEqualTo(friendlyEvidenceId);
-		assertThat(result.uploadStatus()).isEqualTo(EvidenceUploadStatus.Uploaded);
-		assertThat(result.uploadedAt()).isEqualTo(uploadedAt);
 	}
 
 	@Test

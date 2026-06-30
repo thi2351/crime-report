@@ -2,8 +2,8 @@ package com.crime_report.modules.evidence.business.command;
 
 import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
-import com.crime_report.modules.evidence.service.CaseEvidenceUploadPolicy;
 import com.crime_report.modules.evidence.service.EvidenceUploadOrchestrator;
+import com.crime_report.modules.evidence.service.InitiateEvidenceAppendCommand;
 import com.crime_report.modules.evidence.webModels.InitiateEvidenceUploadResponse;
 import com.crime_report.modules.evidence.webModels.InitiateInternalEvidenceUploadRequest;
 import org.springframework.stereotype.Service;
@@ -15,29 +15,25 @@ import java.util.UUID;
 public class InitiateInternalEvidenceUploadHandler {
 
 	private final CurrentUserService currentUserService;
-	private final CaseEvidenceUploadPolicy uploadPolicy;
 	private final EvidenceUploadOrchestrator uploadOrchestrator;
 
 	public InitiateInternalEvidenceUploadHandler(
 			CurrentUserService currentUserService,
-			CaseEvidenceUploadPolicy uploadPolicy,
 			EvidenceUploadOrchestrator uploadOrchestrator) {
 		this.currentUserService = currentUserService;
-		this.uploadPolicy = uploadPolicy;
 		this.uploadOrchestrator = uploadOrchestrator;
 	}
 
 	@Transactional
 	public InitiateEvidenceUploadResponse handle(UUID caseId, InitiateInternalEvidenceUploadRequest request) {
 		var user = currentUserService.requireCurrentUser();
-		uploadPolicy.requireInternalUploadCase(user, caseId);
-		var urls = uploadOrchestrator.createPendingUploads(
-				new EvidenceUploadOrchestrator.PendingUploadRequest(
-						caseId,
-						user.id(),
-						EvidenceUploaderType.INTERNAL,
-						request.visibleToCitizen(),
-						request.toMetadata()));
+		var urls = uploadOrchestrator.initiateAppend(new InitiateEvidenceAppendCommand(
+				user,
+				null,
+				caseId,
+				EvidenceUploaderType.INTERNAL,
+				request.visibleToCitizen(),
+				request.toMetadata()));
 		return InitiateEvidenceUploadResponse.from(urls);
 	}
 }

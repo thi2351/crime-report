@@ -50,14 +50,16 @@ Officers must choose the right action; the system enforces different rules for e
 |--------|------|--------|----------|----------------|
 | **Jurisdiction reroute** | `VERIFYING` — wrong ward | Other ward CAP in same province | Pending acceptance (`WAITING_FOR_TRANSFER`) | Duty officer at target ward |
 | **Supervisory escalation** | `VERIFYING` or `TRANSFERRED_TO_INVESTIGATION` — needs provincial command | Provincial unit only | Pending acceptance | Duty officer (verify phase) or investigator (investigation phase) |
-| **Investigation handoff** | `VERIFYING` — facts verified | Ward or provincial unit with any on-duty investigator | Immediate (no acceptance) | Auto-staffed investigator (load-balanced; category not used) |
+| **Investigation handoff** | `VERIFYING` — facts verified (CAP phường, primary officer) | Ward general `INVESTIGATION_OFFICE` or provincial specialized office (by category) | Pending acceptance (`WAITING_FOR_TRANSFER`) | Auto-staffed investigator at target unit after accept |
 
 **Not interchangeable:** reroute does not change investigation phase; escalation does not replace investigation handoff; handoff does not fix geographic mis-dispatch.
 
 API surface:
 
 - Reroute / escalate: `POST /api/internal/report-cases/{id}/routing-requests` (targets from `routing-target-units`)
-- Investigation handoff: `PATCH /api/internal/report-cases/{id}/status` → `TRANSFERRED_TO_INVESTIGATION` (targets from `investigation-target-units`)
+- Investigation handoff: `POST /api/internal/report-cases/{id}/investigation-handoff-requests` (targets from `investigation-target-units`); accept/reject via `/api/internal/routing-requests`
+
+See [`_bmad-output/specs/spec-investigation-handoff/SPEC.md`](_bmad-output/specs/spec-investigation-handoff/SPEC.md).
 
 ---
 

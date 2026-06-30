@@ -10,18 +10,36 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
+import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import java.util.Objects;
 import java.util.UUID;
 
 @Repository
 public class CaseEventJdbcRepository {
 
+	private static final String INSERT = """
+			INSERT INTO case_events (
+			    id, case_id, event_type, actor_kind, actor_user_id, actor_unit_id, actor_role,
+			    actor_label, source, severity, summary, payload, previous_state, new_state,
+			    visibility, is_visible_to_case_team, created_at
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+			""";
+
+	private static final String INSERT_POSTGRES = """
+			INSERT INTO case_events (
+			    id, case_id, event_type, actor_kind, actor_user_id, actor_unit_id, actor_role,
+			    actor_label, source, severity, summary, payload, previous_state, new_state,
+			    visibility, is_visible_to_case_team, created_at
+			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, CAST(? AS jsonb), CAST(? AS jsonb), CAST(? AS jsonb), ?, ?, ?)
+			""";
+
 	private static final RowMapper<CaseEvent> ROW_MAPPER = (rs, rowNum) -> new CaseEvent(
 			rs.getObject("id", UUID.class),
 			rs.getObject("case_id", UUID.class),
-			CaseActivityEventType.valueOf(rs.getString("event_type")),
+			CaseActivityEventType.fromStored(rs.getString("event_type")),
 			CaseActivityActorKind.valueOf(rs.getString("actor_kind")),
 			rs.getObject("actor_user_id", UUID.class),
 			rs.getObject("actor_unit_id", UUID.class),
@@ -61,14 +79,10 @@ public class CaseEventJdbcRepository {
 			CaseActivityVisibility visibility,
 			boolean visibleToCaseTeam,
 			Instant createdAt) {
+		var sql = usesH2() ? INSERT : INSERT_POSTGRES;
+		var payload = payloadJson != null ? payloadJson : "{}";
 		jdbc.update(
-				"""
-				INSERT INTO case_events (
-				    id, case_id, event_type, actor_kind, actor_user_id, actor_unit_id, actor_role,
-				    actor_label, source, severity, summary, payload, previous_state, new_state,
-				    visibility, is_visible_to_case_team, created_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-				""",
+				sql,
 				id,
 				caseId,
 				eventType.name(),
@@ -80,7 +94,7 @@ public class CaseEventJdbcRepository {
 				source.name(),
 				severity.name(),
 				summary,
-				payloadJson,
+				payload,
 				previousStateJson,
 				newStateJson,
 				visibility.name(),
@@ -104,5 +118,14 @@ public class CaseEventJdbcRepository {
 
 	private static Instant toInstant(Timestamp timestamp) {
 		return timestamp == null ? null : timestamp.toInstant();
+	}
+
+	private boolean usesH2() {
+		try (var connection = Objects.requireNonNull(jdbc.getDataSource()).getConnection()) {
+			return connection.getMetaData().getURL().contains(":h2:");
+		}
+		catch (SQLException ex) {
+			throw new IllegalStateException("Failed to detect database type", ex);
+		}
 	}
 }

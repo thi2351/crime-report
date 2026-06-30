@@ -38,21 +38,22 @@ public class DispatchQueryRepository {
 		      AND rc.deleted_at IS NULL
 		""";
 
+	private static final String ACTIVE_SHIFT_WINDOW =
+			"ds.starts_at <= CURRENT_TIMESTAMP AND CURRENT_TIMESTAMP < ds.ends_at";
+
 	private static final String ELIGIBLE_SHIFT_PREDICATE = """
 		WHERE ds.province_code = ?
 		  AND ds.ward_code = ?
 		  AND ds.role_on_duty = 'DUTY_OFFICER'
-		  AND ds.starts_at <= CURRENT_TIMESTAMP
-		  AND CURRENT_TIMESTAMP < ds.ends_at
-		""";
+		"""
+			+ " AND " + ACTIVE_SHIFT_WINDOW;
 
 	private static final String ELIGIBLE_PROVINCE_SHIFT_PREDICATE = """
 		WHERE ds.province_code = ?
 		  AND ds.ward_code IS NULL
 		  AND ds.role_on_duty = 'DUTY_OFFICER'
-		  AND ds.starts_at <= CURRENT_TIMESTAMP
-		  AND CURRENT_TIMESTAMP < ds.ends_at
-		""";
+		"""
+			+ " AND " + ACTIVE_SHIFT_WINDOW;
 
 	private static final String INVESTIGATION_OPEN_CASE_LOAD_PREDICATE = """
 		    WHERE rc.primary_officer_id = ds.user_id
@@ -64,9 +65,8 @@ public class DispatchQueryRepository {
 	private static final String ELIGIBLE_INVESTIGATOR_SHIFT_PREDICATE = """
 		WHERE ds.unit_id = ?
 		  AND ds.role_on_duty = 'INVESTIGATOR'
-		  AND ds.starts_at <= CURRENT_TIMESTAMP
-		  AND CURRENT_TIMESTAMP < ds.ends_at
-		""";
+		"""
+			+ " AND " + ACTIVE_SHIFT_WINDOW;
 
 	private final JdbcTemplate jdbc;
 
@@ -97,19 +97,10 @@ public class DispatchQueryRepository {
 		return findEligibleInvestigatorShiftsPostgres(unitId, ELIGIBLE_INVESTIGATOR_SHIFT_PREDICATE, unitId);
 	}
 
-	public boolean isOnDutyDutyOfficerAtUnit(UUID userId, UUID unitId) {
-		Long count = jdbc.queryForObject(
-				"""
-				SELECT COUNT(*) FROM duty_shifts
-				WHERE user_id = ? AND unit_id = ?
-				  AND role_on_duty = 'DUTY_OFFICER'
-				  AND starts_at <= CURRENT_TIMESTAMP
-				  AND CURRENT_TIMESTAMP < ends_at
-				""",
-				Long.class,
-				userId,
-				unitId);
-		return count != null && count > 0;
+	public boolean isOnDutyRoleAtUnit(UUID userId, UUID unitId, String roleOnDuty) {
+		return findActiveShiftForUser(userId, roleOnDuty)
+				.map(shift -> unitId.equals(shift.unitId()))
+				.orElse(false);
 	}
 
 	public Optional<ActiveDutyShift> findActiveShiftForUser(UUID userId) {
@@ -125,10 +116,10 @@ public class DispatchQueryRepository {
 				WHERE ds.user_id = ?
 				"""
 				+ roleClause
+				+ " AND "
+				+ ACTIVE_SHIFT_WINDOW
 				+ """
-				  AND ds.starts_at <= CURRENT_TIMESTAMP
-				  AND CURRENT_TIMESTAMP < ds.ends_at
-				ORDER BY CASE pu.unit_type
+				 ORDER BY CASE pu.unit_type
 				           WHEN 'INVESTIGATION_OFFICE' THEN 0
 				           WHEN 'WARD' THEN 0
 				           ELSE 1

@@ -20,7 +20,6 @@ public record InternalReportCaseListFilter(
 		UUID primaryOfficerId,
 		String searchText,
 		boolean unitQueue,
-		UnitQueuePhase queuePhase,
 		/** Resolved server-side when {@code unitQueue=true}; never from client. */
 		UUID queueUnitId,
 		boolean unitQueueSort) {

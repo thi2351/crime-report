@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { FileText, LayoutGrid, LogOut, Menu, X } from 'lucide-react';
 
 import { useAuth } from '@/features/auth/AuthProvider';
 import { getStoredUser } from '@/features/auth/authStorage';
-import { listPendingRoutingRequests } from '@/features/internal/api/internalCaseApi';
+import { canResolveRouting } from '@/features/internal/internalCaseAccess';
+import { usePendingRoutingRequests } from '@/features/internal/hooks/usePendingRoutingRequests';
 import { CrmsLogo } from '@/shared/components/CrmsLogo';
 import { UserAvatar } from '@/shared/components/UserAvatar';
 import { cn } from '@/lib/utils';
@@ -41,25 +42,32 @@ export function InternalSidebar({
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const [pendingCount, setPendingCount] = useState(0);
+  const [userMenuOpen, setUserMenuOpen] = useState(false);
+  const userMenuRef = useRef<HTMLDivElement>(null);
+  const hasRoutingPermission = variant === 'internal' && canResolveRouting();
+  const { items: pendingRouting } = usePendingRoutingRequests(hasRoutingPermission);
 
   useEffect(() => {
     onMobileClose();
+    setUserMenuOpen(false);
   }, [location.pathname, onMobileClose]);
 
   useEffect(() => {
-    if (variant !== 'internal') return;
-    const canReroute = getStoredUser()?.permissions?.includes('report_case:reroute');
-    if (!canReroute) return;
-    listPendingRoutingRequests()
-      .then((items) => setPendingCount(items.length))
-      .catch(() => setPendingCount(0));
-  }, [variant, location.pathname]);
+    if (!userMenuOpen) return;
+    function handleClickOutside(event: MouseEvent) {
+      if (userMenuRef.current && !userMenuRef.current.contains(event.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [userMenuOpen]);
 
   if (!user) return null;
 
   const role = deriveRole(user);
   const displayName = user.fullName ?? user.username;
+  const pendingCount = pendingRouting.length;
 
   function handleLogout() {
     logout();
@@ -108,48 +116,42 @@ export function InternalSidebar({
         )}
       </nav>
 
-      <div className="border-t border-white/10 px-4 py-4">
-        <p className="mb-3 text-[9.5px] font-semibold uppercase tracking-wider text-white/25">
-          Hôm nay
-        </p>
-        <div className="mb-4 grid grid-cols-2 gap-3">
-          {[
-            { value: '—', label: 'Tổng vụ' },
-            { value: '—', label: 'Gán cho tôi' },
-            { value: '—', label: 'Khẩn cấp' },
-            { value: '—', label: 'Giải quyết' },
-          ].map((stat) => (
-            <div key={stat.label}>
-              <div className="text-xl font-bold text-white">{stat.value}</div>
-              <div className="text-[9.5px] text-white/30">{stat.label}</div>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="border-t border-white/10 px-4 py-3.5">
-        <div className="mb-2.5 flex items-center gap-2">
+      <div className="relative border-t border-white/10 px-4 py-3.5" ref={userMenuRef}>
+        <button
+          type="button"
+          onClick={() => setUserMenuOpen((open) => !open)}
+          className="flex w-full items-center gap-2 rounded-md px-1 py-1 text-left hover:bg-white/5"
+          aria-expanded={userMenuOpen}
+          aria-haspopup="menu"
+        >
           <UserAvatar name={displayName} size="sm" variant="dark" />
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <p className="truncate text-xs font-medium text-white/85">{displayName}</p>
             <p className="text-[10px] text-white/30">{ROLE_LABEL[role]}</p>
           </div>
-        </div>
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="flex h-7 w-full items-center justify-center gap-1.5 rounded bg-white/5 text-[11px] text-white/40 hover:bg-white/10 hover:text-white/60"
-        >
-          <LogOut className="h-3 w-3" />
-          Đăng xuất
         </button>
+        {userMenuOpen && (
+          <div
+            role="menu"
+            className="absolute bottom-full left-4 right-4 mb-1 overflow-hidden rounded-md border border-white/10 bg-primary shadow-lg"
+          >
+            <button
+              type="button"
+              role="menuitem"
+              onClick={handleLogout}
+              className="flex w-full items-center gap-2 px-3 py-2 text-[11px] text-white/70 hover:bg-white/10 hover:text-white"
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Đăng xuất
+            </button>
+          </div>
+        )}
       </div>
     </>
   );
 
   return (
     <>
-      {/* Mobile overlay */}
       {mobileOpen && (
         <button
           type="button"
@@ -159,7 +161,6 @@ export function InternalSidebar({
         />
       )}
 
-      {/* Mobile drawer */}
       <aside
         className={cn(
           'fixed inset-y-0 left-0 z-50 flex w-[216px] flex-col bg-primary transition-transform md:hidden',
@@ -177,7 +178,6 @@ export function InternalSidebar({
         {sidebarContent}
       </aside>
 
-      {/* Desktop sidebar */}
       <aside className="sticky top-0 hidden h-screen w-[216px] shrink-0 flex-col bg-primary md:flex">
         {sidebarContent}
       </aside>

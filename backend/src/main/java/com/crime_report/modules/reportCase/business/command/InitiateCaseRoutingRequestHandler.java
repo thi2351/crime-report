@@ -20,7 +20,6 @@ import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.modules.reportCase.domain.PoliceUnitRow;
 import com.crime_report.modules.reportCase.domain.ReportCaseRow;
 import com.crime_report.modules.reportCase.domain.RoutingType;
-import com.crime_report.modules.reportCase.domain.RoutingType;
 import com.crime_report.modules.reportCase.service.CaseActivityRecorder;
 import com.crime_report.modules.reportCase.service.CaseRoutingPolicy;
 import com.crime_report.shared.exception.Errors;

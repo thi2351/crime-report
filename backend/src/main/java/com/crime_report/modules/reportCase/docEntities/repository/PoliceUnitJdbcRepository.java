@@ -140,6 +140,27 @@ public class PoliceUnitJdbcRepository {
 				UNIT_ROW_MAPPER);
 	}
 
+	public Optional<PoliceUnitRow> findWardGeneralInvestigationOffice(String provinceCode, String wardCode) {
+		if (provinceCode == null || provinceCode.isBlank() || wardCode == null || wardCode.isBlank()) {
+			return Optional.empty();
+		}
+		var rows = jdbc.query(
+				"""
+				SELECT %s
+				FROM police_units
+				WHERE is_active = TRUE
+				  AND province_code = ?
+				  AND ward_code = ?
+				  AND unit_level = 'WARD'
+				  AND unit_type = 'INVESTIGATION_OFFICE'
+				LIMIT 1
+				""".formatted(UNIT_SELECT),
+				UNIT_ROW_MAPPER,
+				provinceCode,
+				wardCode);
+		return rows.stream().findFirst();
+	}
+
 	/** Investigation offices in province linked to crime category via junction table (Story 11.5). */
 	public List<PoliceUnitRow> listInvestigationUnitsByCategory(UUID categoryId, String provinceCode) {
 		return jdbc.query(

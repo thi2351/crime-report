@@ -87,7 +87,6 @@ public class InternalReportCaseListFilterValidator {
 						primaryOfficerId,
 						searchText,
 						unitQueueActive,
-						resolvedPhase,
 						queueUnitId,
 						unitQueueActive));
 	}

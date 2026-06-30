@@ -20,7 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { ApiError } from '@/shared/api/types';
+import { apiErrorMessage } from '@/shared/api/apiError';
 
 const COPY = {
   title: 'Đội xử lý',
@@ -45,10 +45,7 @@ function roleLabel(role: string): string {
 }
 
 function apiMessage(err: unknown): string {
-  if (err instanceof ApiError) {
-    return err.problem.detail ?? err.problem.errors?.[0]?.message ?? COPY.error;
-  }
-  return COPY.error;
+  return apiErrorMessage(err, COPY.error);
 }
 
 export function CaseTeamPanel({

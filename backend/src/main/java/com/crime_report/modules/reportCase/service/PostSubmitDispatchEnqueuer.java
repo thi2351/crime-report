@@ -13,9 +13,11 @@ import java.util.UUID;
 public class PostSubmitDispatchEnqueuer {
 
 	private final JobQueue jobQueue;
+	private final UnitQueueRouter unitQueueRouter;
 
-	public PostSubmitDispatchEnqueuer(JobQueue jobQueue) {
+	public PostSubmitDispatchEnqueuer(JobQueue jobQueue, UnitQueueRouter unitQueueRouter) {
 		this.jobQueue = jobQueue;
+		this.unitQueueRouter = unitQueueRouter;
 	}
 
 	public void enqueueAfterCommit(UUID caseId) {
@@ -23,15 +25,18 @@ public class PostSubmitDispatchEnqueuer {
 			TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
 				@Override
 				public void afterCommit() {
-					enqueueDispatch(caseId);
+					dispatchAfterCommit(caseId);
 				}
 			});
 			return;
 		}
-		enqueueDispatch(caseId);
+		dispatchAfterCommit(caseId);
 	}
 
-	private void enqueueDispatch(UUID caseId) {
+	private void dispatchAfterCommit(UUID caseId) {
+		// Route synchronously so unit queue works when no worker JVM is running (e.g. run-local.ps1).
+		// Worker job is idempotent if it runs later in Docker / dev-local worker process.
+		unitQueueRouter.routeOnCitizenSubmit(caseId);
 		jobQueue.enqueue(new JobPayload(JobType.DISPATCH_CASE, caseId.toString(), null));
 	}
 }

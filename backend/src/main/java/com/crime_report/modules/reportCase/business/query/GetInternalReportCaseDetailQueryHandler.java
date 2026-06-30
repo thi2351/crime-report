@@ -6,15 +6,10 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.crime_report.modules.auth.domain.CurrentUser;
 import com.crime_report.modules.auth.service.CaseAccessPolicy;
 import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.reportCase.docEntities.repository.ReportCaseJdbcRepository;
-import com.crime_report.modules.reportCase.domain.CaseStatusTransition;
-import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
-import com.crime_report.modules.reportCase.domain.ReportCaseRow;
 import com.crime_report.modules.reportCase.service.CaseAccessAuditLogger;
-import com.crime_report.modules.reportCase.service.CaseActivityRecorder;
 import com.crime_report.modules.reportCase.service.CaseEvidenceLoader;
 import com.crime_report.modules.reportCase.service.CaseStaffLoader;
 import com.crime_report.modules.reportCase.service.CaseTimelineLoader;
@@ -33,7 +28,6 @@ public class GetInternalReportCaseDetailQueryHandler {
 	private final CaseTimelineLoader caseTimelineLoader;
 	private final CaseAccessAuditLogger accessAuditLogger;
 	private final ReportCaseResponseMapper responseMapper;
-	private final CaseActivityRecorder activityRecorder;
 	private final CaseStaffLoader caseStaffLoader;
 
 	public GetInternalReportCaseDetailQueryHandler(
@@ -45,7 +39,6 @@ public class GetInternalReportCaseDetailQueryHandler {
 			CaseTimelineLoader caseTimelineLoader,
 			CaseAccessAuditLogger accessAuditLogger,
 			ReportCaseResponseMapper responseMapper,
-			CaseActivityRecorder activityRecorder,
 			CaseStaffLoader caseStaffLoader) {
 		this.reportCaseRepository = reportCaseRepository;
 		this.currentUserService = currentUserService;
@@ -55,7 +48,6 @@ public class GetInternalReportCaseDetailQueryHandler {
 		this.caseTimelineLoader = caseTimelineLoader;
 		this.accessAuditLogger = accessAuditLogger;
 		this.responseMapper = responseMapper;
-		this.activityRecorder = activityRecorder;
 		this.caseStaffLoader = caseStaffLoader;
 	}
 
@@ -67,11 +59,6 @@ public class GetInternalReportCaseDetailQueryHandler {
 		var caseRow = detailRow.reportCase();
 		caseAccessPolicy.requireCanViewInternalCase(user, caseRow);
 
-		if (beginVerificationIfAssignedOfficerOpensNewCase(user, caseRow)) {
-			detailRow = reportCaseRepository.requireDetailById(caseId);
-			caseRow = detailRow.reportCase();
-		}
-
 		var evidence = evidenceLoader.loadForCase(caseId);
 		var evidenceSummary = evidenceSummaryLoader.loadForCaseId(caseId);
 		var activityLog = caseTimelineLoader.loadInternalActivityLog(caseRow);
@@ -80,19 +67,5 @@ public class GetInternalReportCaseDetailQueryHandler {
 		accessAuditLogger.logInternalDetailAccess(user, caseId, caseRow.caseCode());
 
 		return responseMapper.toInternalDetail(detailRow, evidence, evidenceSummary, activityLog, caseStaff);
-	}
-
-	private boolean beginVerificationIfAssignedOfficerOpensNewCase(CurrentUser user, ReportCaseRow caseRow) {
-		if (caseRow.internalStatus() != InternalCaseStatus.NEW) {
-			return false;
-		}
-		if (caseRow.primaryOfficerId() == null || !caseRow.primaryOfficerId().equals(user.id())) {
-			return false;
-		}
-
-		CaseStatusTransition.validate(InternalCaseStatus.NEW, InternalCaseStatus.VERIFYING);
-		reportCaseRepository.updateStatus(caseRow.id(), InternalCaseStatus.VERIFYING, caseRow.version());
-		activityRecorder.recordCaseOpened(caseRow.id(), user, java.time.Instant.now());
-		return true;
 	}
 }

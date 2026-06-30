@@ -167,3 +167,61 @@ CREATE INDEX IF NOT EXISTS idx_case_assignments_case_user
 
 CREATE INDEX IF NOT EXISTS idx_case_assignments_case_active
     ON case_assignments (case_id);
+
+CREATE TABLE IF NOT EXISTS case_notes (
+    id UUID PRIMARY KEY,
+    case_id UUID NOT NULL,
+    created_by UUID NOT NULL,
+    created_at TIMESTAMP NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS case_note_versions (
+    id UUID PRIMARY KEY,
+    note_id UUID NOT NULL,
+    version INT NOT NULL,
+    body_html CLOB NOT NULL,
+    edited_by UUID NOT NULL,
+    edited_at TIMESTAMP NOT NULL,
+    UNIQUE (note_id, version)
+);
+
+CREATE INDEX IF NOT EXISTS idx_case_notes_case_id ON case_notes(case_id);
+CREATE INDEX IF NOT EXISTS idx_case_note_versions_note_id ON case_note_versions(note_id, version DESC);
+
+CREATE TABLE IF NOT EXISTS case_closure_results (
+    id UUID PRIMARY KEY,
+    case_id UUID NOT NULL,
+    closure_sequence INT NOT NULL,
+    closure_type VARCHAR(32) NOT NULL,
+    description_text CLOB NOT NULL,
+    status_at_close VARCHAR(50) NOT NULL,
+    file_name VARCHAR(500),
+    mime_type VARCHAR(255),
+    file_size BIGINT,
+    storage_bucket VARCHAR(255),
+    storage_key VARCHAR(1000),
+    published_by UUID NOT NULL,
+    published_at TIMESTAMP NOT NULL,
+    superseded_at TIMESTAMP,
+    UNIQUE (case_id, closure_sequence)
+);
+
+-- Partial unique index (one active closure per case) is in Flyway V18 for PostgreSQL.
+-- H2 test schema omits it; uniqueness of active rows is enforced in application code.
+
+CREATE TABLE IF NOT EXISTS case_closure_attachments (
+    id UUID PRIMARY KEY,
+    case_id UUID NOT NULL,
+    uploaded_by UUID NOT NULL,
+    file_name VARCHAR(500) NOT NULL,
+    mime_type VARCHAR(255) NOT NULL,
+    file_size BIGINT NOT NULL,
+    storage_bucket VARCHAR(255) NOT NULL,
+    storage_key VARCHAR(1000) NOT NULL,
+    upload_status VARCHAR(32) NOT NULL,
+    upload_expires_at TIMESTAMP,
+    created_at TIMESTAMP NOT NULL,
+    updated_at TIMESTAMP NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_case_closure_attachments_case_id ON case_closure_attachments (case_id);

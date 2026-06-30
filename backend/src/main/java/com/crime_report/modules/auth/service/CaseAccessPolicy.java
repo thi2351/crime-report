@@ -148,11 +148,15 @@ public class CaseAccessPolicy {
 		requireCaseStaff(user, caseRow);
 	}
 
-	private static boolean belongsToUnit(CurrentUser user, UUID unitId) {
+	public static boolean isMemberOfUnit(CurrentUser user, UUID unitId) {
 		if (unitId == null) {
 			return false;
 		}
 		return user.jurisdictions().stream().anyMatch(j -> unitId.equals(j.unitId()));
+	}
+
+	private static boolean belongsToUnit(CurrentUser user, UUID unitId) {
+		return isMemberOfUnit(user, unitId);
 	}
 
 	private static boolean matchesGeographicJurisdiction(CurrentUser user, ReportCaseRow caseRow) {
