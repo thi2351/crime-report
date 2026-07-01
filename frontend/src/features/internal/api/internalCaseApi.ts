@@ -187,7 +187,7 @@ export function claimInternalCase(caseId: string): Promise<InternalCaseDetail> {
 
 export function assignPrimaryOfficer(
   caseId: string,
-  body: { assignedOfficerId: string; version: number },
+  body: { assignedOfficerId: string; version: number; lockToken?: string | null },
 ): Promise<void> {
   return apiClient<void>(`${BASE}/${encodeURIComponent(caseId)}/assignment`, {
     method: 'PATCH',
@@ -315,6 +315,7 @@ export type CloseCaseRequest = {
   version: number;
   description?: string;
   attachmentId?: string;
+  lockToken?: string | null;
 };
 
 export type InitiateClosureAttachmentResponse = {
@@ -360,9 +361,12 @@ export function decryptReporterIdentity(caseId: string, reason: string): Promise
   );
 }
 
-export function reopenCase(caseId: string, version: number): Promise<void> {
+export function reopenCase(
+  caseId: string,
+  body: { version: number; lockToken?: string | null },
+): Promise<void> {
   return apiClient<void>(`${BASE}/${encodeURIComponent(caseId)}/reopen`, {
     method: 'POST',
-    body: { version },
+    body,
   });
 }

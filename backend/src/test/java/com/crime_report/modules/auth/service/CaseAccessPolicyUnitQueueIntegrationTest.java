@@ -99,7 +99,7 @@ class CaseAccessPolicyUnitQueueIntegrationTest {
 
 		authenticate("investigator.demo");
 		assertThatCode(() -> closeCaseHandler.handle(
-				new CloseCaseCommand(caseId, InternalCaseStatus.RESOLVED, 1, "Investigation complete", null)))
+				new CloseCaseCommand(caseId, InternalCaseStatus.RESOLVED, 1, "Investigation complete", null, null)))
 				.doesNotThrowAnyException();
 	}
 

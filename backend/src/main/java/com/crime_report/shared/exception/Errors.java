@@ -45,6 +45,10 @@ public final class Errors {
 		return of(HttpStatus.CONFLICT, "Conflict", error);
 	}
 
+	public static ValidatorException locked(ErrorItem error) {
+		return of(HttpStatus.LOCKED, "Locked", error);
+	}
+
 	public static ValidatorException serviceUnavailable(ErrorItem error) {
 		return of(HttpStatus.SERVICE_UNAVAILABLE, "Service Unavailable", error);
 	}

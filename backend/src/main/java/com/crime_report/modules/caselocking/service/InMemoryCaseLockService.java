@@ -77,6 +77,23 @@ class InMemoryCaseLockService implements CaseLockService {
 		return Optional.of(new CaseLockStatus(existing.officerId(), existing.lockedAt(), expiresAt(existing)));
 	}
 
+	@Override
+	public void validateOwnerLock(UUID caseId, UUID officerId, String lockToken) {
+		CaseLockValue existing = locks.get(caseId);
+		if (existing == null || isExpired(existing)) {
+			if (existing != null) {
+				locks.remove(caseId, existing);
+			}
+			return;
+		}
+		if (!existing.officerId().equals(officerId)) {
+			throw new IllegalStateException("NOT_OWNED");
+		}
+		if (lockToken != null && !lockToken.isBlank() && !existing.lockToken().equals(lockToken)) {
+			throw new IllegalStateException("INVALID_TOKEN");
+		}
+	}
+
 	private CaseLockValue requireActive(UUID caseId) {
 		CaseLockValue existing = locks.get(caseId);
 		if (existing == null || isExpired(existing)) {

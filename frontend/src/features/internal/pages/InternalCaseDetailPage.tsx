@@ -561,6 +561,7 @@ export function InternalCaseDetailPage() {
                   caseId={caseId}
                   detail={detail}
                   mutationsDisabled={caseLock.readOnlyLock}
+                  lockToken={caseLock.lockToken}
                   onUpdated={() => void loadDetail(caseId)}
                 />
               )}
@@ -604,6 +605,7 @@ export function InternalCaseDetailPage() {
             onOpenChange={setCloseDialogOpen}
             caseId={caseId}
             detail={detail}
+            lockToken={caseLock.lockToken}
             onSuccess={() => void loadDetail(caseId)}
           />
           <SpamCloseDialog
@@ -611,6 +613,7 @@ export function InternalCaseDetailPage() {
             onOpenChange={setSpamDialogOpen}
             caseId={caseId}
             detail={detail}
+            lockToken={caseLock.lockToken}
             onSuccess={() => void loadDetail(caseId)}
           />
           <ReopenCaseDialog
@@ -618,6 +621,7 @@ export function InternalCaseDetailPage() {
             onOpenChange={setReopenDialogOpen}
             caseId={caseId}
             detail={detail}
+            lockToken={caseLock.lockToken}
             onSuccess={() => void loadDetail(caseId)}
           />
         </>

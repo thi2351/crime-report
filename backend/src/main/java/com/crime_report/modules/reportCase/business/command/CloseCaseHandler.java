@@ -12,6 +12,7 @@ import com.crime_report.modules.reportCase.domain.CaseStatusTransition;
 import com.crime_report.modules.reportCase.domain.ClosureAttachmentRow;
 import com.crime_report.modules.reportCase.domain.ClosureAttachmentUploadStatus;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
+import com.crime_report.modules.caselocking.service.CaseMutationGuard;
 import com.crime_report.modules.reportCase.service.CaseActivityRecorder;
 import com.crime_report.modules.reportCase.service.ClosureCasePolicy;
 import com.crime_report.modules.reportCase.service.ClosureResultConstants;
@@ -35,6 +36,7 @@ public class CloseCaseHandler {
 	private final ClosureAttachmentJdbcRepository attachmentRepository;
 	private final ReportCaseJdbcRepository reportCaseRepository;
 	private final CaseActivityRecorder activityRecorder;
+	private final CaseMutationGuard mutationGuard;
 	private final EvidenceUploadLimitsProperties uploadLimits;
 
 	public CloseCaseHandler(
@@ -45,6 +47,7 @@ public class CloseCaseHandler {
 			ClosureAttachmentJdbcRepository attachmentRepository,
 			ReportCaseJdbcRepository reportCaseRepository,
 			CaseActivityRecorder activityRecorder,
+			CaseMutationGuard mutationGuard,
 			EvidenceUploadLimitsProperties uploadLimits) {
 		this.currentUserService = currentUserService;
 		this.closureCasePolicy = closureCasePolicy;
@@ -53,6 +56,7 @@ public class CloseCaseHandler {
 		this.attachmentRepository = attachmentRepository;
 		this.reportCaseRepository = reportCaseRepository;
 		this.activityRecorder = activityRecorder;
+		this.mutationGuard = mutationGuard;
 		this.uploadLimits = uploadLimits;
 	}
 
@@ -61,6 +65,7 @@ public class CloseCaseHandler {
 	public void handle(CloseCaseCommand command) {
 		var user = currentUserService.requireCurrentUser();
 		var caseRow = closureCasePolicy.requireOpenCaseForClosure(user, command.caseId());
+		mutationGuard.requireEditLockAllowed(command.caseId(), user.id(), command.lockToken());
 
 		if (command.toStatus() != InternalCaseStatus.RESOLVED && command.toStatus() != InternalCaseStatus.SPAM) {
 			throw Errors.badRequest(ReportCaseErrors.INVALID_INTERNAL_STATUS);

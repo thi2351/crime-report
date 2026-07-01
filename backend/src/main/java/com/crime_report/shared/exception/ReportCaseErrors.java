@@ -8,6 +8,10 @@ public final class ReportCaseErrors {
 	public static final ErrorItem REPORT_CASE_VERSION_CONFLICT =
 			new ErrorItem("reportCase", "version_conflict", "Report case was updated by another user or does not exist.");
 
+	public static final ErrorItem ASSIGN_INTENT_CONFLICT =
+			new ErrorItem("reportCase", "assign_intent_conflict",
+					"Another commander is assigning this case. Please wait and try again.");
+
 	public static final ErrorItem UNKNOWN_CRIME_CATEGORY =
 			new ErrorItem("categoryCode", "unknown", "Unknown crime category.");
 

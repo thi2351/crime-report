@@ -197,13 +197,14 @@ public class InternalReportCaseController {
 				request.toStatus(),
 				request.version(),
 				request.description(),
-				request.attachmentId()));
+				request.attachmentId(),
+				request.lockToken()));
 	}
 
 	/** PreAuthorize (handler): {@code hasAuthority('report_case:change_status')} — {@link ReopenCaseHandler} */
 	@PostMapping("/{caseId}/reopen")
 	public void reopen(@PathVariable UUID caseId, @Valid @RequestBody ReopenCaseRequest request) {
-		reopenCaseHandler.handle(new ReopenCaseCommand(caseId, request.version()));
+		reopenCaseHandler.handle(new ReopenCaseCommand(caseId, request.version(), request.lockToken()));
 	}
 
 	/** PreAuthorize (handler): {@code hasAuthority('report_case:change_status')} — {@link InitiateClosureAttachmentHandler} */

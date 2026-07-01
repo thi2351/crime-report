@@ -117,6 +117,22 @@ class RedisCaseLockService implements CaseLockService {
 		return Optional.of(new CaseLockStatus(value.officerId(), value.lockedAt(), expiresAt));
 	}
 
+	@Override
+	public void validateOwnerLock(UUID caseId, UUID officerId, String lockToken) {
+		String redisKey = key(caseId);
+		String raw = redis.opsForValue().get(redisKey);
+		if (raw == null) {
+			return;
+		}
+		CaseLockValue stored = deserialize(raw);
+		if (!stored.officerId().equals(officerId)) {
+			throw new IllegalStateException("NOT_OWNED");
+		}
+		if (lockToken != null && !lockToken.isBlank() && !stored.lockToken().equals(lockToken)) {
+			throw new IllegalStateException("INVALID_TOKEN");
+		}
+	}
+
 	private AcquireCaseLockResult conflictResult(UUID caseId) {
 		return getStatus(caseId)
 				.map(status -> new AcquireCaseLockResult(

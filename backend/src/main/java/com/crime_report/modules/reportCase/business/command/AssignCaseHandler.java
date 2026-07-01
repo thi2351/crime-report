@@ -3,6 +3,7 @@ package com.crime_report.modules.reportCase.business.command;
 import com.crime_report.modules.auth.domain.CurrentUser;
 import com.crime_report.modules.auth.service.CommanderStaffPolicy;
 import com.crime_report.modules.auth.service.CurrentUserService;
+import com.crime_report.modules.caselocking.service.CaseMutationGuard;
 import com.crime_report.modules.reportCase.docEntities.repository.CaseAssignmentJdbcRepository;
 import com.crime_report.modules.reportCase.docEntities.repository.ReportCaseJdbcRepository;
 import com.crime_report.modules.reportCase.domain.ReportCaseRow;
@@ -27,6 +28,7 @@ public class AssignCaseHandler {
 	private final CommanderStaffPolicy commanderStaffPolicy;
 	private final CaseStaffTargetValidator staffTargetValidator;
 	private final CaseActivityRecorder activityRecorder;
+	private final CaseMutationGuard mutationGuard;
 
 	public AssignCaseHandler(
 			ReportCaseJdbcRepository reportCaseRepository,
@@ -34,49 +36,53 @@ public class AssignCaseHandler {
 			CurrentUserService currentUserService,
 			CommanderStaffPolicy commanderStaffPolicy,
 			CaseStaffTargetValidator staffTargetValidator,
-			CaseActivityRecorder activityRecorder) {
+			CaseActivityRecorder activityRecorder,
+			CaseMutationGuard mutationGuard) {
 		this.reportCaseRepository = reportCaseRepository;
 		this.caseAssignmentRepository = caseAssignmentRepository;
 		this.currentUserService = currentUserService;
 		this.commanderStaffPolicy = commanderStaffPolicy;
 		this.staffTargetValidator = staffTargetValidator;
 		this.activityRecorder = activityRecorder;
+		this.mutationGuard = mutationGuard;
 	}
 
 	@Transactional
 	@PreAuthorize("hasAuthority('report_case:assign')")
 	public void handle(AssignCaseCommand command) {
 		CurrentUser commander = currentUserService.requireCurrentUser();
-		ReportCaseRow caseRow = reportCaseRepository.requireById(command.caseId());
-		commanderStaffPolicy.requireCanManageStaff(commander, caseRow);
-		staffTargetValidator.requireActiveInternalUser(command.assignedOfficerId());
-		requireNotSamePrimary(caseRow, command.assignedOfficerId());
+		try (var intent = mutationGuard.openAssignIntent(command.caseId(), commander.id())) {
+			ReportCaseRow caseRow = reportCaseRepository.requireById(command.caseId());
+			commanderStaffPolicy.requireCanManageStaff(commander, caseRow);
+			staffTargetValidator.requireActiveInternalUser(command.assignedOfficerId());
+			requireNotSamePrimary(caseRow, command.assignedOfficerId());
 
-		UUID previousPrimary = caseRow.primaryOfficerId();
-		Instant occurredAt = Instant.now();
+			UUID previousPrimary = caseRow.primaryOfficerId();
+			Instant occurredAt = Instant.now();
 
-		int updated = reportCaseRepository.assignPrimaryOfficer(
-				command.caseId(), command.assignedOfficerId(), command.version(), occurredAt);
-		if (updated == 0) {
-			throw Errors.badRequest(ReportCaseErrors.REPORT_CASE_VERSION_CONFLICT);
-		}
+			int updated = reportCaseRepository.assignPrimaryOfficer(
+					command.caseId(), command.assignedOfficerId(), command.version(), occurredAt);
+			if (updated == 0) {
+				throw Errors.badRequest(ReportCaseErrors.REPORT_CASE_VERSION_CONFLICT);
+			}
 
-		if (previousPrimary != null) {
-			caseAssignmentRepository.softRemove(command.caseId(), previousPrimary, occurredAt);
-		}
-		if (caseAssignmentRepository.isActiveStaff(command.caseId(), command.assignedOfficerId())) {
-			caseAssignmentRepository.softRemove(command.caseId(), command.assignedOfficerId(), occurredAt);
-		}
-		caseAssignmentRepository.insertPrimary(
-				command.caseId(), command.assignedOfficerId(), commander.id(), occurredAt);
+			if (previousPrimary != null) {
+				caseAssignmentRepository.softRemove(command.caseId(), previousPrimary, occurredAt);
+			}
+			if (caseAssignmentRepository.isActiveStaff(command.caseId(), command.assignedOfficerId())) {
+				caseAssignmentRepository.softRemove(command.caseId(), command.assignedOfficerId(), occurredAt);
+			}
+			caseAssignmentRepository.insertPrimary(
+					command.caseId(), command.assignedOfficerId(), commander.id(), occurredAt);
 
-		if (previousPrimary == null) {
-			activityRecorder.recordCommanderPrimaryAssigned(
-					command.caseId(), commander, command.assignedOfficerId(), occurredAt);
-		}
-		else {
-			activityRecorder.recordPrimaryReassigned(
-					command.caseId(), commander, previousPrimary, command.assignedOfficerId(), occurredAt);
+			if (previousPrimary == null) {
+				activityRecorder.recordCommanderPrimaryAssigned(
+						command.caseId(), commander, command.assignedOfficerId(), occurredAt);
+			}
+			else {
+				activityRecorder.recordPrimaryReassigned(
+						command.caseId(), commander, previousPrimary, command.assignedOfficerId(), occurredAt);
+			}
 		}
 	}
 

@@ -9,5 +9,6 @@ public record CloseCaseCommand(
 		InternalCaseStatus toStatus,
 		int version,
 		String description,
-		UUID attachmentId) {
+		UUID attachmentId,
+		String lockToken) {
 }

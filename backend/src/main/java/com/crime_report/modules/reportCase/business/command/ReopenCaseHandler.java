@@ -4,6 +4,7 @@ import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.reportCase.docEntities.repository.CaseClosureResultJdbcRepository;
 import com.crime_report.modules.reportCase.docEntities.repository.ReportCaseJdbcRepository;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
+import com.crime_report.modules.caselocking.service.CaseMutationGuard;
 import com.crime_report.modules.reportCase.service.CaseActivityRecorder;
 import com.crime_report.modules.reportCase.service.ClosureCasePolicy;
 import com.crime_report.shared.exception.Errors;
@@ -23,18 +24,21 @@ public class ReopenCaseHandler {
 	private final CaseClosureResultJdbcRepository closureResultRepository;
 	private final ReportCaseJdbcRepository reportCaseRepository;
 	private final CaseActivityRecorder activityRecorder;
+	private final CaseMutationGuard mutationGuard;
 
 	public ReopenCaseHandler(
 			CurrentUserService currentUserService,
 			ClosureCasePolicy closureCasePolicy,
 			CaseClosureResultJdbcRepository closureResultRepository,
 			ReportCaseJdbcRepository reportCaseRepository,
-			CaseActivityRecorder activityRecorder) {
+			CaseActivityRecorder activityRecorder,
+			CaseMutationGuard mutationGuard) {
 		this.currentUserService = currentUserService;
 		this.closureCasePolicy = closureCasePolicy;
 		this.closureResultRepository = closureResultRepository;
 		this.reportCaseRepository = reportCaseRepository;
 		this.activityRecorder = activityRecorder;
+		this.mutationGuard = mutationGuard;
 	}
 
 	@Transactional
@@ -42,6 +46,7 @@ public class ReopenCaseHandler {
 	public void handle(ReopenCaseCommand command) {
 		var user = currentUserService.requireCurrentUser();
 		var caseRow = closureCasePolicy.requireClosedCaseForReopen(user, command.caseId());
+		mutationGuard.requireEditLockAllowed(command.caseId(), user.id(), command.lockToken());
 
 		var activeClosure = closureResultRepository.findActiveByCaseId(command.caseId())
 				.orElseThrow(() -> Errors.badRequest(ReportCaseErrors.CLOSURE_RESULT_NOT_FOUND));

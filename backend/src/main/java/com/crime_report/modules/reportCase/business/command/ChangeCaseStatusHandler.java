@@ -10,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.crime_report.modules.auth.service.CaseAccessPolicy;
 import com.crime_report.modules.auth.service.CurrentUserService;
+import com.crime_report.modules.caselocking.service.CaseMutationGuard;
 import com.crime_report.modules.reportCase.docEntities.repository.ReportCaseJdbcRepository;
 import com.crime_report.modules.reportCase.domain.CaseStatusTransition;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
@@ -23,16 +24,19 @@ public class ChangeCaseStatusHandler {
 	private final CurrentUserService currentUserService;
 	private final CaseAccessPolicy caseAccessPolicy;
 	private final CaseActivityRecorder activityRecorder;
+	private final CaseMutationGuard mutationGuard;
 
 	public ChangeCaseStatusHandler(
 			ReportCaseJdbcRepository reportCaseRepository,
 			CurrentUserService currentUserService,
 			CaseAccessPolicy caseAccessPolicy,
-			CaseActivityRecorder activityRecorder) {
+			CaseActivityRecorder activityRecorder,
+			CaseMutationGuard mutationGuard) {
 		this.reportCaseRepository = reportCaseRepository;
 		this.currentUserService = currentUserService;
 		this.caseAccessPolicy = caseAccessPolicy;
 		this.activityRecorder = activityRecorder;
+		this.mutationGuard = mutationGuard;
 	}
 
 	@Transactional
@@ -52,6 +56,7 @@ public class ChangeCaseStatusHandler {
 		}
 
 		caseAccessPolicy.requireCaseStaff(user, caseRow);
+		mutationGuard.requireEditLockAllowed(command.caseId(), user.id(), command.lockToken());
 
 		InternalCaseStatus fromStatus = caseRow.internalStatus();
 		CaseStatusTransition.validateOrBadRequest(fromStatus, command.toStatus());

@@ -21,6 +21,8 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { apiErrorMessage } from '@/shared/api/apiError';
+import { classifyMutationError, type MutationConflictKind } from '@/features/internal/caseMutationErrors';
+import { VersionConflictDialog } from '@/features/internal/components/VersionConflictDialog';
 
 const COPY = {
   title: 'Đội xử lý',
@@ -53,11 +55,13 @@ export function CaseTeamPanel({
   detail,
   onUpdated,
   mutationsDisabled = false,
+  lockToken = null,
 }: {
   caseId: string;
   detail: InternalCaseDetail;
   onUpdated: () => void;
   mutationsDisabled?: boolean;
+  lockToken?: string | null;
 }) {
   const manageable = canManageCaseTeam(detail) && !mutationsDisabled;
   const staff = detail.caseStaff ?? [];
@@ -68,6 +72,7 @@ export function CaseTeamPanel({
   const [reassignUserId, setReassignUserId] = useState('');
   const [reassignSelect, setReassignSelect] = useState('');
   const [busy, setBusy] = useState<'add' | 'reassign' | string | null>(null);
+  const [conflictKind, setConflictKind] = useState<MutationConflictKind | null>(null);
 
   async function handleAddStaff() {
     const trimmed = addUserId.trim();
@@ -106,12 +111,18 @@ export function CaseTeamPanel({
       await assignPrimaryOfficer(caseId, {
         assignedOfficerId: targetId,
         version: detail.version,
+        lockToken,
       });
       setReassignSelect('');
       setReassignUserId('');
       toast.success(COPY.successReassign);
       onUpdated();
     } catch (err) {
+      const kind = classifyMutationError(err);
+      if (kind) {
+        setConflictKind(kind);
+        return;
+      }
       toast.error(apiMessage(err));
     } finally {
       setBusy(null);
@@ -119,6 +130,7 @@ export function CaseTeamPanel({
   }
 
   return (
+    <>
     <section className="rounded-lg border border-border bg-card p-4">
       <SectionLabel>{COPY.title}</SectionLabel>
 
@@ -268,5 +280,16 @@ export function CaseTeamPanel({
         </div>
       )}
     </section>
+    {conflictKind && (
+      <VersionConflictDialog
+        open={conflictKind !== null}
+        kind={conflictKind}
+        onOpenChange={(open) => {
+          if (!open) setConflictKind(null);
+        }}
+        onRefresh={onUpdated}
+      />
+    )}
+    </>
   );
 }

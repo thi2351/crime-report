@@ -6,6 +6,8 @@ import com.crime_report.modules.caselocking.service.CaseLockService;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
+import java.util.UUID;
+
 @Service
 public class AcquireCaseLockHandler {
 
@@ -22,7 +24,7 @@ public class AcquireCaseLockHandler {
 		return lockService.tryAcquire(command.caseId(), command.officerId());
 	}
 
-	public String resolveOfficerName(java.util.UUID officerId) {
+	public String resolveOfficerName(UUID officerId) {
 		return userRepository.findById(officerId)
 				.map(UserEntity::getFullName)
 				.filter(name -> name != null && !name.isBlank())
