@@ -87,6 +87,30 @@ public final class ReportCaseErrors {
 	public static final ErrorItem INVALID_URGENCY_LEVEL =
 			new ErrorItem("urgencyLevel", "invalid", "Invalid urgency level.");
 
+	public static final ErrorItem INVALID_URGENCY_THRESHOLDS =
+			new ErrorItem("thresholds", "invalid", "Urgency thresholds must satisfy CRITICAL > HIGH > MEDIUM.");
+
+	public static final ErrorItem INVALID_BASE_URGENCY_SCORE =
+			new ErrorItem("baseUrgencyScore", "invalid", "Base urgency score must be between 0 and 100.");
+
+	public static final ErrorItem URGENCY_CRITERION_DUPLICATE_CODE =
+			new ErrorItem("code", "duplicate", "Urgency criterion code already exists.");
+
+	public static final ErrorItem URGENCY_CRITERION_NOT_FOUND =
+			new ErrorItem("code", "not_found", "Urgency criterion not found.");
+
+	public static final ErrorItem UNKNOWN_URGENCY_CRITERION =
+			new ErrorItem("enabledCriterionCodes", "unknown", "Unknown urgency criterion code.");
+
+	public static final ErrorItem INACTIVE_URGENCY_CRITERION =
+			new ErrorItem("enabledCriterionCodes", "inactive", "Cannot enable an inactive urgency criterion.");
+
+	public static final ErrorItem URGENCY_ANSWER_NOT_ENABLED =
+			new ErrorItem("urgencyAnswers", "not_enabled", "Urgency answer provided for a criterion not enabled for this category.");
+
+	public static final ErrorItem INVALID_URGENCY_CRITERION_WEIGHT =
+			new ErrorItem("weight", "invalid", "Criterion weight must be between 0 and 100.");
+
 	public static final ErrorItem INVALID_SORT_DIRECTION =
 			new ErrorItem("sortDirection", "invalid", "Sort direction must be asc or desc.");
 

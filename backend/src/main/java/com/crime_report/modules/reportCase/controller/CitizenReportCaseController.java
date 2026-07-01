@@ -12,6 +12,8 @@ import com.crime_report.modules.reportCase.domain.PublicCaseStatus;
 import com.crime_report.modules.reportCase.webModels.CitizenReportCaseDetailResponse;
 import com.crime_report.modules.reportCase.webModels.CitizenReportCaseSummaryResponse;
 import com.crime_report.modules.reportCase.webModels.SubmitReportCaseRequest;
+import com.crime_report.modules.urgencyscoring.business.query.GetCitizenUrgencyCriteriaQueryHandler;
+import com.crime_report.modules.urgencyscoring.webModels.CitizenUrgencyCriterionResponse;
 import com.crime_report.shared.pagination.PageRequest;
 import com.crime_report.shared.pagination.PageResponse;
 import com.crime_report.shared.pagination.SortDirection;
@@ -32,6 +34,7 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 /**
  * HTTP gate: {@code SecurityConfig} requires role {@code CITIZEN} for {@code /api/citizen/**}.
@@ -47,6 +50,7 @@ public class CitizenReportCaseController {
 	private final GetCitizenClosureFileContentHandler closureFileHandler;
 	private final CurrentUserService currentUserService;
 	private final SubjectLookupKeyDeriver subjectLookupKeyDeriver;
+	private final GetCitizenUrgencyCriteriaQueryHandler urgencyCriteriaHandler;
 
 	public CitizenReportCaseController(
 			SubmitReportCaseHandler submitHandler,
@@ -54,13 +58,21 @@ public class CitizenReportCaseController {
 			GetCitizenReportCaseDetailQueryHandler detailHandler,
 			GetCitizenClosureFileContentHandler closureFileHandler,
 			CurrentUserService currentUserService,
-			SubjectLookupKeyDeriver subjectLookupKeyDeriver) {
+			SubjectLookupKeyDeriver subjectLookupKeyDeriver,
+			GetCitizenUrgencyCriteriaQueryHandler urgencyCriteriaHandler) {
 		this.submitHandler = submitHandler;
 		this.listHandler = listHandler;
 		this.detailHandler = detailHandler;
 		this.closureFileHandler = closureFileHandler;
 		this.currentUserService = currentUserService;
 		this.subjectLookupKeyDeriver = subjectLookupKeyDeriver;
+		this.urgencyCriteriaHandler = urgencyCriteriaHandler;
+	}
+
+	/** PreAuthorize (handler): {@code hasAuthority('report_case:submit_own')} — {@link GetCitizenUrgencyCriteriaQueryHandler} */
+	@GetMapping("/urgency-criteria")
+	public List<CitizenUrgencyCriterionResponse> urgencyCriteria(@RequestParam String categoryCode) {
+		return urgencyCriteriaHandler.handle(categoryCode);
 	}
 
 	/** PreAuthorize (handler): {@code hasAuthority('report_case:submit_own')} — {@link SubmitReportCaseHandler} */

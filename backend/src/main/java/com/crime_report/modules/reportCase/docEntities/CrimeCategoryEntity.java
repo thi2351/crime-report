@@ -26,6 +26,9 @@ public class CrimeCategoryEntity {
 	@Column(name = "default_urgency_level")
 	private String defaultUrgencyLevel;
 
+	@Column(name = "base_urgency_score", nullable = false, columnDefinition = "INT NOT NULL DEFAULT 0")
+	private int baseUrgencyScore;
+
 	@Column(name = "default_department_type")
 	private String defaultDepartmentType;
 
@@ -79,6 +82,14 @@ public class CrimeCategoryEntity {
 
 	public void setDefaultUrgencyLevel(String defaultUrgencyLevel) {
 		this.defaultUrgencyLevel = defaultUrgencyLevel;
+	}
+
+	public int getBaseUrgencyScore() {
+		return baseUrgencyScore;
+	}
+
+	public void setBaseUrgencyScore(int baseUrgencyScore) {
+		this.baseUrgencyScore = baseUrgencyScore;
 	}
 
 	public String getDefaultDepartmentType() {

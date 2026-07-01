@@ -17,6 +17,7 @@ public record ReportCaseRow(
 		Integer urgencyScore,
 		String urgencyLevel,
 		String urgencyStatus,
+		String urgencyAnswersJson,
 		String provinceCode,
 		String wardCode,
 		String addressText,

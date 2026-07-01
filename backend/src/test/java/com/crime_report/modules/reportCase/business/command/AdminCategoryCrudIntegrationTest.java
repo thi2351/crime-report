@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.business.command;
 
+import com.crime_report.testsupport.UrgencyTestFixtures;
+
 import com.crime_report.modules.auth.business.command.LoginCommand;
 import com.crime_report.modules.auth.business.command.LoginHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
@@ -8,6 +10,8 @@ import com.crime_report.modules.reportCase.docEntities.CategoryChangeAuditEntity
 import com.crime_report.modules.reportCase.docEntities.repository.CategoryChangeAuditJpaRepository;
 import com.crime_report.modules.reportCase.docEntities.repository.CrimeCategoryJpaRepository;
 import com.crime_report.modules.reportCase.webModels.AdminCategoryResponse;
+import com.crime_report.modules.urgencyscoring.business.query.GetCitizenUrgencyCriteriaQueryHandler;
+import com.crime_report.modules.urgencyscoring.webModels.CitizenUrgencyCriterionResponse;
 import com.crime_report.shared.exception.ValidatorException;
 import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
@@ -64,6 +68,9 @@ class AdminCategoryCrudIntegrationTest {
 	private SubmitReportCaseHandler submitHandler;
 
 	@Autowired
+	private GetCitizenUrgencyCriteriaQueryHandler citizenCriteriaHandler;
+
+	@Autowired
 	private JdbcTemplate jdbc;
 
 	@Autowired
@@ -88,7 +95,7 @@ class AdminCategoryCrudIntegrationTest {
 		loginAsAdmin();
 
 		var created = createHandler.handle(new CreateCrimeCategoryCommand(
-				"VIOLENCE_TEST", "Violence", "Physical violence", "HIGH", "POLICE", true));
+				"VIOLENCE_TEST", "Violence", "Physical violence", "HIGH", null, "POLICE", true, null));
 
 		assertThat(created.code()).isEqualTo("VIOLENCE_TEST");
 		assertThat(created.id()).isNotNull();
@@ -98,7 +105,7 @@ class AdminCategoryCrudIntegrationTest {
 		assertThat(list).extracting(AdminCategoryResponse::code).contains("VIOLENCE_TEST");
 
 		var updated = updateHandler.handle(new UpdateCrimeCategoryCommand(
-				created.id(), "Violence Updated", null, null, null, null));
+				created.id(), "Violence Updated", null, null, null, null, null, null));
 		assertThat(updated.name()).isEqualTo("Violence Updated");
 
 		var audits = auditRepository.findByCategoryId(created.id());
@@ -112,7 +119,7 @@ class AdminCategoryCrudIntegrationTest {
 		loginAsAdmin();
 
 		var created = createHandler.handle(new CreateCrimeCategoryCommand(
-				"FRAUD_TEST", "Fraud", null, "MEDIUM", "POLICE", true));
+				"FRAUD_TEST", "Fraud", null, "MEDIUM", null, "POLICE", true, null));
 
 		deactivateHandler.handle(new DeactivateCrimeCategoryCommand(created.id()));
 
@@ -141,6 +148,27 @@ class AdminCategoryCrudIntegrationTest {
 	}
 
 	@Test
+	void updateCategoryCriterionMappingReflectedForCitizen() {
+		loginAsAdmin();
+
+		var created = createHandler.handle(new CreateCrimeCategoryCommand(
+				"MAPPING_TEST", "Mapping Test", null, "MEDIUM", null, "POLICE", true,
+				List.of("HAS_WEAPON", "IS_HAPPENING_NOW", "HAS_INJURED_PEOPLE")));
+
+		updateHandler.handle(new UpdateCrimeCategoryCommand(
+				created.id(), null, null, null, null, null, null,
+				List.of("HAS_WEAPON", "IS_HAPPENING_NOW")));
+
+		var citizenLogin = loginHandler.handle(new LoginCommand("citizen.demo", "Password123!"));
+		TestSecurityContext.setJwt(
+				jwtDecoder.decode(citizenLogin.accessToken()), jwtAuthenticationConverter);
+
+		List<CitizenUrgencyCriterionResponse> criteria = citizenCriteriaHandler.handle("MAPPING_TEST");
+		assertThat(criteria).extracting(CitizenUrgencyCriterionResponse::code)
+				.containsExactlyInAnyOrder("HAS_WEAPON", "IS_HAPPENING_NOW");
+	}
+
+	@Test
 	void deactivatedCategoryRejectedOnSubmit() {
 		jdbc.update(
 				"INSERT INTO crime_categories (id, code, name, description, default_urgency_level, default_department_type, is_active, deleted_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
@@ -153,7 +181,7 @@ class AdminCategoryCrudIntegrationTest {
 
 		var command = new SubmitReportCaseCommand("DEACTIVATED_TEST", "Test description",
 				null, 10.0, 106.0, "12", "7948", "Test address",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(), true, null);
 
 		assertThatThrownBy(() -> submitHandler.handle(command))
@@ -167,10 +195,10 @@ class AdminCategoryCrudIntegrationTest {
 		loginAsAdmin();
 
 		createHandler.handle(new CreateCrimeCategoryCommand(
-				"DUPLICATE_CODE", "Original", null, "LOW", "POLICE", true));
+				"DUPLICATE_CODE", "Original", null, "LOW", null, "POLICE", true, null));
 
 		assertThatThrownBy(() -> createHandler.handle(new CreateCrimeCategoryCommand(
-				"DUPLICATE_CODE", "Duplicate", null, "LOW", "POLICE", true)))
+				"DUPLICATE_CODE", "Duplicate", null, "LOW", null, "POLICE", true, null)))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(e -> assertThat(((ValidatorException) e).getErrors())
 						.anySatisfy(err -> assertThat(err.code()).isEqualTo("duplicate")));
@@ -181,7 +209,7 @@ class AdminCategoryCrudIntegrationTest {
 		loginAsAdmin();
 
 		assertThatThrownBy(() -> createHandler.handle(new CreateCrimeCategoryCommand(
-				"VALID_CODE", "Valid", null, "EXTREME", "POLICE", true)))
+				"VALID_CODE", "Valid", null, "EXTREME", null, "POLICE", true, null)))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(e -> assertThat(((ValidatorException) e).getErrors())
 						.anySatisfy(err -> assertThat(err.field()).isEqualTo("urgencyLevel")));
@@ -192,7 +220,7 @@ class AdminCategoryCrudIntegrationTest {
 		loginAsAdmin();
 
 		assertThatThrownBy(() -> updateHandler.handle(new UpdateCrimeCategoryCommand(
-				UUID.randomUUID(), "Name", null, null, null, null)))
+				UUID.randomUUID(), "Name", null, null, null, null, null, null)))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(e -> assertThat(((ValidatorException) e).getHttpCode().value()).isEqualTo(404));
 	}

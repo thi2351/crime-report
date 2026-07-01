@@ -43,11 +43,7 @@ export type SubmitCaseRequest = {
   /** DVHC ward id as string (e.g. "7948" = Bến Thành) — used for dispatch jurisdiction. */
   wardCode: string;
   addressText?: string;
-  urgencyAnswers: {
-    hasWeapon: boolean;
-    isHappeningNow: boolean;
-    hasInjuredPeople: boolean;
-  };
+  urgencyAnswers: Record<string, boolean>;
   anonymityAcknowledged: boolean;
   evidenceFiles?: Array<{
     fileName: string;
@@ -195,6 +191,18 @@ export type PublicCategory = {
 
 export function listPublicCategories(): Promise<PublicCategory[]> {
   return apiClient<PublicCategory[]>('/api/public/categories', { auth: false });
+}
+
+export type CitizenUrgencyCriterion = {
+  code: string;
+  questionText: string;
+  sortOrder: number;
+};
+
+export function getUrgencyCriteria(categoryCode: string): Promise<CitizenUrgencyCriterion[]> {
+  return apiClient<CitizenUrgencyCriterion[]>(
+    `${BASE}/urgency-criteria?categoryCode=${encodeURIComponent(categoryCode)}`,
+  );
 }
 
 export function closureFilePath(caseCode: string): string {

@@ -17,8 +17,10 @@ export type AdminCategory = {
   name: string;
   description: string | null;
   defaultUrgencyLevel: UrgencyLevel;
+  baseUrgencyScore: number;
   defaultDepartmentType: string;
   active: boolean;
+  enabledCriterionCodes: string[];
   createdAt: string;
   updatedAt: string;
   deletedAt: string | null;
@@ -29,8 +31,10 @@ export type CreateCategoryRequest = {
   name: string;
   description?: string;
   defaultUrgencyLevel: UrgencyLevel;
+  baseUrgencyScore?: number;
   defaultDepartmentType: string;
   active?: boolean;
+  enabledCriterionCodes?: string[];
 };
 
 export type UpdateCategoryRequest = Partial<

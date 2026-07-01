@@ -12,6 +12,8 @@ import {
 import {
   submitCase,
   listPublicCategories,
+  getUrgencyCriteria,
+  type CitizenUrgencyCriterion,
   type PublicCaseStatus,
   type PublicCategory,
   type SubmitCaseRequest,
@@ -46,9 +48,6 @@ type FormState = {
   incidentTime: string;
   categoryCode: string;
   description: string;
-  hasWeapon: boolean;
-  isHappeningNow: boolean;
-  hasInjuredPeople: boolean;
 };
 
 type TouchedFields = Partial<Record<keyof FormState, boolean>>;
@@ -165,10 +164,11 @@ export function ReportWizardPage() {
     incidentTime: new Date().toTimeString().slice(0, 5),
     categoryCode: '',
     description: '',
-    hasWeapon: false,
-    isHappeningNow: false,
-    hasInjuredPeople: false,
   });
+
+  const [urgencyCriteria, setUrgencyCriteria] = useState<CitizenUrgencyCriterion[]>([]);
+  const [urgencyAnswers, setUrgencyAnswers] = useState<Record<string, boolean>>({});
+  const [criteriaLoading, setCriteriaLoading] = useState(false);
 
   const [provinces, setProvinces] = useState<ProvinceItem[]>([]);
   const [wards, setWards] = useState<WardItem[]>([]);
@@ -267,6 +267,37 @@ export function ReportWizardPage() {
       cancelled = true;
     };
   }, [form.selectedProvinceId]);
+
+  useEffect(() => {
+    if (!form.categoryCode) {
+      setUrgencyCriteria([]);
+      setUrgencyAnswers({});
+      return;
+    }
+
+    let cancelled = false;
+    setCriteriaLoading(true);
+    getUrgencyCriteria(form.categoryCode)
+      .then((data) => {
+        if (!cancelled) {
+          setUrgencyCriteria(data);
+          setUrgencyAnswers({});
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setUrgencyCriteria([]);
+          setUrgencyAnswers({});
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setCriteriaLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [form.categoryCode]);
 
   function touch(field: keyof TouchedFields) {
     setTouched((t) => ({ ...t, [field]: true }));
@@ -397,11 +428,7 @@ export function ReportWizardPage() {
         provinceCode: form.provinceCode,
         wardCode: form.wardCode,
         addressText: form.addressText.trim() || undefined,
-        urgencyAnswers: {
-          hasWeapon: form.hasWeapon,
-          isHappeningNow: form.isHappeningNow,
-          hasInjuredPeople: form.hasInjuredPeople,
-        },
+        urgencyAnswers,
         evidenceFiles: evidenceFiles.map((f) => ({
           fileName: f.name,
           mimeType: f.type || 'application/octet-stream',
@@ -568,31 +595,6 @@ export function ReportWizardPage() {
       <h1 className="mb-5 text-lg font-semibold text-primary">Gửi báo cáo tội phạm</h1>
 
       <div className="overflow-hidden rounded-lg border border-border bg-card">
-        {/* Urgency / situation */}
-        <WizardDividerSection>
-          <SectionLabel>Mức độ khẩn cấp</SectionLabel>
-          <p className="mb-3 text-xs text-muted-foreground">
-            Chọn các yếu tố áp dụng để hệ thống đánh giá mức độ ưu tiên.
-          </p>
-          <div className="space-y-2.5">
-            {[
-              { field: 'hasWeapon', label: 'Có liên quan đến vũ khí' },
-              { field: 'isHappeningNow', label: 'Sự việc đang xảy ra ngay lúc này' },
-              { field: 'hasInjuredPeople', label: 'Có người bị thương' },
-            ].map(({ field, label }) => (
-              <label key={field} className="flex cursor-pointer items-center gap-3">
-                <input
-                  type="checkbox"
-                  checked={form[field as keyof FormState] as boolean}
-                  onChange={(e) => setForm((f) => ({ ...f, [field]: e.target.checked }))}
-                  className="h-4 w-4 rounded border-input accent-primary"
-                />
-                <span className="text-sm text-foreground/80">{label}</span>
-              </label>
-            ))}
-          </div>
-        </WizardDividerSection>
-
         {/* Location */}
         <WizardDividerSection sectionRef={sectionRefs.location}>
           <SectionLabel>Địa điểm xảy ra</SectionLabel>
@@ -774,6 +776,43 @@ export function ReportWizardPage() {
             <p className="mt-1 text-xs text-destructive">{fieldError('categoryCode')}</p>
           )}
         </WizardDividerSection>
+
+        {form.categoryCode && (
+          <WizardDividerSection>
+            <SectionLabel>Mức độ khẩn cấp</SectionLabel>
+            <p className="mb-3 text-xs text-muted-foreground">
+              Chọn các yếu tố áp dụng để hệ thống đánh giá mức độ ưu tiên.
+            </p>
+            {criteriaLoading && (
+              <p className="text-sm text-muted-foreground">Đang tải câu hỏi…</p>
+            )}
+            {!criteriaLoading && urgencyCriteria.length === 0 && (
+              <p className="text-sm text-muted-foreground">
+                Không có tiêu chí bổ sung cho loại vụ việc này.
+              </p>
+            )}
+            {!criteriaLoading && urgencyCriteria.length > 0 && (
+              <div className="space-y-2.5">
+                {urgencyCriteria.map((criterion) => (
+                  <label key={criterion.code} className="flex cursor-pointer items-center gap-3">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(urgencyAnswers[criterion.code])}
+                      onChange={(e) =>
+                        setUrgencyAnswers((prev) => ({
+                          ...prev,
+                          [criterion.code]: e.target.checked,
+                        }))
+                      }
+                      className="h-4 w-4 rounded border-input accent-primary"
+                    />
+                    <span className="text-sm text-foreground/80">{criterion.questionText}</span>
+                  </label>
+                ))}
+              </div>
+            )}
+          </WizardDividerSection>
+        )}
 
         <WizardDividerSection sectionRef={sectionRefs.description}>
           <SectionLabel>

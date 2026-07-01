@@ -17,8 +17,8 @@ import com.crime_report.modules.reportCase.domain.PublicStatusMapper;
 import com.crime_report.modules.reportCase.service.CaseActivityRecorder;
 import com.crime_report.modules.reportCase.service.PostSubmitDispatchEnqueuer;
 import com.crime_report.modules.reportCase.service.ReportCaseInsertService;
-import com.crime_report.modules.urgencyscoring.domain.RuleBasedUrgencyScorer;
-import com.crime_report.modules.urgencyscoring.domain.UrgencyLevel;
+import com.crime_report.modules.urgencyscoring.domain.UrgencyAnswerMaps;
+import com.crime_report.modules.urgencyscoring.service.UrgencyScoringService;
 import com.crime_report.shared.exception.Errors;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -41,6 +41,7 @@ public class SubmitReportCaseHandler {
 	private final CitizenProfileService citizenProfileService;
 	private final LocationReferenceValidator locationReferenceValidator;
 	private final PostSubmitDispatchEnqueuer postSubmitDispatchEnqueuer;
+	private final UrgencyScoringService urgencyScoringService;
 
 	public SubmitReportCaseHandler(
 			CrimeCategoryJpaRepository categoryRepository,
@@ -52,7 +53,8 @@ public class SubmitReportCaseHandler {
 			CurrentUserService currentUserService,
 			CitizenProfileService citizenProfileService,
 			LocationReferenceValidator locationReferenceValidator,
-			PostSubmitDispatchEnqueuer postSubmitDispatchEnqueuer) {
+			PostSubmitDispatchEnqueuer postSubmitDispatchEnqueuer,
+			UrgencyScoringService urgencyScoringService) {
 		this.categoryRepository = categoryRepository;
 		this.reportCaseInsertService = reportCaseInsertService;
 		this.citizenCaseLinkRepository = citizenCaseLinkRepository;
@@ -63,6 +65,7 @@ public class SubmitReportCaseHandler {
 		this.citizenProfileService = citizenProfileService;
 		this.locationReferenceValidator = locationReferenceValidator;
 		this.postSubmitDispatchEnqueuer = postSubmitDispatchEnqueuer;
+		this.urgencyScoringService = urgencyScoringService;
 	}
 
 	@Transactional
@@ -86,8 +89,10 @@ public class SubmitReportCaseHandler {
 		UUID reporterIdentityId = encryptReporterIdentityHandler.handle(
 				new EncryptReporterIdentityCommand(citizen.id()));
 
-		int urgencyScore = RuleBasedUrgencyScorer.calculate(command.urgencyAnswers());
-		UrgencyLevel urgencyLevel = RuleBasedUrgencyScorer.toLevel(urgencyScore);
+		var scoring = urgencyScoringService.score(category, command.urgencyAnswers());
+		int urgencyScore = scoring.score();
+		String urgencyLevel = scoring.level().name();
+		var answerMap = scoring.answers();
 
 		UUID caseId = UUID.randomUUID();
 		Instant now = Instant.now();
@@ -100,12 +105,10 @@ public class SubmitReportCaseHandler {
 						command.occurredAt(),
 						now,
 						InternalCaseStatus.NEW.name(),
-						command.urgencyAnswers().hasWeapon(),
-						command.urgencyAnswers().isHappeningNow(),
-						command.urgencyAnswers().hasInjuredPeople(),
 						urgencyScore,
-						urgencyLevel.name(),
+						urgencyLevel,
 						"Preliminary",
+						UrgencyAnswerMaps.toJson(answerMap),
 						location.provinceCode(),
 						location.wardCode(),
 						command.addressText(),

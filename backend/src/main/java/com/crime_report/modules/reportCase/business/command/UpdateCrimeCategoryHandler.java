@@ -9,7 +9,9 @@ import com.crime_report.modules.reportCase.docEntities.CrimeCategoryEntity;
 import com.crime_report.modules.reportCase.docEntities.repository.CrimeCategoryJpaRepository;
 import com.crime_report.modules.reportCase.service.CategoryChangeAuditWriter;
 import com.crime_report.modules.reportCase.webModels.AdminCategoryResponse;
+import com.crime_report.modules.urgencyscoring.service.CategoryUrgencyCriterionService;
 import com.crime_report.modules.urgencyscoring.domain.UrgencyLevel;
+import com.crime_report.modules.urgencyscoring.domain.RuleBasedUrgencyScorer;
 import com.crime_report.shared.exception.Errors;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -24,12 +26,19 @@ public class UpdateCrimeCategoryHandler {
 	private final CategoryChangeAuditWriter auditWriter;
 	private final CurrentUserService currentUserService;
 
+	private final CategoryUrgencyCriterionService categoryCriterionService;
+	private final ListAdminCrimeCategoriesQueryHandler listHandler;
+
 	public UpdateCrimeCategoryHandler(CrimeCategoryJpaRepository categoryRepository,
 			CategoryChangeAuditWriter auditWriter,
-			CurrentUserService currentUserService) {
+			CurrentUserService currentUserService,
+			CategoryUrgencyCriterionService categoryCriterionService,
+			ListAdminCrimeCategoriesQueryHandler listHandler) {
 		this.categoryRepository = categoryRepository;
 		this.auditWriter = auditWriter;
 		this.currentUserService = currentUserService;
+		this.categoryCriterionService = categoryCriterionService;
+		this.listHandler = listHandler;
 	}
 
 	@Transactional
@@ -54,15 +63,28 @@ public class UpdateCrimeCategoryHandler {
 		if (command.description() != null) entity.setDescription(command.description());
 		if (command.defaultUrgencyLevel() != null)
 			entity.setDefaultUrgencyLevel(command.defaultUrgencyLevel().toUpperCase());
+		if (command.baseUrgencyScore() != null) {
+			if (command.baseUrgencyScore() < 0 || command.baseUrgencyScore() > 100) {
+				throw Errors.badRequest(ReportCaseErrors.INVALID_BASE_URGENCY_SCORE);
+			}
+			entity.setBaseUrgencyScore(command.baseUrgencyScore());
+		} else if (command.defaultUrgencyLevel() != null) {
+			entity.setBaseUrgencyScore(
+					RuleBasedUrgencyScorer.defaultBaseScoreForLevel(command.defaultUrgencyLevel()));
+		}
 		if (command.defaultDepartmentType() != null)
 			entity.setDefaultDepartmentType(command.defaultDepartmentType());
 		if (command.active() != null) entity.setActive(command.active());
 		entity.setUpdatedAt(Instant.now());
 
+		if (command.enabledCriterionCodes() != null) {
+			categoryCriterionService.replaceEnabledCodes(entity.getId(), command.enabledCriterionCodes());
+		}
+
 		entity = categoryRepository.save(entity);
 		auditWriter.write(actor.id(), "UPDATE", before, entity);
 
-		return ListAdminCrimeCategoriesQueryHandler.toResponse(entity);
+		return listHandler.toResponse(entity);
 	}
 
 	private static CrimeCategoryEntity snapshot(CrimeCategoryEntity src) {
@@ -72,6 +94,7 @@ public class UpdateCrimeCategoryHandler {
 		copy.setName(src.getName());
 		copy.setDescription(src.getDescription());
 		copy.setDefaultUrgencyLevel(src.getDefaultUrgencyLevel());
+		copy.setBaseUrgencyScore(src.getBaseUrgencyScore());
 		copy.setDefaultDepartmentType(src.getDefaultDepartmentType());
 		copy.setActive(src.isActive());
 		copy.setCreatedAt(src.getCreatedAt());

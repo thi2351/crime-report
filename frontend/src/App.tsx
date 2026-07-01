@@ -3,6 +3,8 @@ import { Route, Routes } from 'react-router-dom';
 import { LoginPage } from '@/features/auth/pages/LoginPage';
 import { RegisterPage } from '@/features/auth/pages/RegisterPage';
 import { AdminCategoriesPage } from '@/features/admin/pages/AdminCategoriesPage';
+import { AdminUrgencyCriteriaPage } from '@/features/admin/pages/AdminUrgencyCriteriaPage';
+import { AdminUrgencyScoringPage } from '@/features/admin/pages/AdminUrgencyScoringPage';
 import { CitizenHomePage } from '@/features/home/pages/CitizenHomePage';
 import {
   CommanderDashboardPlaceholderPage,
@@ -127,6 +129,22 @@ export default function App() {
           element={
             <RequirePermission permission="crime_category:manage">
               <AdminCategoriesPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="/admin/urgency-criteria"
+          element={
+            <RequirePermission permission="crime_category:manage">
+              <AdminUrgencyCriteriaPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="/admin/urgency-scoring"
+          element={
+            <RequirePermission permission="crime_category:manage">
+              <AdminUrgencyScoringPage />
             </RequirePermission>
           }
         />

@@ -2,6 +2,8 @@ package com.crime_report.modules.dispatch.domain;
 
 public enum DispatchAuditReason {
 	LOAD_BALANCED,
+	URGENCY_PROVINCIAL_ESCALATION,
+	NO_PROVINCIAL_UNIT,
 	NO_WARD_UNIT,
 	NO_WARD_ON_DUTY,
 	PROVINCE_ESCALATION_LOAD_BALANCED,

@@ -12,6 +12,7 @@ import com.crime_report.modules.reportCase.domain.PublicStatusMapper;
 import com.crime_report.modules.reportCase.domain.ReportCaseRow;
 import com.crime_report.modules.reportCase.domain.ReportCaseWithCategoryRow;
 import com.crime_report.modules.reportCase.domain.UnitQueueSql;
+import com.crime_report.modules.urgencyscoring.domain.UrgencyAnswerMaps;
 import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.pagination.SortDirection;
 import org.springframework.dao.DuplicateKeyException;
@@ -60,6 +61,7 @@ public class ReportCaseJdbcRepository {
 			insertForH2(row);
 			return;
 		}
+		var legacy = UrgencyAnswerMaps.legacyMirrorBooleansFromJson(row.urgencyAnswersJson());
 		jdbc.update(
 				"""
 				INSERT INTO report_cases (
@@ -67,6 +69,7 @@ public class ReportCaseJdbcRepository {
 				    occurred_at, reported_at, status,
 				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
+				    urgency_answers,
 				    province_code, ward_code, address_text,
 				    incident_location, reporter_identity_id, version,
 				    anonymity_acknowledged_at, created_at, updated_at
@@ -75,6 +78,7 @@ public class ReportCaseJdbcRepository {
 				    ?, ?, ?,
 				    ?, ?, ?,
 				    ?, ?, ?,
+				    ?::jsonb,
 				    ?, ?, ?,
 				    ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?, ?,
 				    ?, ?, ?
@@ -87,12 +91,13 @@ public class ReportCaseJdbcRepository {
 				row.occurredAt() == null ? null : Timestamp.from(row.occurredAt()),
 				Timestamp.from(row.reportedAt()),
 				row.status(),
-				row.hasWeapon(),
-				row.isHappeningNow(),
-				row.hasInjuredPeople(),
+				legacy.hasWeapon(),
+				legacy.isHappeningNow(),
+				legacy.hasInjuredPeople(),
 				row.urgencyScore(),
 				row.urgencyLevel(),
 				row.urgencyStatus(),
+				row.urgencyAnswersJson(),
 				row.provinceCode(),
 				row.wardCode(),
 				row.addressText(),
@@ -113,6 +118,7 @@ public class ReportCaseJdbcRepository {
 		if (usesH2()) {
 			return insertIfCaseCodeNotExistsForH2(row);
 		}
+		var legacy = UrgencyAnswerMaps.legacyMirrorBooleansFromJson(row.urgencyAnswersJson());
 		var codes = jdbc.query(
 				"""
 				INSERT INTO report_cases (
@@ -120,6 +126,7 @@ public class ReportCaseJdbcRepository {
 				    occurred_at, reported_at, status,
 				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
+				    urgency_answers,
 				    province_code, ward_code, address_text,
 				    incident_location, reporter_identity_id, version,
 				    anonymity_acknowledged_at, created_at, updated_at
@@ -128,6 +135,7 @@ public class ReportCaseJdbcRepository {
 				    ?, ?, ?,
 				    ?, ?, ?,
 				    ?, ?, ?,
+				    ?::jsonb,
 				    ?, ?, ?,
 				    ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?, ?,
 				    ?, ?, ?
@@ -143,12 +151,13 @@ public class ReportCaseJdbcRepository {
 				row.occurredAt() == null ? null : Timestamp.from(row.occurredAt()),
 				Timestamp.from(row.reportedAt()),
 				row.status(),
-				row.hasWeapon(),
-				row.isHappeningNow(),
-				row.hasInjuredPeople(),
+				legacy.hasWeapon(),
+				legacy.isHappeningNow(),
+				legacy.hasInjuredPeople(),
 				row.urgencyScore(),
 				row.urgencyLevel(),
 				row.urgencyStatus(),
+				row.urgencyAnswersJson(),
 				row.provinceCode(),
 				row.wardCode(),
 				row.addressText(),
@@ -191,6 +200,7 @@ public class ReportCaseJdbcRepository {
 	}
 
 	private void insertForH2(NewReportCase row) {
+		var legacy = UrgencyAnswerMaps.legacyMirrorBooleansFromJson(row.urgencyAnswersJson());
 		jdbc.update(
 				"""
 				INSERT INTO report_cases (
@@ -198,6 +208,7 @@ public class ReportCaseJdbcRepository {
 				    occurred_at, reported_at, status,
 				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
+				    urgency_answers,
 				    province_code, ward_code, address_text,
 				    reporter_identity_id, version,
 				    anonymity_acknowledged_at, created_at, updated_at
@@ -206,6 +217,7 @@ public class ReportCaseJdbcRepository {
 				    ?, ?, ?,
 				    ?, ?, ?,
 				    ?, ?, ?,
+				    ?,
 				    ?, ?, ?,
 				    ?, ?, ?,
 				    ?, ?
@@ -218,12 +230,13 @@ public class ReportCaseJdbcRepository {
 				row.occurredAt() == null ? null : Timestamp.from(row.occurredAt()),
 				Timestamp.from(row.reportedAt()),
 				row.status(),
-				row.hasWeapon(),
-				row.isHappeningNow(),
-				row.hasInjuredPeople(),
+				legacy.hasWeapon(),
+				legacy.isHappeningNow(),
+				legacy.hasInjuredPeople(),
 				row.urgencyScore(),
 				row.urgencyLevel(),
 				row.urgencyStatus(),
+				row.urgencyAnswersJson(),
 				row.provinceCode(),
 				row.wardCode(),
 				row.addressText(),
@@ -249,7 +262,7 @@ public class ReportCaseJdbcRepository {
 				SELECT id, case_code, category_id, description,
 				       occurred_at, reported_at, status,
 				       has_weapon, is_happening_now, has_injured_people,
-				       urgency_score, urgency_level, urgency_status,
+				       urgency_score, urgency_level, urgency_status, urgency_answers,
 				       province_code, ward_code, address_text,
 				       handling_unit_id, primary_officer_id, receiving_unit_id, version, created_at
 				FROM report_cases
@@ -270,7 +283,7 @@ public class ReportCaseJdbcRepository {
 				SELECT id, case_code, category_id, description,
 				       occurred_at, reported_at, status,
 				       has_weapon, is_happening_now, has_injured_people,
-				       urgency_score, urgency_level, urgency_status,
+				       urgency_score, urgency_level, urgency_status, urgency_answers,
 				       province_code, ward_code, address_text,
 				       handling_unit_id, primary_officer_id, receiving_unit_id, version, created_at
 				FROM report_cases
@@ -698,7 +711,7 @@ public class ReportCaseJdbcRepository {
 				SELECT rc.id, rc.case_code, rc.category_id, rc.description,
 				       rc.occurred_at, rc.reported_at, rc.status,
 				       rc.has_weapon, rc.is_happening_now, rc.has_injured_people,
-				       rc.urgency_score, rc.urgency_level, rc.urgency_status,
+				       rc.urgency_score, rc.urgency_level, rc.urgency_status, rc.urgency_answers,
 				       rc.province_code, rc.ward_code, rc.address_text,
 				       rc.handling_unit_id, rc.primary_officer_id, rc.receiving_unit_id, rc.version, rc.created_at,
 				       cc.code AS category_code, cc.name AS category_name
@@ -710,7 +723,7 @@ public class ReportCaseJdbcRepository {
 				SELECT rc.id, rc.case_code, rc.category_id, rc.description,
 				       rc.occurred_at, rc.reported_at, rc.status,
 				       rc.has_weapon, rc.is_happening_now, rc.has_injured_people,
-				       rc.urgency_score, rc.urgency_level, rc.urgency_status,
+				       rc.urgency_score, rc.urgency_level, rc.urgency_status, rc.urgency_answers,
 				       rc.province_code, rc.ward_code, rc.address_text,
 				       rc.handling_unit_id, rc.primary_officer_id, rc.receiving_unit_id, rc.version, rc.created_at,
 				       cc.code AS category_code, cc.name AS category_name,
@@ -751,6 +764,7 @@ public class ReportCaseJdbcRepository {
 				(Integer) rs.getObject("urgency_score"),
 				rs.getString("urgency_level"),
 				rs.getString("urgency_status"),
+				rs.getString("urgency_answers"),
 				rs.getString("province_code"),
 				rs.getString("ward_code"),
 				rs.getString("address_text"),
@@ -785,12 +799,10 @@ public class ReportCaseJdbcRepository {
 			Instant occurredAt,
 			Instant reportedAt,
 			String status,
-			boolean hasWeapon,
-			boolean isHappeningNow,
-			boolean hasInjuredPeople,
 			int urgencyScore,
 			String urgencyLevel,
 			String urgencyStatus,
+			String urgencyAnswersJson,
 			String provinceCode,
 			String wardCode,
 			String addressText,

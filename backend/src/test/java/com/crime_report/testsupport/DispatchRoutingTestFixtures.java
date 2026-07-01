@@ -1,5 +1,7 @@
 package com.crime_report.testsupport;
 
+import com.crime_report.testsupport.UrgencyTestFixtures;
+
 import com.crime_report.modules.anonymity.service.StubSubjectLookupKeyDeriver;
 import com.crime_report.modules.auth.business.command.RegisterCitizenHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
@@ -37,7 +39,7 @@ public final class DispatchRoutingTestFixtures {
 				"12",
 				"7948",
 				"Test address",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(),
 				true,
 				subjectLookupKey));

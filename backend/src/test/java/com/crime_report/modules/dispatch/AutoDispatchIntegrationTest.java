@@ -1,5 +1,7 @@
 package com.crime_report.modules.dispatch;
 
+import com.crime_report.testsupport.UrgencyTestFixtures;
+
 import com.crime_report.modules.anonymity.service.StubSubjectLookupKeyDeriver;
 import com.crime_report.modules.auth.business.command.RegisterCitizenHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
@@ -147,7 +149,7 @@ class AutoDispatchIntegrationTest {
 				provinceCode,
 				wardCode,
 				"Test address",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(),
 				true,
 				subjectLookupKey));

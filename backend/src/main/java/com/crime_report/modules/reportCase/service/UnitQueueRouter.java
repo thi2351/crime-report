@@ -1,5 +1,11 @@
 package com.crime_report.modules.reportCase.service;
 
+import java.time.Instant;
+import java.util.UUID;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import com.crime_report.modules.dispatch.docentities.repository.CaseDispatchAuditJdbcRepository;
 import com.crime_report.modules.dispatch.domain.DispatchAuditReason;
 import com.crime_report.modules.reportCase.docEntities.repository.CaseAssignmentJdbcRepository;
@@ -8,11 +14,6 @@ import com.crime_report.modules.reportCase.docEntities.repository.ReportCaseJdbc
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.modules.reportCase.domain.QueueReason;
 import com.crime_report.modules.reportCase.domain.RouteToUnitQueueCommand;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-import java.time.Instant;
-import java.util.UUID;
 
 @Service
 public class UnitQueueRouter {
@@ -22,18 +23,21 @@ public class UnitQueueRouter {
 	private final PoliceUnitJdbcRepository policeUnitRepository;
 	private final CaseDispatchAuditJdbcRepository dispatchAuditRepository;
 	private final CaseActivityRecorder activityRecorder;
+	private final IntakeRoutingPolicy intakeRoutingPolicy;
 
 	public UnitQueueRouter(
 			ReportCaseJdbcRepository reportCaseRepository,
 			CaseAssignmentJdbcRepository caseAssignmentRepository,
 			PoliceUnitJdbcRepository policeUnitRepository,
 			CaseDispatchAuditJdbcRepository dispatchAuditRepository,
-			CaseActivityRecorder activityRecorder) {
+			CaseActivityRecorder activityRecorder,
+			IntakeRoutingPolicy intakeRoutingPolicy) {
 		this.reportCaseRepository = reportCaseRepository;
 		this.caseAssignmentRepository = caseAssignmentRepository;
 		this.policeUnitRepository = policeUnitRepository;
 		this.dispatchAuditRepository = dispatchAuditRepository;
 		this.activityRecorder = activityRecorder;
+		this.intakeRoutingPolicy = intakeRoutingPolicy;
 	}
 
 	@Transactional
@@ -61,10 +65,8 @@ public class UnitQueueRouter {
 			return;
 		}
 
-		var wardUnit = policeUnitRepository.findActiveWardGeneralPoliceUnit(
-				caseRow.provinceCode(),
-				caseRow.wardCode());
-		if (wardUnit.isEmpty()) {
+		var routeDecision = intakeRoutingPolicy.resolve(caseRow);
+		if (routeDecision.isEmpty()) {
 			if (!dispatchAuditRepository.existsByCaseIdAndReason(
 					caseId, DispatchAuditReason.NO_WARD_UNIT.name())) {
 				dispatchAuditRepository.insert(
@@ -80,9 +82,22 @@ public class UnitQueueRouter {
 			return;
 		}
 
+		IntakeRoutingPolicy.IntakeRouteDecision decision = routeDecision.get();
+		if (decision.auditReason() != null) {
+			dispatchAuditRepository.insert(
+					UUID.randomUUID(),
+					caseId,
+					null,
+					null,
+					decision.targetUnitId(),
+					decision.auditReason().name(),
+					caseRow.urgencyScore(),
+					occurredAt);
+		}
+
 		route(new RouteToUnitQueueCommand(
 				caseId,
-				wardUnit.get().id(),
+				decision.targetUnitId(),
 				QueueReason.CITIZEN_SUBMIT,
 				InternalCaseStatus.NEW), occurredAt);
 	}

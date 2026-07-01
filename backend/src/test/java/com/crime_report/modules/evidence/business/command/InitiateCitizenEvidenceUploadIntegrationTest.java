@@ -1,5 +1,7 @@
 package com.crime_report.modules.evidence.business.command;
 
+import com.crime_report.testsupport.UrgencyTestFixtures;
+
 import com.crime_report.shared.exception.EvidenceErrors;
 
 import com.crime_report.modules.anonymity.service.StubSubjectLookupKeyDeriver;
@@ -176,7 +178,7 @@ class InitiateCitizenEvidenceUploadIntegrationTest {
 				"12",
 				"7948",
 				"123 Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(),
 				true,
 				subjectLookupKey));

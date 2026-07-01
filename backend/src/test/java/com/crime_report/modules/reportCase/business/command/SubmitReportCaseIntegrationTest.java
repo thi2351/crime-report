@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.business.command;
 
+import com.crime_report.testsupport.UrgencyTestFixtures;
+
 import com.crime_report.shared.exception.EvidenceErrors;
 import com.crime_report.shared.exception.ReportCaseErrors;
 
@@ -120,7 +122,7 @@ class SubmitReportCaseIntegrationTest {
 			"12",
 			"7948",
 				"123 Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(),
 				true,
 				subjectLookupKey));
@@ -138,7 +140,7 @@ class SubmitReportCaseIntegrationTest {
 				"12",
 				"7948",
 				"123 Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(),
 				true,
 				subjectLookupKey));
@@ -204,7 +206,7 @@ class SubmitReportCaseIntegrationTest {
 				"12",
 				"7948",
 				"Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(),
 				false,
 				"fake-key")))
@@ -228,7 +230,7 @@ class SubmitReportCaseIntegrationTest {
 				"12",
 				"99999",
 				"Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(),
 				true,
 				"fake-key")))
@@ -252,7 +254,7 @@ class SubmitReportCaseIntegrationTest {
 				" ",
 				"7948",
 				"Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(),
 				true,
 				"fake-key")))
@@ -285,7 +287,7 @@ class SubmitReportCaseIntegrationTest {
 			"12",
 			"7948",
 				"123 Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(new SubmitReportCaseCommand.EvidenceFileMetadata("photo.jpg", "image/jpeg", 102400L)),
 				true,
 				subjectLookupKey));
@@ -327,7 +329,7 @@ class SubmitReportCaseIntegrationTest {
 				"12",
 				"7948",
 				"123 Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(
 						new SubmitReportCaseCommand.EvidenceFileMetadata("a.jpg", "image/jpeg", 1024),
 						new SubmitReportCaseCommand.EvidenceFileMetadata("b.mp4", "video/mp4", 2048),
@@ -369,7 +371,7 @@ class SubmitReportCaseIntegrationTest {
 				"12",
 				"7948",
 				"123 Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(new SubmitReportCaseCommand.EvidenceFileMetadata(
 						"huge.mp4", "video/mp4", 110_000_000L)),
 				true,
@@ -402,7 +404,7 @@ class SubmitReportCaseIntegrationTest {
 			"12",
 			"7948",
 				"123 Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(),
 				true,
 				"fake-lookup-key")))
@@ -503,11 +505,7 @@ class SubmitReportCaseIntegrationTest {
 								  "provinceCode": "12",
 								  "wardCode": "7948",
 								  "addressText": "123 Test Street",
-								  "urgencyAnswers": {
-								    "hasWeapon": false,
-								    "isHappeningNow": false,
-								    "hasInjuredPeople": false
-								  },
+								  "urgencyAnswers": {},
 								  "anonymityAcknowledged": true
 								}
 								"""))
@@ -553,11 +551,7 @@ class SubmitReportCaseIntegrationTest {
 								  "provinceCode": "12",
 								  "wardCode": "7948",
 								  "addressText": "123 Test Street",
-								  "urgencyAnswers": {
-								    "hasWeapon": false,
-								    "isHappeningNow": false,
-								    "hasInjuredPeople": false
-								  },
+								  "urgencyAnswers": {},
 								  "anonymityAcknowledged": true
 								}
 								"""))
@@ -648,7 +642,7 @@ class SubmitReportCaseIntegrationTest {
 			"12",
 			"7948",
 				"Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(),
 				true,
 				"fake-key")))
@@ -687,7 +681,7 @@ class SubmitReportCaseIntegrationTest {
 			"12",
 			"7948",
 				"Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(),
 				true,
 				"fake-key")))
@@ -723,7 +717,7 @@ class SubmitReportCaseIntegrationTest {
 			"12",
 			"7948",
 				"Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(),
 				true,
 				"fake-key")))
@@ -758,7 +752,7 @@ class SubmitReportCaseIntegrationTest {
 			"12",
 			"7948",
 				"Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(),
 				true,
 				subjectLookupKey)))
@@ -799,11 +793,7 @@ class SubmitReportCaseIntegrationTest {
 				  "provinceCode": "12",
 				  "wardCode": "7948",
 				  "addressText": "123 Test Street",
-				  "urgencyAnswers": {
-				    "hasWeapon": false,
-				    "isHappeningNow": false,
-				    "hasInjuredPeople": false
-				  },
+				  "urgencyAnswers": {},
 				  "evidenceFiles": [],
 				  "anonymityAcknowledged": true
 				}
@@ -820,11 +810,7 @@ class SubmitReportCaseIntegrationTest {
 				  "provinceCode": "12",
 				  "wardCode": "7948",
 				  "addressText": "123 Test Street",
-				  "urgencyAnswers": {
-				    "hasWeapon": false,
-				    "isHappeningNow": false,
-				    "hasInjuredPeople": false
-				  },
+				  "urgencyAnswers": {},
 				  "evidenceFiles": [
 				    {
 				      "fileName": "photo.jpg",

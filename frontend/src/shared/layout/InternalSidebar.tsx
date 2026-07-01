@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { CalendarDays, FileText, LayoutGrid, LogOut, Menu, Users, X } from 'lucide-react';
+import { CalendarDays, FileText, Gauge, LayoutGrid, ListChecks, LogOut, Menu, Users, X } from 'lucide-react';
 
 import { useAuth } from '@/features/auth/AuthProvider';
 import { getStoredUser } from '@/features/auth/authStorage';
@@ -91,10 +91,20 @@ export function InternalSidebar({
 
       <nav className="flex flex-1 flex-col gap-0.5 p-2">
         {variant === 'admin' ? (
-          <NavLink to="/admin/categories" className={navClass}>
-            <LayoutGrid className="h-3.5 w-3.5" />
-            <span className="flex-1">Danh mục tội phạm</span>
-          </NavLink>
+          <>
+            <NavLink to="/admin/categories" className={navClass}>
+              <LayoutGrid className="h-3.5 w-3.5" />
+              <span className="flex-1">Danh mục tội phạm</span>
+            </NavLink>
+            <NavLink to="/admin/urgency-criteria" className={navClass}>
+              <ListChecks className="h-3.5 w-3.5" />
+              <span className="flex-1">Tiêu chí nguy cấp</span>
+            </NavLink>
+            <NavLink to="/admin/urgency-scoring" className={navClass}>
+              <Gauge className="h-3.5 w-3.5" />
+              <span className="flex-1">Chấm điểm nguy cấp</span>
+            </NavLink>
+          </>
         ) : (
           <>
             <NavLink to="/internal/cases" className={navClass}>

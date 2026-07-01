@@ -4,7 +4,7 @@
 
 **Crime Report** is a digital channel for reporting crimes and public-order incidents to the police. Citizens submit structured reports online—crime type, description, time, location, urgency indicators, and optional photo/video evidence—then track progress through a simplified public status.
 
-On the police side, the system manages the **full internal lifecycle** of each case: intake, verification, assignment to units and officers, investigation handoff, and resolution. It scores urgency, routes cases by geography (PostGIS), protects reporter identity through encryption, and keeps an audit trail of status changes.
+On the police side, the system manages the **full internal lifecycle** of each case: intake, verification, assignment to units and officers, investigation handoff, and resolution. It scores urgency from **admin-configurable rules** (category base score + citizen criterion weights), routes urgent ongoing cases to provincial duty desks when appropriate, routes other cases by geography (PostGIS), protects reporter identity through encryption, and keeps an audit trail of status changes.
 
 The app is built as a modular monolith: a React web frontend and a Spring Boot API backed by PostgreSQL, with async jobs for dispatch, evidence reconciliation, and dashboard updates.
 
@@ -61,6 +61,8 @@ API surface:
 
 See [`_bmad-output/specs/spec-investigation-handoff/SPEC.md`](_bmad-output/specs/spec-investigation-handoff/SPEC.md).
 
+Urgency scoring and intake routing: [`docs/features/06-urgency-scoring-routing.md`](docs/features/06-urgency-scoring-routing.md).
+
 ---
 
 ## What is in scope today (MVP)
@@ -69,6 +71,7 @@ See [`_bmad-output/specs/spec-investigation-handoff/SPEC.md`](_bmad-output/specs
 - Internal officer case list and read-only detail (Epic 9)
 - Officer evidence upload with visibility (Epic 9)
 - Auth, roles, permissions, and jurisdiction-based access
+- Rule-based urgency scoring (admin-configurable) and smart intake routing (CRITICAL + happening now → provincial)
 - Auto-dispatch to duty officers; investigator seed data for demo
 - Case status transitions toward investigation (in progress)
 

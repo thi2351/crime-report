@@ -1,5 +1,7 @@
 package com.crime_report.modules.evidence.business.command;
 
+import com.crime_report.testsupport.UrgencyTestFixtures;
+
 import com.crime_report.modules.anonymity.service.StubSubjectLookupKeyDeriver;
 import com.crime_report.modules.auth.business.command.RegisterCitizenHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
@@ -88,7 +90,7 @@ class LocalEvidenceUploadIntegrationTest {
 				"12",
 				"7948",
 				"123 Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(new SubmitReportCaseCommand.EvidenceFileMetadata(
 						"photo.jpg", "image/jpeg", content.length)),
 				true,
@@ -136,7 +138,7 @@ class LocalEvidenceUploadIntegrationTest {
 				"12",
 				"7948",
 				"123 Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(new SubmitReportCaseCommand.EvidenceFileMetadata(
 						"photo.jpg", "image/jpeg", content.length)),
 				true,
