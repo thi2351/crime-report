@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { FileText, LayoutGrid, LogOut, Menu, X } from 'lucide-react';
+import { CalendarDays, FileText, LayoutGrid, LogOut, Menu, Users, X } from 'lucide-react';
 
 import { useAuth } from '@/features/auth/AuthProvider';
 import { getStoredUser } from '@/features/auth/authStorage';
@@ -106,6 +106,18 @@ export function InternalSidebar({
                 </span>
               )}
             </NavLink>
+            {getStoredUser()?.permissions?.includes('unit_shift:read') && (
+              <NavLink to="/internal/roster" className={navClass}>
+                <Users className="h-3.5 w-3.5" />
+                <span className="flex-1">Lịch ca trực</span>
+              </NavLink>
+            )}
+            {getStoredUser()?.permissions?.includes('unit_shift:modify') && (
+              <NavLink to="/internal/schedule" className={navClass}>
+                <CalendarDays className="h-3.5 w-3.5" />
+                <span className="flex-1">Sắp xếp ca trực</span>
+              </NavLink>
+            )}
             {(role === 'commander' || getStoredUser()?.permissions?.includes('report_case:read')) && (
               <NavLink to="/internal/dashboard" className={navClass}>
                 <LayoutGrid className="h-3.5 w-3.5" />

@@ -19,7 +19,7 @@ public class GetMyDutyShiftQueryHandler {
 		this.dispatchQueryRepository = dispatchQueryRepository;
 	}
 
-	@PreAuthorize("hasAuthority('report_case:read')")
+	@PreAuthorize("hasAuthority('unit_shift:read')")
 	public DutyShiftMeResponse handle() {
 		var user = currentUserService.requireCurrentUser();
 		return dispatchQueryRepository.findActiveShiftForUser(user.id())

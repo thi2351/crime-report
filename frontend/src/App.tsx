@@ -8,6 +8,8 @@ import {
   CommanderDashboardPlaceholderPage,
 } from '@/features/internal/pages/PlaceholderPages';
 import { InternalCaseDetailPage } from '@/features/internal/pages/InternalCaseDetailPage';
+import { DispatchRosterPage } from '@/features/internal/pages/DispatchRosterPage';
+import { DutyShiftSchedulePage } from '@/features/internal/pages/DutyShiftSchedulePage';
 import { OfficerCasesPage } from '@/features/internal/pages/OfficerCasesPage';
 import { CaseDetailPage } from '@/features/report-case/pages/CaseDetailPage';
 import { EvidenceUploadPage } from '@/features/report-case/pages/EvidenceUploadPage';
@@ -94,6 +96,22 @@ export default function App() {
         <Route
           path="/internal/dashboard"
           element={<CommanderDashboardPlaceholderPage />}
+        />
+        <Route
+          path="/internal/roster"
+          element={
+            <RequirePermission permission="unit_shift:read">
+              <DispatchRosterPage />
+            </RequirePermission>
+          }
+        />
+        <Route
+          path="/internal/schedule"
+          element={
+            <RequirePermission permission="unit_shift:modify">
+              <DutyShiftSchedulePage />
+            </RequirePermission>
+          }
         />
       </Route>
 

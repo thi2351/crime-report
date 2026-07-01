@@ -8,7 +8,8 @@ import java.util.List;
 /**
  * Factory for {@link ValidatorException} with HTTP status codes.
  * Domain error constants live in {@link AuthErrors}, {@link ReportCaseErrors},
- * {@link RoutingErrors}, {@link CrimeCategoryErrors}, and {@link EvidenceErrors}.
+ * {@link RoutingErrors}, {@link CrimeCategoryErrors}, {@link EvidenceErrors},
+ * and {@link DutyShiftErrors}.
  */
 public final class Errors {
 
