@@ -10,9 +10,11 @@ import com.crime_report.modules.dispatch.domain.DispatchAuditReason;
 import com.crime_report.modules.evidence.service.EvidenceStorageService;
 import com.crime_report.modules.reportCase.business.command.SubmitReportCaseCommand;
 import com.crime_report.modules.reportCase.business.command.SubmitReportCaseHandler;
+import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.modules.reportCase.service.UnitQueueRouter;
 import com.crime_report.testsupport.CitizenTestFixtures;
 import com.crime_report.testsupport.IntegrationTest;
+import com.crime_report.testsupport.QueuedCaseTestFixtures;
 import com.crime_report.testsupport.TestSecurityContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +24,8 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -96,6 +100,73 @@ class UrgencyIntakeRoutingIntegrationTest {
 				"SELECT COUNT(*) FROM case_dispatch_audits WHERE case_id = ?",
 				Long.class,
 				caseId)).isZero();
+	}
+
+	@Test
+	void criticalWithoutHappeningNowRoutesToWard() {
+		UUID caseId = submitCase("urgency.critical.ward", true, false, true);
+
+		var row = loadCaseRow(caseId);
+		assertThat(row.urgencyLevel()).isEqualTo("CRITICAL");
+		assertThat(row.unitId()).isEqualTo(UNIT_W7948);
+		assertThat(jdbc.queryForObject(
+				"SELECT COUNT(*) FROM case_dispatch_audits WHERE case_id = ?",
+				Long.class,
+				caseId)).isZero();
+	}
+
+	@Test
+	void legacyColumnFallbackEscalatesWhenJsonEmpty() {
+		UUID caseId = insertLegacyCriticalCaseWithHappeningNowColumnOnly();
+
+		unitQueueRouter.routeOnCitizenSubmit(caseId);
+
+		var row = loadCaseRow(caseId);
+		assertThat(row.unitId()).isEqualTo(UNIT_P12);
+
+		String reason = jdbc.queryForObject(
+				"SELECT reason FROM case_dispatch_audits WHERE case_id = ? ORDER BY created_at DESC LIMIT 1",
+				String.class,
+				caseId);
+		assertThat(reason).isEqualTo(DispatchAuditReason.URGENCY_PROVINCIAL_ESCALATION.name());
+	}
+
+	private UUID insertLegacyCriticalCaseWithHappeningNowColumnOnly() {
+		UUID caseId = UUID.randomUUID();
+		Instant now = Instant.parse("2026-06-27T08:00:00Z");
+		jdbc.update(
+				"""
+				INSERT INTO report_cases (
+				    id, case_code, category_id, description, occurred_at, reported_at,
+				    status, has_weapon, is_happening_now, has_injured_people,
+				    urgency_score, urgency_level, urgency_status, urgency_answers,
+				    province_code, ward_code, address_text,
+				    handling_unit_id, primary_officer_id, version, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				""",
+				caseId,
+				"URG-LEGACY-" + caseId.toString().substring(0, 8),
+				QueuedCaseTestFixtures.DEFAULT_CATEGORY_ID,
+				"Urgency routing test legacy fallback",
+				Timestamp.from(now),
+				Timestamp.from(now),
+				InternalCaseStatus.NEW.name(),
+				false,
+				true,
+				false,
+				85,
+				"CRITICAL",
+				"Preliminary",
+				null,
+				"12",
+				"7948",
+				"Test address",
+				null,
+				null,
+				1,
+				Timestamp.from(now),
+				Timestamp.from(now));
+		return caseId;
 	}
 
 	private UUID submitCase(String username, boolean weapon, boolean happening, boolean injured) {
