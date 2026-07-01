@@ -154,7 +154,7 @@ class AdminCategoryCrudIntegrationTest {
 		var command = new SubmitReportCaseCommand("DEACTIVATED_TEST", "Test description",
 				null, 10.0, 106.0, "12", "7948", "Test address",
 				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
-				List.of(), null);
+				List.of(), true, null);
 
 		assertThatThrownBy(() -> submitHandler.handle(command))
 				.isInstanceOf(ValidatorException.class)

@@ -73,6 +73,10 @@ public class SubmitReportCaseHandler {
 		// profile is read at decrypt time (Story 3.2), not stored on the case at submit.
 		citizenProfileService.requireContactProfile(citizen.id());
 
+		if (!command.anonymityAcknowledged()) {
+			throw Errors.badRequest(ReportCaseErrors.ANONYMITY_ACKNOWLEDGMENT_REQUIRED);
+		}
+
 		var category = categoryRepository.findByCode(command.categoryCode())
 				.filter(c -> c.isActive() && c.getDeletedAt() == null)
 				.orElseThrow(() -> Errors.badRequest(ReportCaseErrors.UNKNOWN_CRIME_CATEGORY));
@@ -109,6 +113,7 @@ public class SubmitReportCaseHandler {
 						command.latitude(),
 						reporterIdentityId,
 						1,
+						now,
 						now,
 						now));
 

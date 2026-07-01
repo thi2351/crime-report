@@ -272,6 +272,7 @@ class CancelCitizenEvidenceUploadIntegrationTest {
 						new SubmitReportCaseCommand.EvidenceFileMetadata("a.jpg", "image/jpeg", fileSize),
 						new SubmitReportCaseCommand.EvidenceFileMetadata("b.jpg", "image/jpeg", fileSize),
 						new SubmitReportCaseCommand.EvidenceFileMetadata("c.jpg", "image/jpeg", fileSize)),
+				true,
 				subjectLookupKey));
 	}
 

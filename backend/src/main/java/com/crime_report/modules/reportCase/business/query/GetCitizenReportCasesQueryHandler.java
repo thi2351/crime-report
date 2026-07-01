@@ -1,7 +1,7 @@
 package com.crime_report.modules.reportCase.business.query;
 
 import com.crime_report.modules.auth.service.CurrentUserService;
-import com.crime_report.modules.anonymity.service.SubjectLookupKeyDeriver;
+import com.crime_report.modules.anonymity.service.CitizenSubjectLookupKeyResolver;
 import com.crime_report.modules.reportCase.domain.ReportCaseWithCategoryRow;
 import com.crime_report.modules.reportCase.docEntities.repository.ReportCaseJdbcRepository;
 import com.crime_report.modules.reportCase.service.EvidenceSummaryLoader;
@@ -23,19 +23,19 @@ public class GetCitizenReportCasesQueryHandler {
 
 	private final ReportCaseJdbcRepository reportCaseRepository;
 	private final CurrentUserService currentUserService;
-	private final SubjectLookupKeyDeriver subjectLookupKeyDeriver;
+	private final CitizenSubjectLookupKeyResolver subjectLookupKeyResolver;
 	private final EvidenceSummaryLoader evidenceSummaryLoader;
 	private final ReportCaseResponseMapper responseMapper;
 
 	public GetCitizenReportCasesQueryHandler(
 			ReportCaseJdbcRepository reportCaseRepository,
 			CurrentUserService currentUserService,
-			SubjectLookupKeyDeriver subjectLookupKeyDeriver,
+			CitizenSubjectLookupKeyResolver subjectLookupKeyResolver,
 			EvidenceSummaryLoader evidenceSummaryLoader,
 			ReportCaseResponseMapper responseMapper) {
 		this.reportCaseRepository = reportCaseRepository;
 		this.currentUserService = currentUserService;
-		this.subjectLookupKeyDeriver = subjectLookupKeyDeriver;
+		this.subjectLookupKeyResolver = subjectLookupKeyResolver;
 		this.evidenceSummaryLoader = evidenceSummaryLoader;
 		this.responseMapper = responseMapper;
 	}
@@ -44,13 +44,13 @@ public class GetCitizenReportCasesQueryHandler {
 	@PreAuthorize("hasAuthority('report_case:read_own')")
 	public PageResponse<CitizenReportCaseSummaryResponse> handle(GetCitizenReportCasesQuery query) {
 		var user = currentUserService.requireCurrentUser();
-		String lookupKey = subjectLookupKeyDeriver.compute(user.id());
+		var lookupKeys = subjectLookupKeyResolver.resolveAll(user.id());
 
 		PageResponse<ReportCaseWithCategoryRow> page = Pagination.query(
 				query.pageRequest(),
-				() -> reportCaseRepository.countBySubjectLookupKey(lookupKey, query.publicStatus()),
-				(offset, limit) -> reportCaseRepository.findBySubjectLookupKey(
-						lookupKey,
+				() -> reportCaseRepository.countBySubjectLookupKeys(lookupKeys, query.publicStatus()),
+				(offset, limit) -> reportCaseRepository.findBySubjectLookupKeys(
+						lookupKeys,
 						query.publicStatus(),
 						query.sortDirection(),
 						offset,

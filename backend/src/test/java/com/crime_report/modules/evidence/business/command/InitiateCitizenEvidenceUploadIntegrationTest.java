@@ -178,6 +178,7 @@ class InitiateCitizenEvidenceUploadIntegrationTest {
 				"123 Test Street",
 				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
 				List.of(),
+				true,
 				subjectLookupKey));
 		return result.caseCode();
 	}

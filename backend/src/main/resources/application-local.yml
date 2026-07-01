@@ -31,3 +31,4 @@ app:
   anonymity:
     key-id: ${ANONYMITY_KEY_ID:dek-v1}
     dek: ${ANONYMITY_DEK}
+    subject-lookup-pepper: ${SUBJECT_LOOKUP_PEPPER}

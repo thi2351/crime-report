@@ -346,6 +346,20 @@ export function closeCase(caseId: string, body: CloseCaseRequest): Promise<void>
   });
 }
 
+export type ReporterContact = {
+  fullName: string | null;
+  phoneNumber: string | null;
+  email: string | null;
+  address: string | null;
+};
+
+export function decryptReporterIdentity(caseId: string, reason: string): Promise<ReporterContact> {
+  return apiClient<ReporterContact>(
+    `${BASE}/${encodeURIComponent(caseId)}/reporter-identity/decrypt`,
+    { method: 'POST', body: { reason } },
+  );
+}
+
 export function reopenCase(caseId: string, version: number): Promise<void> {
   return apiClient<void>(`${BASE}/${encodeURIComponent(caseId)}/reopen`, {
     method: 'POST',

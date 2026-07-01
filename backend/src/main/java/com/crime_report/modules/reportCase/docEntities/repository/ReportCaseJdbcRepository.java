@@ -69,7 +69,7 @@ public class ReportCaseJdbcRepository {
 				    urgency_score, urgency_level, urgency_status,
 				    province_code, ward_code, address_text,
 				    incident_location, reporter_identity_id, version,
-				    created_at, updated_at
+				    anonymity_acknowledged_at, created_at, updated_at
 				) VALUES (
 				    ?, ?, ?, ?,
 				    ?, ?, ?,
@@ -77,7 +77,7 @@ public class ReportCaseJdbcRepository {
 				    ?, ?, ?,
 				    ?, ?, ?,
 				    ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?, ?,
-				    ?, ?
+				    ?, ?, ?
 				)
 				""",
 				row.id(),
@@ -100,6 +100,7 @@ public class ReportCaseJdbcRepository {
 				row.latitude(),
 				row.reporterIdentityId(),
 				row.version(),
+				row.anonymityAcknowledgedAt() == null ? null : Timestamp.from(row.anonymityAcknowledgedAt()),
 				Timestamp.from(row.createdAt()),
 				Timestamp.from(row.updatedAt()));
 	}
@@ -121,7 +122,7 @@ public class ReportCaseJdbcRepository {
 				    urgency_score, urgency_level, urgency_status,
 				    province_code, ward_code, address_text,
 				    incident_location, reporter_identity_id, version,
-				    created_at, updated_at
+				    anonymity_acknowledged_at, created_at, updated_at
 				) VALUES (
 				    ?, ?, ?, ?,
 				    ?, ?, ?,
@@ -129,7 +130,7 @@ public class ReportCaseJdbcRepository {
 				    ?, ?, ?,
 				    ?, ?, ?,
 				    ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?, ?,
-				    ?, ?
+				    ?, ?, ?
 				)
 				ON CONFLICT (case_code) DO NOTHING
 				RETURNING case_code
@@ -155,6 +156,7 @@ public class ReportCaseJdbcRepository {
 				row.latitude(),
 				row.reporterIdentityId(),
 				row.version(),
+				row.anonymityAcknowledgedAt() == null ? null : Timestamp.from(row.anonymityAcknowledgedAt()),
 				Timestamp.from(row.createdAt()),
 				Timestamp.from(row.updatedAt()));
 		return codes.stream().findFirst();
@@ -198,14 +200,14 @@ public class ReportCaseJdbcRepository {
 				    urgency_score, urgency_level, urgency_status,
 				    province_code, ward_code, address_text,
 				    reporter_identity_id, version,
-				    created_at, updated_at
+				    anonymity_acknowledged_at, created_at, updated_at
 				) VALUES (
 				    ?, ?, ?, ?,
 				    ?, ?, ?,
 				    ?, ?, ?,
 				    ?, ?, ?,
 				    ?, ?, ?,
-				    ?, ?,
+				    ?, ?, ?,
 				    ?, ?
 				)
 				""",
@@ -227,6 +229,7 @@ public class ReportCaseJdbcRepository {
 				row.addressText(),
 				row.reporterIdentityId(),
 				row.version(),
+				row.anonymityAcknowledgedAt() == null ? null : Timestamp.from(row.anonymityAcknowledgedAt()),
 				Timestamp.from(row.createdAt()),
 				Timestamp.from(row.updatedAt()));
 	}
@@ -522,8 +525,8 @@ public class ReportCaseJdbcRepository {
 		return codes.stream().findFirst();
 	}
 
-	public long countBySubjectLookupKey(String subjectLookupKey, PublicCaseStatus publicStatus) {
-		CitizenListFilter filter = buildCitizenListFilter(subjectLookupKey, publicStatus);
+	public long countBySubjectLookupKeys(java.util.List<String> subjectLookupKeys, PublicCaseStatus publicStatus) {
+		CitizenListFilter filter = buildCitizenListFilter(subjectLookupKeys, publicStatus);
 		Long count = jdbc.queryForObject(
 				"SELECT COUNT(*) " + filter.fromClause() + filter.whereClause(),
 				Long.class,
@@ -532,13 +535,13 @@ public class ReportCaseJdbcRepository {
 	}
 
 	/** Citizen list: scoped by {@code subject_lookup_key} from JWT, not client input. */
-	public List<ReportCaseWithCategoryRow> findBySubjectLookupKey(
-			String subjectLookupKey,
+	public List<ReportCaseWithCategoryRow> findBySubjectLookupKeys(
+			java.util.List<String> subjectLookupKeys,
 			PublicCaseStatus publicStatus,
 			SortDirection sortDirection,
 			int offset,
 			int limit) {
-		CitizenListFilter filter = buildCitizenListFilter(subjectLookupKey, publicStatus);
+		CitizenListFilter filter = buildCitizenListFilter(subjectLookupKeys, publicStatus);
 		List<Object> params = new ArrayList<>(filter.params());
 		params.add(limit);
 		params.add(offset);
@@ -665,13 +668,19 @@ public class ReportCaseJdbcRepository {
 		where.append(')');
 	}
 
-	private static CitizenListFilter buildCitizenListFilter(String subjectLookupKey, PublicCaseStatus publicStatus) {
+	private static CitizenListFilter buildCitizenListFilter(
+			java.util.List<String> subjectLookupKeys,
+			PublicCaseStatus publicStatus) {
+		if (subjectLookupKeys == null || subjectLookupKeys.isEmpty()) {
+			throw new IllegalArgumentException("subjectLookupKeys must not be empty");
+		}
 		List<Object> params = new ArrayList<>();
-		params.add(subjectLookupKey);
+		String placeholders = String.join(", ", java.util.Collections.nCopies(subjectLookupKeys.size(), "?"));
+		params.addAll(subjectLookupKeys);
 		StringBuilder where = new StringBuilder("""
-				 WHERE ccl.subject_lookup_key = ?
+				 WHERE ccl.subject_lookup_key IN (%s)
 				   AND rc.deleted_at IS NULL
-				""");
+				""".formatted(placeholders));
 		if (publicStatus != null) {
 			List<String> internalStatuses = PublicStatusMapper.internalStatusNames(publicStatus);
 			if (!internalStatuses.isEmpty()) {
@@ -789,6 +798,7 @@ public class ReportCaseJdbcRepository {
 			double latitude,
 			UUID reporterIdentityId,
 			int version,
+			Instant anonymityAcknowledgedAt,
 			Instant createdAt,
 			Instant updatedAt) {
 	}

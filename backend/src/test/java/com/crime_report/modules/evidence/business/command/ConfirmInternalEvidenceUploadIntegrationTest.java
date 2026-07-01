@@ -274,6 +274,7 @@ class ConfirmInternalEvidenceUploadIntegrationTest {
 				"123 Test Street",
 				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
 				List.of(),
+				true,
 				lookupKey));
 
 		UUID caseId = jdbc.queryForObject(

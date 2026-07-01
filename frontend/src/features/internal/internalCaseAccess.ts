@@ -33,6 +33,10 @@ function matchesJurisdiction(provinceCode: string | null, wardCode: string | nul
   return false;
 }
 
+export function canMutateWithCaseLock(readOnlyLock: boolean): boolean {
+  return !readOnlyLock;
+}
+
 export function isPrimaryOnCase(detail: InternalCaseDetail, currentUserId: string | null): boolean {
   return Boolean(currentUserId && detail.primaryOfficerId === currentUserId);
 }

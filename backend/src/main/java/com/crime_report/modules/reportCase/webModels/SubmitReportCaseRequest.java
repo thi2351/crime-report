@@ -19,7 +19,8 @@ public record SubmitReportCaseRequest(
 		@NotBlank String wardCode,
 		String addressText,
 		@NotNull @Valid UrgencyAnswers urgencyAnswers,
-		@Valid List<EvidenceFileMetadata> evidenceFiles) {
+		@Valid List<EvidenceFileMetadata> evidenceFiles,
+		boolean anonymityAcknowledged) {
 
 	public record UrgencyAnswers(
 			boolean hasWeapon,
@@ -52,6 +53,7 @@ public record SubmitReportCaseRequest(
 				new SubmitReportCaseCommand.UrgencyAnswers(
 						urgencyAnswers.hasWeapon(), urgencyAnswers.isHappeningNow(), urgencyAnswers.hasInjuredPeople()),
 				files,
+				anonymityAcknowledged,
 				subjectLookupKey);
 	}
 }

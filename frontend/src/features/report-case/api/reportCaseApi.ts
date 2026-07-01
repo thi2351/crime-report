@@ -48,6 +48,7 @@ export type SubmitCaseRequest = {
     isHappeningNow: boolean;
     hasInjuredPeople: boolean;
   };
+  anonymityAcknowledged: boolean;
   evidenceFiles?: Array<{
     fileName: string;
     mimeType: string;

@@ -39,6 +39,7 @@ public final class DispatchRoutingTestFixtures {
 				"Test address",
 				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
 				List.of(),
+				true,
 				subjectLookupKey));
 		return result.caseId();
 	}

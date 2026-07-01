@@ -41,7 +41,7 @@ class FlywaySeedIntegrationTest {
     @Test
     void seedContainsExpectedRolesAndPermissions() {
         assertThat(roleRepository.count()).isEqualTo(6);
-        assertThat(permissionRepository.count()).isEqualTo(16);
+        assertThat(permissionRepository.count()).isEqualTo(18);
     }
 
     @Test

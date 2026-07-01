@@ -67,6 +67,7 @@ class SubmitReportCaseProfileIntegrationTest {
 				"123 Test Street",
 				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
 				List.of(),
+				true,
 				subjectLookupKey));
 
 		UUID reporterIdentityId = jdbc.queryForObject(

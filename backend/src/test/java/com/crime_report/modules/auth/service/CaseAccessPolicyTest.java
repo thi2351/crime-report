@@ -1,5 +1,6 @@
 package com.crime_report.modules.auth.service;
 
+import com.crime_report.modules.anonymity.service.CitizenSubjectLookupKeyResolver;
 import com.crime_report.modules.anonymity.service.StubSubjectLookupKeyDeriver;
 import com.crime_report.modules.auth.domain.AccountType;
 import com.crime_report.modules.auth.domain.CurrentUser;
@@ -43,7 +44,10 @@ class CaseAccessPolicyTest {
 	private CommanderStaffPolicy commanderStaffPolicy = new CommanderStaffPolicy();
 
 	@Spy
-	private StubSubjectLookupKeyDeriver subjectLookupKeyDeriver = new StubSubjectLookupKeyDeriver();
+	private StubSubjectLookupKeyDeriver stubDeriver = new StubSubjectLookupKeyDeriver();
+
+	@Spy
+	private CitizenSubjectLookupKeyResolver subjectLookupKeyResolver = new CitizenSubjectLookupKeyResolver(stubDeriver);
 
 	@InjectMocks
 	private CaseAccessPolicy caseAccessPolicy;
@@ -54,11 +58,25 @@ class CaseAccessPolicyTest {
 		UUID caseId = UUID.randomUUID();
 		var user = new CurrentUser(userId, "citizen", AccountType.CITIZEN, List.of(RoleCode.CITIZEN), List.of());
 
-		when(citizenCaseLinkRepository.existsByCaseIdAndLookupKey(caseId, "stub-subject:" + userId))
+		when(citizenCaseLinkRepository.existsByCaseIdAndAnyLookupKey(caseId, List.of("stub-subject:" + userId)))
 				.thenReturn(false);
 
 		assertThatThrownBy(() -> caseAccessPolicy.requireCaseOwner(user, caseId))
 				.isInstanceOf(ValidatorException.class);
+	}
+
+	@Test
+	void requireCaseOwnerAllowsLegacyStubLink() {
+		UUID userId = UUID.randomUUID();
+		UUID caseId = UUID.randomUUID();
+		var user = new CurrentUser(userId, "citizen", AccountType.CITIZEN, List.of(RoleCode.CITIZEN), List.of());
+
+		when(citizenCaseLinkRepository.existsByCaseIdAndAnyLookupKey(
+				caseId,
+				List.of("stub-subject:" + userId)))
+				.thenReturn(true);
+
+		assertThatCode(() -> caseAccessPolicy.requireCaseOwner(user, caseId)).doesNotThrowAnyException();
 	}
 
 	@Test

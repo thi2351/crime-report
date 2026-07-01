@@ -103,6 +103,7 @@ class ConfirmEvidenceUploadIntegrationTest {
 				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
 				List.of(new SubmitReportCaseCommand.EvidenceFileMetadata(
 						"photo.jpg", "image/jpeg", content.length)),
+				true,
 				subjectLookupKey));
 
 		String evidenceId = result.evidenceUploadUrls().get(0).friendlyEvidenceId();
@@ -154,6 +155,7 @@ class ConfirmEvidenceUploadIntegrationTest {
 				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
 				List.of(new SubmitReportCaseCommand.EvidenceFileMetadata(
 						"photo.jpg", "image/jpeg", 512)),
+				true,
 				subjectLookupKey));
 
 		String evidenceId = result.evidenceUploadUrls().get(0).friendlyEvidenceId();
@@ -192,6 +194,7 @@ class ConfirmEvidenceUploadIntegrationTest {
 				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
 				List.of(new SubmitReportCaseCommand.EvidenceFileMetadata(
 						"photo.jpg", "image/jpeg", content.length)),
+				true,
 				subjectLookupKey));
 
 		String evidenceId = result.evidenceUploadUrls().get(0).friendlyEvidenceId();
@@ -248,6 +251,7 @@ class ConfirmEvidenceUploadIntegrationTest {
 				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
 				List.of(new SubmitReportCaseCommand.EvidenceFileMetadata(
 						"photo.jpg", "image/jpeg", content.length)),
+				true,
 				ownerLookupKey));
 
 		String evidenceId = result.evidenceUploadUrls().get(0).friendlyEvidenceId();
@@ -299,6 +303,7 @@ class ConfirmEvidenceUploadIntegrationTest {
 				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
 				List.of(new SubmitReportCaseCommand.EvidenceFileMetadata(
 						"photo.jpg", "image/jpeg", content.length)),
+				true,
 				subjectLookupKey));
 
 		String evidenceId = result.evidenceUploadUrls().get(0).friendlyEvidenceId();
@@ -343,6 +348,7 @@ class ConfirmEvidenceUploadIntegrationTest {
 				"123 Test Street",
 				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
 				List.of(),
+				true,
 				subjectLookupKey));
 
 		var initiate = initiateHandler.handle(submitted.caseCode(), new InitiateEvidenceUploadRequest(
@@ -392,6 +398,7 @@ class ConfirmEvidenceUploadIntegrationTest {
 				"123 Test Street",
 				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
 				List.of(),
+				true,
 				subjectLookupKey));
 
 		var initiate = initiateHandler.handle(submitted.caseCode(), new InitiateEvidenceUploadRequest(

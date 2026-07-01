@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS report_cases (
     ward_code VARCHAR(50),
     address_text VARCHAR(1000),
     reporter_identity_id UUID,
+    anonymity_acknowledged_at TIMESTAMP,
     handling_unit_id UUID,
     primary_officer_id UUID,
     receiving_unit_id UUID,

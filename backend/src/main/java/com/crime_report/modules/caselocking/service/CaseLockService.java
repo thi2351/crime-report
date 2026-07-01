@@ -1,7 +1,9 @@
 package com.crime_report.modules.caselocking.service;
 
 import com.crime_report.modules.caselocking.business.command.AcquireCaseLockResult;
+import com.crime_report.modules.caselocking.domain.CaseLockStatus;
 
+import java.util.Optional;
 import java.util.UUID;
 
 public interface CaseLockService {
@@ -11,4 +13,6 @@ public interface CaseLockService {
 	void heartbeat(UUID caseId, UUID officerId, String lockToken);
 
 	void release(UUID caseId, UUID officerId, String lockToken);
+
+	Optional<CaseLockStatus> getStatus(UUID caseId);
 }

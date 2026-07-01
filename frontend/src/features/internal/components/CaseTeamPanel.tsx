@@ -52,12 +52,14 @@ export function CaseTeamPanel({
   caseId,
   detail,
   onUpdated,
+  mutationsDisabled = false,
 }: {
   caseId: string;
   detail: InternalCaseDetail;
   onUpdated: () => void;
+  mutationsDisabled?: boolean;
 }) {
-  const manageable = canManageCaseTeam(detail);
+  const manageable = canManageCaseTeam(detail) && !mutationsDisabled;
   const staff = detail.caseStaff ?? [];
   const supporting = staff.filter((m) => m.assignmentRole === 'SUPPORTING');
   const primary = staff.find((m) => m.assignmentRole === 'PRIMARY');

@@ -116,6 +116,7 @@ class AesGcmEncryptionIntegrationTest {
 				"456 AES Test Street",
 				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
 				List.of(),
+				true,
 				subjectLookupKey));
 
 		UUID reporterIdentityId = jdbc.queryForObject(

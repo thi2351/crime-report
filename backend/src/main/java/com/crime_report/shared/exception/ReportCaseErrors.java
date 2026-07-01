@@ -138,6 +138,10 @@ public final class ReportCaseErrors {
 	public static final ErrorItem MARK_SPAM_WHILE_ROUTING_PENDING =
 			new ErrorItem("toStatus", "routing_pending", "Cannot mark case as spam while a transfer is pending.");
 
+	public static final ErrorItem ANONYMITY_ACKNOWLEDGMENT_REQUIRED =
+			new ErrorItem("anonymityAcknowledged", "required",
+					"Anonymity acknowledgment is required before submitting a report.");
+
 	private ReportCaseErrors() {
 	}
 }

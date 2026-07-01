@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, MapPin, Paperclip, ExternalLink, Upload, Loader2, AlertCircle } from 'lucide-react';
 import { getAccessTokenSubject as getUserIdFromJwt } from '@/features/auth/jwtUtils';
+import { getStoredUser } from '@/features/auth/authStorage';
 import { getInternalCaseDetail, type InternalCaseDetail, type InternalEvidenceItem } from '@/features/internal/api/internalCaseApi';
 import {
   canUploadEvidence,
@@ -11,16 +12,19 @@ import {
   canReopenCase,
 } from '@/features/internal/internalCaseAccess';
 import { CaseClaimBanner } from '@/features/internal/components/CaseClaimBanner';
+import { CaseLockBanner } from '@/features/internal/components/CaseLockBanner';
 import { CloseCaseDialog } from '@/features/internal/components/CloseCaseDialog';
 import { ReopenCaseDialog } from '@/features/internal/components/ReopenCaseDialog';
 import { SpamCloseDialog } from '@/features/internal/components/SpamCloseDialog';
 import { CaseDetailHeader } from '@/features/internal/components/CaseDetailHeader';
 import { CaseHistoryTab } from '@/features/internal/components/CaseHistoryTab';
 import { CaseNotesPanel } from '@/features/internal/components/CaseNotesPanel';
+import { ReporterIdentityDecryptPanel } from '@/features/internal/components/ReporterIdentityDecryptPanel';
 import { CaseTeamPanel } from '@/features/internal/components/CaseTeamPanel';
 import { CaseTransferTab } from '@/features/internal/components/CaseTransferTab';
 import { NoteVersionHistoryDialog } from '@/features/internal/components/NoteVersionHistoryDialog';
 import { useMyDutyShift } from '@/features/internal/hooks/useMyDutyShift';
+import { useCaseLock } from '@/features/internal/hooks/useCaseLock';
 import { initiateInternalEvidenceUpload, uploadInternalEvidenceContent } from '@/features/internal/api/internalEvidenceApi';
 import { fetchEvidenceBlob } from '@/features/evidence/api/evidenceApi';
 import { resolveLocationLabels } from '@/features/report-case/api/locationApi';
@@ -247,7 +251,9 @@ export function InternalCaseDetailPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const currentUserId = getUserIdFromJwt();
+  const isAdmin = getStoredUser()?.roles?.includes('ADMIN') ?? false;
   const { duty, loading: dutyLoading } = useMyDutyShift();
+  const caseLock = useCaseLock(caseId, currentUserId);
   const [detail, setDetail] = useState<InternalCaseDetail | null>(null);
   const [locationLabel, setLocationLabel] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -345,10 +351,10 @@ export function InternalCaseDetailPage() {
     );
   }
 
-  const canAccessTransfer = canAccessTransferTab(detail, currentUserId);
-  const showResolveClose = canResolveCloseCase(detail, currentUserId);
-  const showSpamClose = canSpamCloseCase(detail, currentUserId);
-  const showReopen = canReopenCase(detail, currentUserId);
+  const canAccessTransfer = canAccessTransferTab(detail, currentUserId) && !caseLock.readOnlyLock;
+  const showResolveClose = canResolveCloseCase(detail, currentUserId) && !caseLock.readOnlyLock;
+  const showSpamClose = canSpamCloseCase(detail, currentUserId) && !caseLock.readOnlyLock;
+  const showReopen = canReopenCase(detail, currentUserId) && !caseLock.readOnlyLock;
 
   return (
     <div className="mx-auto max-w-[900px] px-6 py-6 pb-20">
@@ -362,6 +368,10 @@ export function InternalCaseDetailPage() {
       </button>
 
       <CaseDetailHeader detail={detail} duty={duty} dutyLoading={dutyLoading} />
+
+      {caseLock.readOnlyLock && (
+        <CaseLockBanner lockedByOfficerName={caseLock.lockedByOfficerName} />
+      )}
 
       {(showResolveClose || showSpamClose || showReopen) && caseId && (
         <div className="mb-4 flex flex-wrap gap-2">
@@ -402,6 +412,7 @@ export function InternalCaseDetailPage() {
             detail={detail}
             duty={duty}
             dutyLoading={dutyLoading}
+            mutationsDisabled={caseLock.readOnlyLock}
             onClaimed={(updated) => setDetail(updated)}
           />
         </div>
@@ -535,6 +546,7 @@ export function InternalCaseDetailPage() {
             </div>
 
             <div className="flex flex-col gap-3">
+              {caseId && isAdmin && <ReporterIdentityDecryptPanel caseId={caseId} />}
               {caseId && detail && (
                 <CaseNotesPanel
                   caseId={caseId}
@@ -548,6 +560,7 @@ export function InternalCaseDetailPage() {
                 <CaseTeamPanel
                   caseId={caseId}
                   detail={detail}
+                  mutationsDisabled={caseLock.readOnlyLock}
                   onUpdated={() => void loadDetail(caseId)}
                 />
               )}

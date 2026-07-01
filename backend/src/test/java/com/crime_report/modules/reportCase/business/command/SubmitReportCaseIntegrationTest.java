@@ -122,6 +122,7 @@ class SubmitReportCaseIntegrationTest {
 				"123 Test Street",
 				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
 				List.of(),
+				true,
 				subjectLookupKey));
 
 		assertThat(result.caseCode()).matches("CASE-\\d{4}-[0-9A-Z]{8}");
@@ -139,6 +140,7 @@ class SubmitReportCaseIntegrationTest {
 				"123 Test Street",
 				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
 				List.of(),
+				true,
 				subjectLookupKey));
 		assertThat(secondResult.caseCode()).matches("CASE-\\d{4}-[0-9A-Z]{8}");
 		assertThat(secondResult.caseCode()).isNotEqualTo(result.caseCode());
@@ -154,6 +156,11 @@ class SubmitReportCaseIntegrationTest {
 		UUID reporterIdentityId = jdbc.queryForObject(
 				"SELECT reporter_identity_id FROM report_cases WHERE id = ?", UUID.class, result.caseId());
 		assertThat(reporterIdentityId).isNotNull();
+
+		java.sql.Timestamp acknowledgedAt = jdbc.queryForObject(
+				"SELECT anonymity_acknowledged_at FROM report_cases WHERE id = ?",
+				java.sql.Timestamp.class, result.caseId());
+		assertThat(acknowledgedAt).isNotNull();
 
 		// DB: citizen_case_links row binds the submitting citizen to the new case
 		Integer linkCount = jdbc.queryForObject(
@@ -184,6 +191,30 @@ class SubmitReportCaseIntegrationTest {
 	}
 
 	@Test
+	void submitWithoutAnonymityAcknowledgment_throwsRequired() {
+		registerAndAuthenticate("submit.noanon", "submit.noanon@test.local");
+		int caseCountBefore = countReportCases();
+
+		assertThatThrownBy(() -> submitHandler.handle(new SubmitReportCaseCommand(
+				"SOCIAL_ORDER",
+				"Test",
+				null,
+				10.77,
+				106.69,
+				"12",
+				"7948",
+				"Test Street",
+				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				List.of(),
+				false,
+				"fake-key")))
+				.isInstanceOf(ValidatorException.class)
+				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
+						.contains(ReportCaseErrors.ANONYMITY_ACKNOWLEDGMENT_REQUIRED));
+		assertThat(countReportCases()).isEqualTo(caseCountBefore);
+	}
+
+	@Test
 	void submitWithUnknownWardCode_throwsUnknownWardCode() {
 		registerAndAuthenticate("submit.badward", "submit.badward@test.local");
 		int caseCountBefore = countReportCases();
@@ -199,6 +230,7 @@ class SubmitReportCaseIntegrationTest {
 				"Test Street",
 				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
 				List.of(),
+				true,
 				"fake-key")))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
@@ -222,6 +254,7 @@ class SubmitReportCaseIntegrationTest {
 				"Test Street",
 				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
 				List.of(),
+				true,
 				"fake-key")))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
@@ -254,6 +287,7 @@ class SubmitReportCaseIntegrationTest {
 				"123 Test Street",
 				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
 				List.of(new SubmitReportCaseCommand.EvidenceFileMetadata("photo.jpg", "image/jpeg", 102400L)),
+				true,
 				subjectLookupKey));
 
 		assertThat(result.evidenceUploadUrls()).hasSize(1);
@@ -298,6 +332,7 @@ class SubmitReportCaseIntegrationTest {
 						new SubmitReportCaseCommand.EvidenceFileMetadata("a.jpg", "image/jpeg", 1024),
 						new SubmitReportCaseCommand.EvidenceFileMetadata("b.mp4", "video/mp4", 2048),
 						new SubmitReportCaseCommand.EvidenceFileMetadata("c.pdf", "application/pdf", 4096)),
+				true,
 				subjectLookupKey));
 
 		assertThat(result.evidenceUploadUrls()).hasSize(3);
@@ -337,6 +372,7 @@ class SubmitReportCaseIntegrationTest {
 				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
 				List.of(new SubmitReportCaseCommand.EvidenceFileMetadata(
 						"huge.mp4", "video/mp4", 110_000_000L)),
+				true,
 				subjectLookupKey)))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
@@ -368,6 +404,7 @@ class SubmitReportCaseIntegrationTest {
 				"123 Test Street",
 				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
 				List.of(),
+				true,
 				"fake-lookup-key")))
 				.isInstanceOf(AuthenticationException.class);
 		assertThat(countReportCases()).isEqualTo(caseCountBefore);
@@ -432,6 +469,23 @@ class SubmitReportCaseIntegrationTest {
 	// ---------------------------------------------------------------------------
 
 	@Test
+	void submitWithoutAnonymityAcknowledgment_viaHttp_returns400() throws Exception {
+		int caseCountBefore = countReportCases();
+		var registered = registerHandler.handle(CitizenTestFixtures.registerCommand(
+				"submit.http.noanon", "submit.http.noanon@test.local"));
+
+		mockMvc.perform(post("/api/citizen/report-cases")
+						.header("Authorization", "Bearer " + registered.accessToken())
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(validSubmitJson().replace("\"anonymityAcknowledged\": true", "\"anonymityAcknowledged\": false")))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors[0].field").value("anonymityAcknowledged"))
+				.andExpect(jsonPath("$.errors[0].code").value("required"));
+
+		assertThat(countReportCases()).isEqualTo(caseCountBefore);
+	}
+
+	@Test
 	void submitWithBlankCategoryCode_viaHttp_returns400WithoutCreatingCase() throws Exception {
 		int caseCountBefore = countReportCases();
 		var registered = registerHandler.handle(CitizenTestFixtures.registerCommand(
@@ -453,7 +507,8 @@ class SubmitReportCaseIntegrationTest {
 								    "hasWeapon": false,
 								    "isHappeningNow": false,
 								    "hasInjuredPeople": false
-								  }
+								  },
+								  "anonymityAcknowledged": true
 								}
 								"""))
 				.andExpect(status().isBadRequest())
@@ -502,7 +557,8 @@ class SubmitReportCaseIntegrationTest {
 								    "hasWeapon": false,
 								    "isHappeningNow": false,
 								    "hasInjuredPeople": false
-								  }
+								  },
+								  "anonymityAcknowledged": true
 								}
 								"""))
 				.andExpect(status().isBadRequest())
@@ -528,7 +584,8 @@ class SubmitReportCaseIntegrationTest {
 								  "longitude": 106.69,
 								  "provinceCode": "12",
 								  "wardCode": "7948",
-								  "addressText": "123 Test Street"
+								  "addressText": "123 Test Street",
+								  "anonymityAcknowledged": true
 								}
 								"""))
 				.andExpect(status().isBadRequest())
@@ -593,6 +650,7 @@ class SubmitReportCaseIntegrationTest {
 				"Test Street",
 				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
 				List.of(),
+				true,
 				"fake-key")))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
@@ -631,6 +689,7 @@ class SubmitReportCaseIntegrationTest {
 				"Test Street",
 				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
 				List.of(),
+				true,
 				"fake-key")))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
@@ -666,6 +725,7 @@ class SubmitReportCaseIntegrationTest {
 				"Test Street",
 				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
 				List.of(),
+				true,
 				"fake-key")))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
@@ -700,6 +760,7 @@ class SubmitReportCaseIntegrationTest {
 				"Test Street",
 				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
 				List.of(),
+				true,
 				subjectLookupKey)))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
@@ -743,7 +804,8 @@ class SubmitReportCaseIntegrationTest {
 				    "isHappeningNow": false,
 				    "hasInjuredPeople": false
 				  },
-				  "evidenceFiles": []
+				  "evidenceFiles": [],
+				  "anonymityAcknowledged": true
 				}
 				""";
 	}
@@ -769,7 +831,8 @@ class SubmitReportCaseIntegrationTest {
 				      "mimeType": "image/jpeg",
 				      "fileSize": 102400
 				    }
-				  ]
+				  ],
+				  "anonymityAcknowledged": true
 				}
 				""";
 	}

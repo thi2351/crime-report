@@ -185,6 +185,8 @@ export function ReportWizardPage() {
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [serverErrors, setServerErrors] = useState<Partial<FormErrors>>({});
+  const [anonymityAcknowledged, setAnonymityAcknowledged] = useState(false);
+  const [anonymityError, setAnonymityError] = useState<string | null>(null);
   const [submitResult, setSubmitResult] = useState<SubmitCaseResult | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -373,6 +375,12 @@ export function ReportWizardPage() {
       return;
     }
 
+    if (!anonymityAcknowledged) {
+      setAnonymityError('Vui lòng xác nhận bạn đã đọc và đồng ý với cam kết bảo mật danh tính.');
+      return;
+    }
+    setAnonymityError(null);
+
     setSubmitting(true);
     setSubmitError(null);
     setServerErrors({});
@@ -399,6 +407,7 @@ export function ReportWizardPage() {
           mimeType: f.type || 'application/octet-stream',
           fileSize: f.size,
         })),
+        anonymityAcknowledged: true,
       };
 
       const result = await submitCase(body);
@@ -866,6 +875,31 @@ export function ReportWizardPage() {
               </div>
             )}
           </dl>
+
+          <div className="mt-4 rounded-md border border-border bg-canvas/60 p-4">
+            <p className="text-sm leading-relaxed text-foreground/90">
+              Thông tin danh tính của bạn được mã hóa và bảo vệ. Cán bộ xử lý vụ việc chỉ thấy nội dung
+              báo cáo, địa điểm và bằng chứng — không mặc định hiển thị họ tên hay số điện thoại của
+              người tố giác.
+            </p>
+            <label className="mt-3 flex cursor-pointer items-start gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={anonymityAcknowledged}
+                onChange={(e) => {
+                  setAnonymityAcknowledged(e.target.checked);
+                  if (e.target.checked) setAnonymityError(null);
+                }}
+                className="mt-0.5 h-4 w-4 rounded border-border"
+              />
+              <span>
+                Tôi đã đọc và hiểu cách hệ thống bảo vệ danh tính người tố giác khi gửi báo cáo này.
+              </span>
+            </label>
+            {anonymityError && (
+              <p className="mt-2 text-xs text-destructive">{anonymityError}</p>
+            )}
+          </div>
         </WizardDividerSection>
       </div>
 

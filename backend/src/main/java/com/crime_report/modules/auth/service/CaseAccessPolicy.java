@@ -7,7 +7,7 @@ import java.util.UUID;
 
 import org.springframework.stereotype.Component;
 
-import com.crime_report.modules.anonymity.service.SubjectLookupKeyDeriver;
+import com.crime_report.modules.anonymity.service.CitizenSubjectLookupKeyResolver;
 import com.crime_report.modules.auth.domain.CurrentUser;
 import com.crime_report.modules.auth.domain.RoleCode;
 import com.crime_report.modules.reportCase.docEntities.repository.CaseAssignmentJdbcRepository;
@@ -21,7 +21,7 @@ import com.crime_report.shared.exception.Errors;
 public class CaseAccessPolicy {
 
 	private final CitizenCaseLinkJdbcRepository citizenCaseLinkRepository;
-	private final SubjectLookupKeyDeriver subjectLookupKeyDeriver;
+	private final CitizenSubjectLookupKeyResolver subjectLookupKeyResolver;
 	private final CaseRoutingRequestJdbcRepository routingRequestRepository;
 	private final CaseRoutingPolicy routingPolicy;
 	private final CaseAssignmentJdbcRepository caseAssignmentRepository;
@@ -29,13 +29,13 @@ public class CaseAccessPolicy {
 
 	public CaseAccessPolicy(
 			CitizenCaseLinkJdbcRepository citizenCaseLinkRepository,
-			SubjectLookupKeyDeriver subjectLookupKeyDeriver,
+			CitizenSubjectLookupKeyResolver subjectLookupKeyResolver,
 			CaseRoutingRequestJdbcRepository routingRequestRepository,
 			CaseRoutingPolicy routingPolicy,
 			CaseAssignmentJdbcRepository caseAssignmentRepository,
 			CommanderStaffPolicy commanderStaffPolicy) {
 		this.citizenCaseLinkRepository = citizenCaseLinkRepository;
-		this.subjectLookupKeyDeriver = subjectLookupKeyDeriver;
+		this.subjectLookupKeyResolver = subjectLookupKeyResolver;
 		this.routingRequestRepository = routingRequestRepository;
 		this.routingPolicy = routingPolicy;
 		this.caseAssignmentRepository = caseAssignmentRepository;
@@ -46,8 +46,8 @@ public class CaseAccessPolicy {
 		if (!user.hasRole(RoleCode.CITIZEN)) {
 			throw Errors.notFound(ReportCaseErrors.REPORT_CASE_NOT_FOUND);
 		}
-		String lookupKey = subjectLookupKeyDeriver.compute(user.id());
-		if (!citizenCaseLinkRepository.existsByCaseIdAndLookupKey(caseId, lookupKey)) {
+		var lookupKeys = subjectLookupKeyResolver.resolveAll(user.id());
+		if (!citizenCaseLinkRepository.existsByCaseIdAndAnyLookupKey(caseId, lookupKeys)) {
 			throw Errors.notFound(ReportCaseErrors.REPORT_CASE_NOT_FOUND);
 		}
 	}

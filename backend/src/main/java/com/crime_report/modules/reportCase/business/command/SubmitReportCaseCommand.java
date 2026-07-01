@@ -14,6 +14,7 @@ public record SubmitReportCaseCommand(
 		String addressText,
 		UrgencyAnswers urgencyAnswers,
 		List<EvidenceFileMetadata> evidenceFiles,
+		boolean anonymityAcknowledged,
 		String subjectLookupKey) {
 
 	public record UrgencyAnswers(boolean hasWeapon, boolean isHappeningNow, boolean hasInjuredPeople) {

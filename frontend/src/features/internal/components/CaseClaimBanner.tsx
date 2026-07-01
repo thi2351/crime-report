@@ -48,15 +48,17 @@ export function CaseClaimBanner({
   duty,
   dutyLoading,
   onClaimed,
+  mutationsDisabled = false,
 }: {
   caseId: string;
   detail: InternalCaseDetail;
   duty: DutyShiftMe | null;
   dutyLoading: boolean;
   onClaimed: (updated: InternalCaseDetail) => void;
+  mutationsDisabled?: boolean;
 }) {
   const [claiming, setClaiming] = useState(false);
-  const mayClaim = canClaimCase(detail);
+  const mayClaim = canClaimCase(detail) && !mutationsDisabled;
   const dutyReady = onDutyForCaseDetail(duty, detail);
   const isInvestigationClaim = detail.status === 'TRANSFERRED_TO_INVESTIGATION';
   const claimCopy = isInvestigationClaim

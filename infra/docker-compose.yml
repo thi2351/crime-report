@@ -17,6 +17,7 @@ services:
       SPRING_DATA_REDIS_HOST: redis
       JWT_SECRET: ${JWT_SECRET:?set in infra/.env}
       ANONYMITY_DEK: ${ANONYMITY_DEK:?set in infra/.env}
+      SUBJECT_LOOKUP_PEPPER: ${SUBJECT_LOOKUP_PEPPER:?set in infra/.env}
     volumes:
       - evidence_data:/data/evidence
     depends_on:
@@ -40,6 +41,7 @@ services:
       SPRING_DATA_REDIS_HOST: redis
       JWT_SECRET: ${JWT_SECRET:?set in infra/.env}
       ANONYMITY_DEK: ${ANONYMITY_DEK:?set in infra/.env}
+      SUBJECT_LOOKUP_PEPPER: ${SUBJECT_LOOKUP_PEPPER:?set in infra/.env}
     volumes:
       - evidence_data:/data/evidence
     depends_on:

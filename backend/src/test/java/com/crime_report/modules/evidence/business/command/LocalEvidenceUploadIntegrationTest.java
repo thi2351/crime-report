@@ -91,6 +91,7 @@ class LocalEvidenceUploadIntegrationTest {
 				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
 				List.of(new SubmitReportCaseCommand.EvidenceFileMetadata(
 						"photo.jpg", "image/jpeg", content.length)),
+				true,
 				subjectLookupKey));
 
 		assertThat(result.evidenceUploadUrls()).hasSize(1);
@@ -138,6 +139,7 @@ class LocalEvidenceUploadIntegrationTest {
 				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
 				List.of(new SubmitReportCaseCommand.EvidenceFileMetadata(
 						"photo.jpg", "image/jpeg", content.length)),
+				true,
 				subjectLookupKey));
 
 		String friendlyEvidenceId = result.evidenceUploadUrls().get(0).friendlyEvidenceId();

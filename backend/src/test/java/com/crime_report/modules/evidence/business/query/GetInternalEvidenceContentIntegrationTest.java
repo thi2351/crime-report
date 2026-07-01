@@ -146,6 +146,7 @@ class GetInternalEvidenceContentIntegrationTest {
 				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
 				List.of(new SubmitReportCaseCommand.EvidenceFileMetadata(
 						"photo.jpg", "image/jpeg", content.length)),
+				true,
 				subjectLookupKey));
 
 		String evidenceId = result.evidenceUploadUrls().get(0).friendlyEvidenceId();
@@ -181,6 +182,7 @@ class GetInternalEvidenceContentIntegrationTest {
 				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
 				List.of(new SubmitReportCaseCommand.EvidenceFileMetadata(
 						"photo.jpg", "image/jpeg", content.length)),
+				true,
 				subjectLookupKey));
 
 		String evidenceId = result.evidenceUploadUrls().get(0).friendlyEvidenceId();
