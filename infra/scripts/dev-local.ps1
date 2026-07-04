@@ -1,4 +1,4 @@
-# Local dev: Docker = postgres + redis only; backend + worker + frontend on host.
+# Local dev: Docker = postgres + redis only; backend + frontend on host.
 # Evidence: APP_EVIDENCE_STORAGE_* from infra/.env (AWS S3 or local disk).
 #
 # Usage (from repo root):
@@ -164,19 +164,6 @@ Write-Host 'Evidence → $evidenceHint' -ForegroundColor Green
 .\mvnw spring-boot:run '-Dspring-boot.run.profiles=local'
 "@
 
-$workerCmd = @"
-Set-Location '$backendDir'
-$loadEnvBlock
-`$env:SPRING_DATASOURCE_URL = 'jdbc:postgresql://localhost:5432/report_case_db'
-`$env:SPRING_DATASOURCE_USERNAME = 'app'
-`$env:SPRING_DATASOURCE_PASSWORD = '$dbPass'
-`$env:SPRING_DATA_REDIS_HOST = 'localhost'
-`$env:JWT_SECRET = '$jwt'
-`$env:ANONYMITY_DEK = '$dek'
-Write-Host 'Worker → DISPATCH_CASE jobs (Redis queue, no HTTP port)' -ForegroundColor Green
-.\mvnw spring-boot:run '-Dspring-boot.run.profiles=local,worker'
-"@
-
 $frontendCmd = @"
 Set-Location '$frontendDir'
 Write-Host 'Frontend → http://localhost:3000' -ForegroundColor Green
@@ -196,17 +183,15 @@ function Test-TcpPort([string]$HostName, [int]$Port) {
 }
 
 Write-Host ""
-Write-Host "Opening backend and worker in new terminals..." -ForegroundColor Cyan
+Write-Host "Opening backend in a new terminal..." -ForegroundColor Cyan
 
 if (Test-TcpPort "127.0.0.1" 8080) {
     Write-Host "Port 8080 already in use — stop docker backend first:" -ForegroundColor Red
-    Write-Host "  cd infra; docker compose stop backend-api worker frontend" -ForegroundColor Yellow
+    Write-Host "  cd infra; docker compose stop backend-api frontend" -ForegroundColor Yellow
     exit 1
 }
 
 Start-Process pwsh -ArgumentList "-NoExit", "-Command", $backendCmd
-Start-Sleep -Seconds 2
-Start-Process pwsh -ArgumentList "-NoExit", "-Command", $workerCmd
 
 Write-Host "Waiting for backend on 127.0.0.1:8080 (first boot ~20-40s)..." -ForegroundColor DarkGray
 $backendReady = $false
@@ -224,14 +209,13 @@ if (-not $backendReady) {
 Start-Process pwsh -ArgumentList "-NoExit", "-Command", $frontendCmd
 
 Write-Host ""
-Write-Host "=== dev-local.ps1 opened 3 terminals ===" -ForegroundColor Cyan
+Write-Host "=== dev-local.ps1 opened 2 terminals ===" -ForegroundColor Cyan
 Write-Host "  1) Backend  (wait for Started CrimeReportApplication)" -ForegroundColor White
-Write-Host "  2) Worker   (auto-gán cán bộ sau khi dân báo cáo)" -ForegroundColor White
-Write-Host "  3) Frontend http://localhost:3000" -ForegroundColor White
+Write-Host "  2) Frontend http://localhost:3000" -ForegroundColor White
 Write-Host ""
 Write-Host "Infra:   postgres :5432, redis :6379 (Docker, -p crime-report)" -ForegroundColor Green
 Write-Host "API:     http://localhost:8080  (~20s first boot)" -ForegroundColor Green
-Write-Host "Worker:  auto-dispatch after citizen submit (profile local,worker)" -ForegroundColor Green
+Write-Host "Dispatch: sync unit-queue routing after citizen submit" -ForegroundColor Green
 Write-Host "UI:      http://localhost:3000" -ForegroundColor Green
 Write-Host "Evidence: $evidenceHint" -ForegroundColor Green
 Write-Host ""

@@ -3,8 +3,6 @@
 #
 #   cp .env.prod.example .env.prod   # fill in values
 #   docker compose -f docker-compose.prod.example.yml up --build
-#
-# Worker must use the same prod image and storage settings as the API.
 
 services:
   backend-api:
@@ -14,18 +12,6 @@ services:
     image: crime-report-backend:prod
     ports:
       - "8080:8080"
-    env_file:
-      - .env.prod
-    depends_on:
-      - postgres
-      - redis
-
-  worker:
-    build:
-      context: ../backend
-      dockerfile: Dockerfile.prod
-    image: crime-report-backend:prod
-    command: ["java", "-XX:+UseContainerSupport", "-jar", "app.jar", "--spring.profiles.active=prod,worker"]
     env_file:
       - .env.prod
     depends_on:

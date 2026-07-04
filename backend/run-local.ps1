@@ -2,8 +2,7 @@
 # Evidence storage: reads APP_EVIDENCE_STORAGE_* from infra/.env (S3 or local).
 #
 # Requires Postgres + Redis — e.g. `cd infra; docker compose up -d postgres redis`
-# Dispatch routes to unit queue in-process after submit; worker JVM is optional for DISPATCH_CASE
-# Worker profile is optional for local API-only runs.
+# Dispatch routes to unit queue in-process after submit (no separate worker JVM).
 # Run frontend separately: `cd frontend; npm run dev` (Vite proxies /api → :8080)
 $ErrorActionPreference = "Stop"
 
@@ -91,7 +90,7 @@ function Test-TcpPort([string]$HostName, [int]$Port) {
 if (Test-TcpPort "127.0.0.1" 8080) {
     Write-Host ""
     Write-Host "Port 8080 is already in use." -ForegroundColor Red
-    Write-Host "  cd infra; docker compose stop backend-api worker frontend" -ForegroundColor Yellow
+    Write-Host "  cd infra; docker compose stop backend-api frontend" -ForegroundColor Yellow
     exit 1
 }
 

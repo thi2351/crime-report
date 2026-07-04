@@ -12,7 +12,6 @@ Each feature module under `com.crime_report.modules.{name}/`:
 ├── business/
 │   ├── command/             # Write side: *Command, *Handler
 │   └── query/               # Read side: *QueryHandler
-├── job/                     # Background workers (@Profile worker) — optional
 └── service/                 # Module infra (EvidenceStorageService, upload orchestrator) — optional
 ```
 

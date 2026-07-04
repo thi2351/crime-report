@@ -1,0 +1,51 @@
+{
+  "uid": "ffqt9q8wsc1s0c",
+  "title": "crime-report-number",
+  "tags": ["crime-report"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "30s",
+  "templating": {
+    "list": [
+      {
+        "name": "provinceId",
+        "type": "textbox",
+        "query": "",
+        "current": { "text": "", "value": "" },
+        "hide": 2
+      },
+      {
+        "name": "wardId",
+        "type": "textbox",
+        "query": "",
+        "current": { "text": "", "value": "" },
+        "hide": 2
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Total report cases (scoped)",
+      "type": "stat",
+      "gridPos": { "h": 4, "w": 8, "x": 0, "y": 0 },
+      "datasource": { "type": "postgres", "uid": "crime-report-pg" },
+      "targets": [
+        {
+          "refId": "A",
+          "format": "table",
+          "rawSql": "SELECT COUNT(*)::bigint AS value FROM report_cases rc WHERE ($provinceId = '' OR rc.province_code = $provinceId) AND ($wardId = '' OR rc.ward_code = $wardId)",
+          "datasource": { "type": "postgres", "uid": "crime-report-pg" }
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "palette-classic" }
+        },
+        "overrides": []
+      }
+    }
+  ],
+  "time": { "from": "now-30d", "to": "now" }
+}

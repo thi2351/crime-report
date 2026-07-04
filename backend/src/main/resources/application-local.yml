@@ -32,3 +32,8 @@ app:
     key-id: ${ANONYMITY_KEY_ID:dek-v1}
     dek: ${ANONYMITY_DEK}
     subject-lookup-pepper: ${SUBJECT_LOOKUP_PEPPER}
+  grafana:
+    internal-url: ${GRAFANA_INTERNAL_URL:http://localhost:3001}
+    public-proxy-base-path: /api/internal/dashboard/grafana
+    dashboard-uid: ffqt9q8wsc1s0c
+    dashboard-slug: crime-report-number

@@ -6,9 +6,7 @@ import { AdminCategoriesPage } from '@/features/admin/pages/AdminCategoriesPage'
 import { AdminUrgencyCriteriaPage } from '@/features/admin/pages/AdminUrgencyCriteriaPage';
 import { AdminUrgencyScoringPage } from '@/features/admin/pages/AdminUrgencyScoringPage';
 import { CitizenHomePage } from '@/features/home/pages/CitizenHomePage';
-import {
-  CommanderDashboardPlaceholderPage,
-} from '@/features/internal/pages/PlaceholderPages';
+import { CommanderDashboardPage } from '@/features/internal/pages/CommanderDashboardPage';
 import { InternalCaseDetailPage } from '@/features/internal/pages/InternalCaseDetailPage';
 import { DispatchRosterPage } from '@/features/internal/pages/DispatchRosterPage';
 import { DutyShiftSchedulePage } from '@/features/internal/pages/DutyShiftSchedulePage';
@@ -95,10 +93,7 @@ export default function App() {
             </RequirePermission>
           }
         />
-        <Route
-          path="/internal/dashboard"
-          element={<CommanderDashboardPlaceholderPage />}
-        />
+        <Route path="/internal/dashboard" element={<CommanderDashboardPage />} />
         <Route
           path="/internal/roster"
           element={

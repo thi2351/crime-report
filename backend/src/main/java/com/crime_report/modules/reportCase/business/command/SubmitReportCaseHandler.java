@@ -140,7 +140,7 @@ public class SubmitReportCaseHandler {
 						.toList();
 
 		var publicStatus = PublicStatusMapper.toPublic(InternalCaseStatus.NEW);
-		postSubmitDispatchEnqueuer.enqueueAfterCommit(caseId);
+		postSubmitDispatchEnqueuer.dispatchAfterCommit(caseId);
 		return new SubmitReportCaseResult(
 				caseId,
 				caseCode,

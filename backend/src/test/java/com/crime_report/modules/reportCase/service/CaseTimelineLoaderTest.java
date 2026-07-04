@@ -275,6 +275,7 @@ class CaseTimelineLoaderTest {
 				null,
 				null,
 				null,
+				null,
 				1,
 				reportedAt);
 	}

@@ -6,7 +6,7 @@
 
 On the police side, the system manages the **full internal lifecycle** of each case: intake, verification, assignment to units and officers, investigation handoff, and resolution. It scores urgency from **admin-configurable rules** (category base score + citizen criterion weights), routes urgent ongoing cases to provincial duty desks when appropriate, routes other cases by geography (PostGIS), protects reporter identity through encryption, and keeps an audit trail of status changes.
 
-The app is built as a modular monolith: a React web frontend and a Spring Boot API backed by PostgreSQL, with async jobs for dispatch, evidence reconciliation, and dashboard updates.
+The app is built as a modular monolith: a React web frontend and a Spring Boot API backed by PostgreSQL. Citizen submit triggers **synchronous** unit-queue dispatch in the API; background jobs (evidence reconciliation, dashboard refresh, urgency re-score) are deferred to future stories.
 
 ---
 
@@ -20,7 +20,7 @@ The app is built as a modular monolith: a React web frontend and a Spring Boot A
 | **Dispatcher** | `DISPATCHER` | Run assignment logic—match cases to on-duty officers/units using the dispatch matrix and ward geography. |
 | **Commander** | `COMMANDER` | Oversight across the force: dashboards, heatmaps, and system-wide visibility (planned / partial). |
 | **Administrator** | `ADMIN` | Manage master data (e.g. crime categories), users, and configuration. |
-| **System workers** | `SYSTEM` (internal) | Background jobs: urgency scoring refinement, auto-dispatch, evidence upload reconciliation, notifications. |
+| **System** | `SYSTEM` (internal) | Reserved for future background processing (evidence reconciliation, notifications). Dispatch runs synchronously in the API today. |
 
 Citizen and officer accounts are separate: a logged-in citizen cannot access internal tools; officers access cases only within their **jurisdiction** (province / district / ward), unless they hold a broader role such as commander or admin.
 
