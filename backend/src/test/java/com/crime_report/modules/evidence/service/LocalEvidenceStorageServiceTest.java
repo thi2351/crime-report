@@ -23,6 +23,7 @@ class LocalEvidenceStorageServiceTest {
 	private LocalEvidenceStorageService storageService;
 	private UUID caseId;
 	private UUID evidenceId;
+	private String friendlyEvidenceId;
 
 	@BeforeEach
 	void setUp() {
@@ -34,12 +35,13 @@ class LocalEvidenceStorageServiceTest {
 		storageService = new LocalEvidenceStorageService(properties);
 		caseId = UUID.randomUUID();
 		evidenceId = UUID.randomUUID();
+		friendlyEvidenceId = "photo.jpg";
 	}
 
 	@Test
 	void buildStorageKey_usesCanonicalPath() {
 		String key = storageService.buildStorageKey(caseId, evidenceId, "photo.jpg");
-		assertThat(key).isEqualTo("cases/" + caseId + "/" + evidenceId + "/photo.jpg");
+		assertThat(key).isEqualTo("cases/" + caseId + "/" + evidenceId + "_photo.jpg");
 	}
 
 	@Test
@@ -104,27 +106,27 @@ class LocalEvidenceStorageServiceTest {
 		var relativeService = new LocalEvidenceStorageService(relative);
 
 		String storageKey = relativeService.buildStorageKey(caseId, evidenceId, "photo.jpg");
-		String url = relativeService.createPresignedPutUrl(storageKey, 3600, EvidenceUploaderType.CITIZEN);
+		String url = relativeService.createPresignedPutUrl(storageKey, friendlyEvidenceId, 3600, EvidenceUploaderType.CITIZEN);
 
-		assertThat(url).isEqualTo("/api/citizen/evidences/" + evidenceId + "/content");
+		assertThat(url).isEqualTo("/api/citizen/evidences/" + friendlyEvidenceId + "/content");
 	}
 
 	@Test
 	void createPresignedPutUrl_returnsAuthenticatedCitizenPath() {
 		String storageKey = storageService.buildStorageKey(caseId, evidenceId, "photo.jpg");
 
-		String url = storageService.createPresignedPutUrl(storageKey, 3600, EvidenceUploaderType.CITIZEN);
+		String url = storageService.createPresignedPutUrl(storageKey, friendlyEvidenceId, 3600, EvidenceUploaderType.CITIZEN);
 
-		assertThat(url).isEqualTo("http://localhost:8080/api/citizen/evidences/" + evidenceId + "/content");
+		assertThat(url).isEqualTo("http://localhost:8080/api/citizen/evidences/" + friendlyEvidenceId + "/content");
 	}
 
 	@Test
 	void createPresignedPutUrl_returnsAuthenticatedInternalPath() {
 		String storageKey = storageService.buildStorageKey(caseId, evidenceId, "photo.jpg");
 
-		String url = storageService.createPresignedPutUrl(storageKey, 3600, EvidenceUploaderType.INTERNAL);
+		String url = storageService.createPresignedPutUrl(storageKey, friendlyEvidenceId, 3600, EvidenceUploaderType.INTERNAL);
 
-		assertThat(url).isEqualTo("http://localhost:8080/api/internal/evidences/" + evidenceId + "/content");
+		assertThat(url).isEqualTo("http://localhost:8080/api/internal/evidences/" + friendlyEvidenceId + "/content");
 	}
 
 	@Test

@@ -1,5 +1,7 @@
 package com.crime_report.shared.exception;
 
+import com.crime_report.shared.exception.AuthErrors;
+
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -33,9 +35,9 @@ public class GlobalExceptionHandler {
 	@ExceptionHandler(ValidatorException.class)
 	public ResponseEntity<ProblemDetail> onValidate(ValidatorException ex) {
 		HttpStatusCode status;
-		if (Errors.USER_NOT_FOUND.equals(ex.getMessage())) {
+		if (AuthErrors.USER_NOT_FOUND.equals(ex.getMessage())) {
 			status = HttpStatus.NOT_FOUND;
-		} else if (Errors.INVALID_TOKEN.equals(ex.getMessage())) {
+		} else if (AuthErrors.INVALID_TOKEN.equals(ex.getMessage())) {
 			status = HttpStatus.UNAUTHORIZED;
 		} else {
 			status = ex.getHttpCode() != null ? ex.getHttpCode() : HttpStatus.BAD_REQUEST;

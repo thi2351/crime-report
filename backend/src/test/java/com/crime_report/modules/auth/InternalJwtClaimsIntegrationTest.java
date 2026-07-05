@@ -42,7 +42,8 @@ class InternalJwtClaimsIntegrationTest {
 		var jwt = jwtDecoder.decode(login.accessToken());
 
 		assertThat(jwt.getClaimAsStringList(JwtTokenService.CLAIM_ROLES)).containsExactly("DUTY_OFFICER");
-		assertThat(jwt.getClaimAsStringList(JwtTokenService.CLAIM_PERMISSIONS)).contains("report_case:read");
+		assertThat(jwt.getClaimAsStringList(JwtTokenService.CLAIM_PERMISSIONS)).contains("report_case:read", "unit_shift:read");
+		assertThat(jwt.getClaimAsStringList(JwtTokenService.CLAIM_PERMISSIONS)).doesNotContain("unit_shift:modify");
 		assertThat((Object) jwt.getClaim(JwtTokenService.CLAIM_JURISDICTIONS)).isNotNull();
 		assertThat((Object) jwt.getClaim("scopeLevel")).isNull();
 
@@ -56,7 +57,8 @@ class InternalJwtClaimsIntegrationTest {
 	void dutyOfficerProfileExposesScopeLevel() {
 		var login = loginHandler.handle(new LoginCommand("officer.demo", "Password123!"));
 
-		assertThat(login.user().permissions()).contains("report_case:read");
+		assertThat(login.user().permissions()).contains("report_case:read", "unit_shift:read");
+		assertThat(login.user().permissions()).doesNotContain("unit_shift:modify");
 		assertThat(login.user().scopeLevel()).isEqualTo("WARD");
 		assertThat(login.user().jurisdictionIds()).containsExactly("f0000001-0000-4000-8000-000000000001");
 	}
@@ -96,6 +98,24 @@ class InternalJwtClaimsIntegrationTest {
 
 		assertThat(login.user().scopeLevel()).isEqualTo("NATIONAL");
 		assertThat(login.user().jurisdictionIds()).isEmpty();
+	}
+
+	@Test
+	void commanderJwtIncludesUnitShiftReadAndModify() {
+		var login = loginHandler.handle(new LoginCommand("commander.ward.demo", "Password123!"));
+		var jwt = jwtDecoder.decode(login.accessToken());
+
+		assertThat(jwt.getClaimAsStringList(JwtTokenService.CLAIM_PERMISSIONS))
+				.contains("unit_shift:read", "unit_shift:modify");
+	}
+
+	@Test
+	void investigatorJwtIncludesUnitShiftReadOnly() {
+		var login = loginHandler.handle(new LoginCommand("investigator.demo", "Password123!"));
+		var jwt = jwtDecoder.decode(login.accessToken());
+
+		assertThat(jwt.getClaimAsStringList(JwtTokenService.CLAIM_PERMISSIONS)).contains("unit_shift:read");
+		assertThat(jwt.getClaimAsStringList(JwtTokenService.CLAIM_PERMISSIONS)).doesNotContain("unit_shift:modify");
 	}
 
 	@Test

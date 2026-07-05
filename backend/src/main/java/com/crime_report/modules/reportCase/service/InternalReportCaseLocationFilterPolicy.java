@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.service;
 
+import com.crime_report.shared.exception.ReportCaseErrors;
+
 import com.crime_report.modules.auth.domain.CurrentUser;
 import com.crime_report.modules.auth.domain.Jurisdiction;
 import com.crime_report.modules.auth.service.JurisdictionMatcher;
@@ -31,13 +33,13 @@ public class InternalReportCaseLocationFilterPolicy {
 
 		String normalizedProvince = provinceCode.trim();
 		locationRepository.findProvinceByCode(normalizedProvince)
-				.orElseThrow(() -> Errors.badRequest(Errors.UNKNOWN_PROVINCE_CODE));
+				.orElseThrow(() -> Errors.badRequest(ReportCaseErrors.UNKNOWN_PROVINCE_CODE));
 
 		String normalizedWard = null;
 		if (wardCode != null && !wardCode.isBlank()) {
 			normalizedWard = wardCode.trim();
 			locationRepository.findWardByCodeInProvince(normalizedWard, normalizedProvince)
-					.orElseThrow(() -> Errors.badRequest(Errors.UNKNOWN_WARD_CODE));
+					.orElseThrow(() -> Errors.badRequest(ReportCaseErrors.UNKNOWN_WARD_CODE));
 		}
 
 		requireWithinJurisdiction(user, normalizedProvince, normalizedWard);
@@ -49,12 +51,12 @@ public class InternalReportCaseLocationFilterPolicy {
 			return;
 		}
 		if (user.jurisdictions().isEmpty()) {
-			throw Errors.forbidden(Errors.JURISDICTION_DENIED);
+			throw Errors.forbidden(ReportCaseErrors.JURISDICTION_DENIED);
 		}
 		boolean allowed = user.jurisdictions().stream()
 				.anyMatch(jurisdiction -> matchesLocationFilter(jurisdiction, provinceCode, wardCode));
 		if (!allowed) {
-			throw Errors.forbidden(Errors.JURISDICTION_DENIED);
+			throw Errors.forbidden(ReportCaseErrors.JURISDICTION_DENIED);
 		}
 	}
 

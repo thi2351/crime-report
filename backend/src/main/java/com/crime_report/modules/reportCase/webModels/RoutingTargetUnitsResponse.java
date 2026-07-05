@@ -2,5 +2,7 @@ package com.crime_report.modules.reportCase.webModels;
 
 import java.util.List;
 
-public record RoutingTargetUnitsResponse(List<RoutingTargetOptionResponse> targets) {
+public record RoutingTargetUnitsResponse(
+		List<RoutingTargetOptionResponse> targets,
+		List<PoliceUnitSummaryResponse> recommendedInvestigationUnits) {
 }

@@ -1,99 +1,203 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ChevronRight, FileText, Search, UserCheck } from 'lucide-react';
+import { FileText } from 'lucide-react';
+
 import { useAuth } from '@/features/auth/AuthProvider';
-import { getAccessTokenSubject as getUserIdFromJwt, getJwtJurisdictions, isNationalScopeLevel } from '@/features/auth/jwtUtils';
+import { getAccessTokenSubject as getUserIdFromJwt,
+  getJwtJurisdictions,
+  isNationalScopeLevel,
+} from '@/features/auth/jwtUtils';
 import {
   listInternalCases,
-  listPendingRoutingRequests,
   acceptRoutingRequest,
   rejectRoutingRequest,
   type InternalCaseStatus,
   type InternalCaseSummary,
   type PendingRoutingRequest,
 } from '@/features/internal/api/internalCaseApi';
+import { canResolveRouting } from '@/features/internal/internalCaseAccess';
+import { DutyShiftChip } from '@/features/internal/components/DutyShiftChip';
+import { useMyDutyShift } from '@/features/internal/hooks/useMyDutyShift';
+import { usePendingRoutingRequests } from '@/features/internal/hooks/usePendingRoutingRequests';
 import { listPublicCategories, type PublicCategory } from '@/features/report-case/api/reportCaseApi';
 import { listProvinces, listWards, type ProvinceItem, type WardItem } from '@/features/report-case/api/locationApi';
+import { getStoredUser } from '@/features/auth/authStorage';
 import {
   formatInternalDate,
   formatCaseAssignment,
   internalStatusLabel,
-  internalStatusVariant,
-  INTERNAL_BADGE_CLASSES,
+  internalStatusTinted,
+  routingTypeLabel,
   urgencyLabel,
+  urgencyTinted,
+  TintedStatusBadge,
 } from '@/features/internal/internalCaseUi';
+import { CaseCode } from '@/shared/components/CaseCode';
+import { UnderlineTabs } from '@/shared/components/UnderlineTabs';
+import {
+  dateRangeToIso,
+  FilterableDataTable,
+  FilterableTableSkeleton,
+  type FilterableColumn,
+} from '@/shared/components/FilterableDataTable';
+import {
+  AppAlert,
+  AppButton,
+  AppChip,
+  AppDialog,
+  AppEmptyState,
+  AppPageHeader,
+  AppSelect,
+  AppTextarea,
+} from '@/shared/components/app';
 
-type QueueTab = 'mine' | 'all' | 'pending';
+type QueueTab = 'unit' | 'mine' | 'all' | 'pending';
 
 const COPY = {
   title: 'Hàng đợi vụ việc',
-  subtitle: 'Vụ việc auto-dispatch trong phạm vi phường trực ban của bạn',
+  subtitle: 'Hàng đợi và vụ việc thuộc đơn vị — nhận vụ việc khi trực ban',
+  subtitleAdmin: 'Tra cứu và lọc vụ việc theo địa bàn toàn quốc',
+  subtitleCommander: 'Tra cứu vụ việc trong phạm vi địa bàn của bạn',
+  tabUnit: 'Hàng đợi đơn vị',
   tabMine: 'Gán cho tôi',
   tabAll: 'Toàn phường',
+  tabJurisdiction: 'Toàn địa bàn',
   tabPending: 'Chờ tiếp nhận',
-  searchPlaceholder: 'Tìm theo mã, danh mục hoặc mô tả...',
   loadError: 'Không thể tải hàng đợi vụ việc. Vui lòng thử lại.',
   retry: 'Thử lại',
   emptyMine: 'Chưa có vụ việc nào được gán cho bạn.',
+  emptyUnit: 'Không có vụ việc chờ nhận trong đơn vị.',
+  emptyUnitInvestigation: 'Không có vụ việc chờ nhận điều tra trong đơn vị.',
   emptyAll: 'Không có vụ việc trong phạm vi phường.',
   emptyPending: 'Không có yêu cầu chuyển phạm vi đang chờ.',
   routingAccept: 'Tiếp nhận',
   routingReject: 'Từ chối',
+  routingRejectTitle: 'Từ chối yêu cầu chuyển phạm vi',
+  routingRejectDescription: 'Nhập lý do từ chối để ghi nhận trong hệ thống.',
+  routingRejectReasonRequired: 'Lý do từ chối là bắt buộc.',
   routingFromUnit: 'Từ',
-  routingToUnit: 'Sang',
-  routingEscalate: 'Chuyển cấp tỉnh',
   routingActionError: 'Không thể xử lý yêu cầu. Thử lại.',
   identityError: 'Không xác định được tài khoản. Vui lòng đăng nhập lại.',
   badgeMine: 'Của tôi',
   badgeUnassigned: 'Chưa phân công',
-  officerPrefix: 'Cán bộ:',
-  urgencyPrefix: 'Mức độ:',
-  happeningNow: 'Đang diễn ra',
+  happeningNow: 'Vừa xảy ra',
+  hasWeapon: 'Vũ khí',
   showingCases: 'vụ việc',
   pagePrev: 'Trang trước',
   pageNext: 'Trang sau',
   filterCategory: 'Loại tội phạm',
   filterStatus: 'Trạng thái xử lý',
+  filterUrgency: 'Mức độ khẩn cấp',
+  filterCaseCode: 'Mã',
+  filterReportedAt: 'Thời gian tiếp nhận',
+  filterReportedFrom: 'Từ',
+  filterReportedTo: 'Đến',
+  filterPrimaryOfficer: 'Người phụ trách chính',
+  filterNotes: 'Ghi chú',
   filterProvince: 'Tỉnh / Thành phố',
   filterWard: 'Phường / Xã',
   filterAll: 'Tất cả',
+  filterAllProvinces: 'Tất cả tỉnh / TP',
+  filterAllWards: 'Tất cả phường / xã',
+  filterCaseCodePlaceholder: 'Lọc mã…',
+  filterOfficerPlaceholder: 'Lọc tên…',
+  notesHappeningNow: 'Vừa xảy ra',
+  notesWeapon: 'Có vũ khí',
+  notesMine: 'Của tôi',
+  notesUnassigned: 'Chưa phân công',
+  emptyFiltered: 'Không có vụ việc phù hợp bộ lọc trên trang này.',
 } as const;
 
-const STATUS_OPTIONS: Array<{ label: string; value: InternalCaseStatus | '' }> = [
-  { label: COPY.filterAll, value: '' },
-  { label: internalStatusLabel('NEW'), value: 'NEW' },
-  { label: internalStatusLabel('VERIFYING'), value: 'VERIFYING' },
-  { label: internalStatusLabel('WAITING_FOR_TRANSFER'), value: 'WAITING_FOR_TRANSFER' },
-  { label: internalStatusLabel('TRANSFERRED_TO_INVESTIGATION'), value: 'TRANSFERRED_TO_INVESTIGATION' },
-  { label: internalStatusLabel('RESOLVED'), value: 'RESOLVED' },
-  { label: internalStatusLabel('SPAM'), value: 'SPAM' },
+const STATUS_FILTER_VALUES: Array<InternalCaseStatus | ''> = [
+  '',
+  'NEW',
+  'VERIFYING',
+  'WAITING_FOR_TRANSFER',
+  'TRANSFERRED_TO_INVESTIGATION',
+  'RESOLVED',
+  'SPAM',
 ];
 
-const SELECT_CLASS =
-  'w-full rounded-md border border-[#D8DEE6] bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F] focus:border-transparent';
+const URGENCY_FILTER_VALUES = ['', 'CRITICAL', 'HIGH', 'MEDIUM', 'LOW'] as const;
 
-function StatusBadge({ status }: { status: InternalCaseStatus }) {
-  const variant = internalStatusVariant(status);
-  return (
-    <span
-      className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-medium ${INTERNAL_BADGE_CLASSES[variant]}`}
-    >
-      {internalStatusLabel(status)}
-    </span>
-  );
-}
-
-function CardSkeleton() {
-  return (
-    <div className="rounded-lg border border-[#D8DEE6] bg-white p-4 animate-pulse">
-      <div className="h-4 w-32 rounded bg-[#D8DEE6] mb-2" />
-      <div className="h-3 w-full rounded bg-[#D8DEE6] mb-1" />
-      <div className="h-3 w-2/3 rounded bg-[#D8DEE6]" />
-    </div>
-  );
-}
+type NotesFilter = '' | 'happeningNow' | 'weapon' | 'mine' | 'unassigned';
+type CaseSortKey = 'caseCode' | 'urgency' | 'status' | 'category' | 'reportedAt' | 'primaryOfficer';
+type SortDirection = 'asc' | 'desc';
 
 const PAGE_SIZE = 20;
+
+function deriveIsAdminFromStorage(): boolean {
+  const u = getStoredUser();
+  return (u?.roles?.includes('ADMIN') ?? false) || (u?.permissions?.includes('crime_category:manage') ?? false);
+}
+const URGENCY_SORT_ORDER: Record<string, number> = {
+  CRITICAL: 4,
+  HIGH: 3,
+  MEDIUM: 2,
+  LOW: 1,
+};
+const STATUS_SORT_ORDER: Record<InternalCaseStatus, number> = {
+  NEW: 1,
+  VERIFYING: 2,
+  WAITING_FOR_TRANSFER: 3,
+  TRANSFERRED_TO_INVESTIGATION: 4,
+  RESOLVED: 5,
+  SPAM: 6,
+};
+
+function compareCases(
+  left: InternalCaseSummary,
+  right: InternalCaseSummary,
+  sortKey: CaseSortKey,
+  currentUserId: string | null,
+): number {
+  switch (sortKey) {
+    case 'caseCode':
+      return compareText(left.caseCode, right.caseCode);
+    case 'urgency':
+      return compareNumber(
+        URGENCY_SORT_ORDER[left.urgencyLevel?.toUpperCase() ?? ''] ?? 0,
+        URGENCY_SORT_ORDER[right.urgencyLevel?.toUpperCase() ?? ''] ?? 0,
+      ) || compareText(urgencyLabel(left.urgencyLevel), urgencyLabel(right.urgencyLevel));
+    case 'status':
+      return compareNumber(STATUS_SORT_ORDER[left.status], STATUS_SORT_ORDER[right.status])
+        || compareText(internalStatusLabel(left.status), internalStatusLabel(right.status));
+    case 'category':
+      return compareText(left.categoryName, right.categoryName);
+    case 'reportedAt':
+      return compareNumber(Date.parse(left.reportedAt), Date.parse(right.reportedAt));
+    case 'primaryOfficer': {
+      const leftAssignment = formatCaseAssignment(
+        left.primaryOfficerId,
+        left.primaryOfficerUsername,
+        left.handlingUnitName,
+        currentUserId,
+      );
+      const rightAssignment = formatCaseAssignment(
+        right.primaryOfficerId,
+        right.primaryOfficerUsername,
+        right.handlingUnitName,
+        currentUserId,
+      );
+      const leftLabel =
+        leftAssignment.officerLabel ?? (leftAssignment.isUnassigned ? left.handlingUnitName ?? '' : '');
+      const rightLabel =
+        rightAssignment.officerLabel ?? (rightAssignment.isUnassigned ? right.handlingUnitName ?? '' : '');
+      return compareText(leftLabel, rightLabel);
+    }
+    default:
+      return 0;
+  }
+}
+
+function compareText(left: string | null | undefined, right: string | null | undefined): number {
+  return (left ?? '').localeCompare(right ?? '', 'vi', { numeric: true, sensitivity: 'base' });
+}
+
+function compareNumber(left: number, right: number): number {
+  if (left === right) return 0;
+  return left < right ? -1 : 1;
+}
 
 export function OfficerCasesPage() {
   const navigate = useNavigate();
@@ -102,68 +206,126 @@ export function OfficerCasesPage() {
   const jurisdictions = useMemo(() => getJwtJurisdictions(), [user?.username]);
 
   const scopeLevel = (user?.scopeLevel ?? jurisdictions[0]?.scope_level ?? 'WARD').toUpperCase();
-  const showLocationFilters =
-    isNationalScopeLevel(scopeLevel) || scopeLevel === 'PROVINCE';
+  const hasRoutingPermission = canResolveRouting();
+  const isInvestigator = user?.roles?.includes('INVESTIGATOR') ?? false;
+  const isAdmin = useMemo(
+    () => (user?.roles?.includes('ADMIN') ?? false) || deriveIsAdminFromStorage(),
+    [user],
+  );
+  const isCommander = user?.roles?.includes('COMMANDER') ?? false;
+  const { duty, loading: dutyLoading } = useMyDutyShift();
 
-  const [queueTab, setQueueTab] = useState<QueueTab>('mine');
+  const [queueTab, setQueueTab] = useState<QueueTab | null>(() =>
+    deriveIsAdminFromStorage() ? 'all' : null,
+  );
+
+  const [provinces, setProvinces] = useState<ProvinceItem[]>([]);
+  const [wards, setWards] = useState<WardItem[]>([]);
+  const [locationProvinceCode, setLocationProvinceCode] = useState('');
+  const [locationWardCode, setLocationWardCode] = useState('');
   const [page, setPage] = useState(0);
   const [statusFilter, setStatusFilter] = useState<InternalCaseStatus | ''>('');
   const [categoryFilter, setCategoryFilter] = useState('');
-  const [provinceFilter, setProvinceFilter] = useState('');
-  const [wardFilter, setWardFilter] = useState('');
+  const [urgencyFilter, setUrgencyFilter] = useState('');
+  const [caseCodeFilter, setCaseCodeFilter] = useState('');
+  const [debouncedCaseCodeFilter, setDebouncedCaseCodeFilter] = useState('');
+  const [reportedFromFilter, setReportedFromFilter] = useState('');
+  const [reportedToFilter, setReportedToFilter] = useState('');
+  const [sortKey, setSortKey] = useState<CaseSortKey>('reportedAt');
+  const [sortDirection, setSortDirection] = useState<SortDirection>('desc');
+  const [officerFilter, setOfficerFilter] = useState('');
+  const [notesFilter, setNotesFilter] = useState<NotesFilter>('');
   const [categories, setCategories] = useState<PublicCategory[]>([]);
-  const [provinces, setProvinces] = useState<ProvinceItem[]>([]);
-  const [wards, setWards] = useState<WardItem[]>([]);
   const [cases, setCases] = useState<InternalCaseSummary[]>([]);
-  const [pendingRouting, setPendingRouting] = useState<PendingRoutingRequest[]>([]);
   const [totalElements, setTotalElements] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [routingActionId, setRoutingActionId] = useState<string | null>(null);
-  const [query, setQuery] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
+  const [rejectTarget, setRejectTarget] = useState<PendingRoutingRequest | null>(null);
+  const [rejectReason, setRejectReason] = useState('');
   const [retryKey, setRetryKey] = useState(0);
+  const { items: pendingRouting, loading: pendingLoading } = usePendingRoutingRequests(
+    hasRoutingPermission,
+    retryKey,
+  );
 
-  const allowedProvinceCodes = useMemo(() => {
-    if (isNationalScopeLevel(scopeLevel)) return null;
-    const codes = jurisdictions
-      .map((j) => j.province_code)
-      .filter((code): code is string => Boolean(code));
-    return [...new Set(codes)];
-  }, [jurisdictions, scopeLevel]);
+  const tabAllLabel = isCommander
+    ? COPY.tabJurisdiction
+    : scopeLevel === 'PROVINCE'
+      ? 'Toàn tỉnh'
+      : isNationalScopeLevel(scopeLevel)
+        ? 'Toàn quốc'
+        : COPY.tabAll;
 
-  const visibleProvinces = useMemo(() => {
-    if (!allowedProvinceCodes) return provinces;
-    return provinces.filter((p) => allowedProvinceCodes.includes(p.code));
-  }, [provinces, allowedProvinceCodes]);
+  const tabs = useMemo(() => {
+    if (isAdmin) return [];
+    const items: Array<{ id: QueueTab; label: string; count?: number }> = [
+      { id: 'unit', label: COPY.tabUnit, count: queueTab === 'unit' ? totalElements : undefined },
+      { id: 'mine', label: COPY.tabMine, count: queueTab === 'mine' ? totalElements : undefined },
+      { id: 'all', label: tabAllLabel },
+    ];
+    if (hasRoutingPermission) {
+      items.push({
+        id: 'pending',
+        label: COPY.tabPending,
+        count: pendingRouting.length,
+      });
+    }
+    return items;
+  }, [isAdmin, tabAllLabel, hasRoutingPermission, queueTab, totalElements, pendingRouting.length]);
 
-  const selectedProvince = visibleProvinces.find((p) => p.code === provinceFilter) ?? null;
+  useEffect(() => {
+    if (isAdmin) { setQueueTab('all'); return; }
+    if (dutyLoading) return;
+    setQueueTab(duty?.onDuty ? 'unit' : 'mine');
+  }, [duty, dutyLoading, isAdmin]);
+
+  // Load provinces for admin and commander location filters
+  useEffect(() => {
+    if (!isAdmin && !isCommander) return;
+    listProvinces().then(setProvinces).catch(() => {});
+  }, [isAdmin, isCommander]);
+
+  // Auto-set province for province-scope commander so ward list loads
+  useEffect(() => {
+    if (!isCommander || isNationalScopeLevel(scopeLevel) || scopeLevel === 'WARD') return;
+    const jwtProvinceCode = jurisdictions[0]?.province_code;
+    if (jwtProvinceCode) setLocationProvinceCode(jwtProvinceCode);
+  }, [isCommander, scopeLevel, jurisdictions]);
+
+  // Load wards when province selected
+  useEffect(() => {
+    if (!locationProvinceCode) { setWards([]); setLocationWardCode(''); return; }
+    const province = provinces.find((p) => p.code === locationProvinceCode);
+    if (!province) { setWards([]); return; }
+    listWards(province.id).then(setWards).catch(() => setWards([]));
+  }, [locationProvinceCode, provinces]);
 
   useEffect(() => {
     listPublicCategories().then(setCategories).catch(() => setCategories([]));
   }, []);
 
   useEffect(() => {
-    if (!showLocationFilters) return;
-    listProvinces().then(setProvinces).catch(() => setProvinces([]));
-  }, [showLocationFilters]);
-
-  useEffect(() => {
-    if (!selectedProvince) {
-      setWards([]);
-      return;
-    }
-    listWards(selectedProvince.id).then(setWards).catch(() => setWards([]));
-  }, [selectedProvince]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => setDebouncedQuery(query), 300);
+    const timer = window.setTimeout(() => setDebouncedCaseCodeFilter(caseCodeFilter), 450);
     return () => window.clearTimeout(timer);
-  }, [query]);
+  }, [caseCodeFilter]);
 
   useEffect(() => {
     setPage(0);
-  }, [queueTab, statusFilter, categoryFilter, provinceFilter, wardFilter, debouncedQuery]);
+  }, [
+    queueTab,
+    statusFilter,
+    categoryFilter,
+    urgencyFilter,
+    debouncedCaseCodeFilter,
+    reportedFromFilter,
+    reportedToFilter,
+    officerFilter,
+    notesFilter,
+    locationProvinceCode,
+    locationWardCode,
+  ]);
 
   useEffect(() => {
     function onFocus() {
@@ -174,26 +336,10 @@ export function OfficerCasesPage() {
   }, []);
 
   useEffect(() => {
+    if (queueTab === null) return;
+
     if (queueTab === 'pending') {
-      let cancelled = false;
-      setLoading(true);
-      setError(null);
-      listPendingRoutingRequests()
-        .then((items) => {
-          if (!cancelled) {
-            setPendingRouting(items);
-            setLoading(false);
-          }
-        })
-        .catch(() => {
-          if (!cancelled) {
-            setError(COPY.loadError);
-            setLoading(false);
-          }
-        });
-      return () => {
-        cancelled = true;
-      };
+      return;
     }
 
     if (queueTab === 'mine' && !currentUserId) {
@@ -201,33 +347,50 @@ export function OfficerCasesPage() {
       setTotalElements(0);
       setLoading(false);
       setError(COPY.identityError);
-      return undefined;
+      return;
     }
 
     let cancelled = false;
-    setLoading(true);
+    if (cases.length === 0) {
+      setLoading(true);
+    } else {
+      setRefreshing(true);
+    }
     setError(null);
+    const reportedRange = dateRangeToIso(reportedFromFilter, reportedToFilter);
+    const useLocationFilter = isAdmin || (isCommander && queueTab === 'all');
     listInternalCases({
       page,
       size: PAGE_SIZE,
       status: statusFilter || null,
       categoryCode: categoryFilter || null,
-      provinceCode: showLocationFilters && provinceFilter ? provinceFilter : null,
-      wardCode: showLocationFilters && wardFilter ? wardFilter : null,
+      urgencyLevel: urgencyFilter || null,
+      reportedFrom: reportedRange.from,
+      reportedTo: reportedRange.to,
       assignedToMe: queueTab === 'mine',
-      search: debouncedQuery.trim() || null,
+      unitQueue: queueTab === 'unit',
+      queuePhase: queueTab === 'unit' && isInvestigator ? 'INVESTIGATION' : undefined,
+      search: debouncedCaseCodeFilter.trim() || null,
+      provinceCode: useLocationFilter ? locationProvinceCode || null : null,
+      wardCode: useLocationFilter ? locationWardCode || null : null,
     })
       .then((result) => {
         if (!cancelled) {
           setCases(result.content);
           setTotalElements(result.totalElements);
           setLoading(false);
+          setRefreshing(false);
         }
       })
       .catch(() => {
         if (!cancelled) {
+          if (cases.length === 0) {
+            setCases([]);
+            setTotalElements(0);
+          }
           setError(COPY.loadError);
           setLoading(false);
+          setRefreshing(false);
         }
       });
     return () => {
@@ -238,334 +401,558 @@ export function OfficerCasesPage() {
     page,
     statusFilter,
     categoryFilter,
-    provinceFilter,
-    wardFilter,
-    showLocationFilters,
-    debouncedQuery,
+    urgencyFilter,
+    debouncedCaseCodeFilter,
+    reportedFromFilter,
+    reportedToFilter,
     currentUserId,
     retryKey,
+    isInvestigator,
+    isAdmin,
+    isCommander,
+    locationProvinceCode,
+    locationWardCode,
   ]);
 
-  const tabAllLabel =
-    scopeLevel === 'PROVINCE'
-      ? 'Toàn tỉnh'
-      : isNationalScopeLevel(scopeLevel)
-        ? 'Toàn quốc'
-        : COPY.tabAll;
+  const displayedCases = useMemo(() => {
+    const officerQuery = officerFilter.trim().toLowerCase();
+    const filtered = cases.filter((c) => {
+      if (officerQuery) {
+        const assignment = formatCaseAssignment(
+          c.primaryOfficerId,
+          c.primaryOfficerUsername,
+          c.handlingUnitName,
+          currentUserId,
+        );
+        const haystack = [
+          assignment.officerLabel,
+          c.primaryOfficerUsername,
+          c.handlingUnitName,
+        ]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase();
+        if (!haystack.includes(officerQuery)) return false;
+      }
+      if (notesFilter === 'happeningNow' && !c.isHappeningNow) return false;
+      if (notesFilter === 'weapon' && !c.hasWeapon) return false;
+      if (notesFilter === 'mine' && c.primaryOfficerId !== currentUserId) return false;
+      if (notesFilter === 'unassigned' && c.primaryOfficerId) return false;
+      return true;
+    });
+    return [...filtered].sort((left, right) => {
+      const order = compareCases(left, right, sortKey, currentUserId);
+      return sortDirection === 'asc' ? order : -order;
+    });
+  }, [cases, officerFilter, notesFilter, currentUserId, sortDirection, sortKey]);
 
   const totalPages = Math.max(1, Math.ceil(totalElements / PAGE_SIZE));
-  const canGoPrev = page > 0;
-  const canGoNext = page + 1 < totalPages;
+
+  async function handleRejectConfirm() {
+    if (!rejectTarget) return;
+    if (!rejectReason.trim()) {
+      setError(COPY.routingRejectReasonRequired);
+      return;
+    }
+    setRoutingActionId(rejectTarget.routingRequestId);
+    try {
+      await rejectRoutingRequest(rejectTarget.routingRequestId, rejectReason.trim());
+      setRejectTarget(null);
+      setRejectReason('');
+      setRetryKey((k) => k + 1);
+    } catch {
+      setError(COPY.routingActionError);
+    } finally {
+      setRoutingActionId(null);
+    }
+  }
+
+  const categoryOptions = useMemo(
+    () => [
+      { value: '', label: COPY.filterAll },
+      ...categories.map((c) => ({ value: c.code, label: c.name })),
+    ],
+    [categories],
+  );
+
+  const statusOptions = useMemo(
+    () => [
+      { value: '', label: COPY.filterAll },
+      ...STATUS_FILTER_VALUES.filter((v): v is InternalCaseStatus => v !== '').map((v) => ({
+        value: v,
+        label: internalStatusLabel(v),
+      })),
+    ],
+    [],
+  );
+
+  const urgencyOptions = useMemo(
+    () => [
+      { value: '', label: COPY.filterAll },
+      ...URGENCY_FILTER_VALUES.filter((v) => v !== '').map((v) => ({
+        value: v,
+        label: urgencyLabel(v),
+      })),
+    ],
+    [],
+  );
+
+  const notesOptions = useMemo(
+    () => [
+      { value: '', label: COPY.filterAll },
+      { value: 'happeningNow', label: COPY.notesHappeningNow },
+      { value: 'weapon', label: COPY.notesWeapon },
+      { value: 'mine', label: COPY.notesMine },
+      { value: 'unassigned', label: COPY.notesUnassigned },
+    ],
+    [],
+  );
+
+  const emptyCasesMessage = useMemo(() => {
+    if (queueTab === 'mine') return COPY.emptyMine;
+    if (queueTab === 'unit') {
+      return isInvestigator ? COPY.emptyUnitInvestigation : COPY.emptyUnit;
+    }
+    return COPY.emptyAll;
+  }, [queueTab, isInvestigator]);
+
+  function toggleSort(nextKey: CaseSortKey) {
+    if (sortKey === nextKey) {
+      setSortDirection((current) => (current === 'asc' ? 'desc' : 'asc'));
+      return;
+    }
+    setSortKey(nextKey);
+    setSortDirection(nextKey === 'reportedAt' ? 'desc' : 'asc');
+  }
+
+  const caseColumns = useMemo((): FilterableColumn<InternalCaseSummary>[] => {
+    return [
+      {
+        id: 'caseCode',
+        label: COPY.filterCaseCode,
+        minWidth: 'min-w-[200px]',
+        filter: {
+          type: 'text',
+          value: caseCodeFilter,
+          onChange: setCaseCodeFilter,
+          placeholder: COPY.filterCaseCodePlaceholder,
+        },
+        sort: {
+          direction: sortKey === 'caseCode' ? sortDirection : null,
+          onToggle: () => toggleSort('caseCode'),
+        },
+        render: (c) => <CaseCode>{c.caseCode}</CaseCode>,
+      },
+      {
+        id: 'urgency',
+        label: COPY.filterUrgency,
+        minWidth: 'min-w-[150px]',
+        filter: {
+          type: 'select',
+          value: urgencyFilter,
+          onChange: setUrgencyFilter,
+          options: urgencyOptions,
+        },
+        sort: {
+          direction: sortKey === 'urgency' ? sortDirection : null,
+          onToggle: () => toggleSort('urgency'),
+        },
+        render: (c) => (
+          <div className="flex items-center gap-2">
+            <TintedStatusBadge badge={urgencyTinted(c.urgencyLevel)} />
+          </div>
+        ),
+      },
+      {
+        id: 'status',
+        label: COPY.filterStatus,
+        minWidth: 'min-w-[200px]',
+        filter: {
+          type: 'select',
+          value: statusFilter,
+          onChange: (v) => setStatusFilter(v as InternalCaseStatus | ''),
+          options: statusOptions,
+        },
+        sort: {
+          direction: sortKey === 'status' ? sortDirection : null,
+          onToggle: () => toggleSort('status'),
+        },
+        render: (c) => {
+          const statusBadge = internalStatusTinted(c.status);
+          return (
+            <span
+              className="inline-block rounded px-1.5 py-0.5 text-[10px] font-medium"
+              style={{ color: statusBadge.color, backgroundColor: statusBadge.bg }}
+            >
+              {statusBadge.label}
+            </span>
+          );
+        },
+      },
+      {
+        id: 'category',
+        label: COPY.filterCategory,
+        minWidth: 'min-w-[220px]',
+        cellClassName: 'max-w-[260px] truncate text-xs font-medium',
+        filter: {
+          type: 'select',
+          value: categoryFilter,
+          onChange: setCategoryFilter,
+          options: categoryOptions,
+        },
+        sort: {
+          direction: sortKey === 'category' ? sortDirection : null,
+          onToggle: () => toggleSort('category'),
+        },
+        render: (c) => c.categoryName,
+      },
+      {
+        id: 'reportedAt',
+        label: COPY.filterReportedAt,
+        minWidth: 'min-w-[250px]',
+        cellClassName: 'whitespace-nowrap text-xs text-muted-foreground',
+        filter: {
+          type: 'dateRange',
+          fromValue: reportedFromFilter,
+          toValue: reportedToFilter,
+          onFromChange: setReportedFromFilter,
+          onToChange: setReportedToFilter,
+          fromLabel: COPY.filterReportedFrom,
+          toLabel: COPY.filterReportedTo,
+        },
+        sort: {
+          direction: sortKey === 'reportedAt' ? sortDirection : null,
+          onToggle: () => toggleSort('reportedAt'),
+        },
+        render: (c) => formatInternalDate(c.reportedAt),
+      },
+      {
+        id: 'primaryOfficer',
+        label: COPY.filterPrimaryOfficer,
+        minWidth: 'min-w-[220px]',
+        cellClassName: 'max-w-[220px] truncate text-xs text-muted-foreground',
+        filter: {
+          type: 'text',
+          value: officerFilter,
+          onChange: setOfficerFilter,
+          placeholder: COPY.filterOfficerPlaceholder,
+        },
+        sort: {
+          direction: sortKey === 'primaryOfficer' ? sortDirection : null,
+          onToggle: () => toggleSort('primaryOfficer'),
+        },
+        render: (c) => {
+          const assignment = formatCaseAssignment(
+            c.primaryOfficerId,
+            c.primaryOfficerUsername,
+            c.handlingUnitName,
+            currentUserId,
+          );
+          return (
+            assignment.officerLabel ??
+            (assignment.isUnassigned ? c.handlingUnitName ?? '—' : '—')
+          );
+        },
+      },
+      {
+        id: 'notes',
+        label: COPY.filterNotes,
+        minWidth: 'min-w-[190px]',
+        cellClassName: 'min-w-[190px] whitespace-normal',
+        filter: {
+          type: 'select',
+          value: notesFilter,
+          onChange: (v) => setNotesFilter(v as NotesFilter),
+          options: notesOptions,
+        },
+        render: (c) => {
+          const assignment = formatCaseAssignment(
+            c.primaryOfficerId,
+            c.primaryOfficerUsername,
+            c.handlingUnitName,
+            currentUserId,
+          );
+          return (
+            <div className="flex flex-wrap gap-1 py-0.5">
+              {c.isHappeningNow && (
+                <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium leading-snug text-destructive">
+                  {COPY.happeningNow}
+                </span>
+              )}
+              {c.hasWeapon && (
+                <span className="rounded bg-warning/10 px-1.5 py-0.5 text-[10px] font-medium leading-snug text-warning">
+                  {COPY.hasWeapon}
+                </span>
+              )}
+              {assignment.isMine && (
+                <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium leading-snug text-primary">
+                  {COPY.badgeMine}
+                </span>
+              )}
+            </div>
+          );
+        },
+      },
+    ];
+  }, [
+    caseCodeFilter,
+    urgencyFilter,
+    statusFilter,
+    categoryFilter,
+    reportedFromFilter,
+    reportedToFilter,
+    officerFilter,
+    notesFilter,
+    urgencyOptions,
+    statusOptions,
+    categoryOptions,
+    notesOptions,
+    currentUserId,
+    sortDirection,
+    sortKey,
+  ]);
+
+  const pendingColumns = useMemo((): FilterableColumn<PendingRoutingRequest>[] => {
+    return [
+      {
+        id: 'caseCode',
+        label: 'Mã vụ việc',
+        minWidth: 'min-w-[160px]',
+        render: (item) => <CaseCode>{item.caseCode}</CaseCode>,
+      },
+      {
+        id: 'routing',
+        label: 'Chuyển giao',
+        minWidth: 'min-w-[260px]',
+        cellClassName: 'max-w-[280px] text-xs text-muted-foreground',
+        render: (item) => (
+          <div className="flex flex-col gap-1">
+            <AppChip label={routingTypeLabel(item.routingType)} variant="outlined" />
+            <span className="truncate">
+              {item.fromUnitName} → {item.toUnitName}
+            </span>
+          </div>
+        ),
+      },
+      {
+        id: 'reason',
+        label: 'Lý do',
+        minWidth: 'min-w-[220px]',
+        cellClassName: 'max-w-[320px] truncate text-xs text-foreground/80',
+        render: (item) => item.reason,
+      },
+      {
+        id: 'actions',
+        label: 'Thao tác',
+        minWidth: 'min-w-[190px]',
+        cellClassName: 'text-right',
+        render: (item) => (
+          <div className="flex justify-end gap-1.5">
+            <AppButton
+              variant="contained"
+              disabled={routingActionId === item.routingRequestId}
+              onClick={(event) => {
+                event.stopPropagation();
+                setRoutingActionId(item.routingRequestId);
+                void acceptRoutingRequest(item.routingRequestId)
+                  .then(() => setRetryKey((k) => k + 1))
+                  .catch(() => setError(COPY.routingActionError))
+                  .finally(() => setRoutingActionId(null));
+              }}
+            >
+              {COPY.routingAccept}
+            </AppButton>
+            <AppButton
+              variant="outlined"
+              disabled={routingActionId === item.routingRequestId}
+              onClick={(event) => {
+                event.stopPropagation();
+                setRejectTarget(item);
+                setRejectReason('');
+              }}
+            >
+              {COPY.routingReject}
+            </AppButton>
+          </div>
+        ),
+      },
+    ];
+  }, [routingActionId]);
+
+  const CASE_TABLE_COL_COUNT = caseColumns.length;
+
+  if (queueTab === null || (!isAdmin && dutyLoading)) {
+    return (
+      <div className="mx-auto w-full px-6 py-7 pb-20">
+        <AppPageHeader title={COPY.title} subtitle={COPY.subtitle} />
+        <FilterableTableSkeleton cols={CASE_TABLE_COL_COUNT} />
+      </div>
+    );
+  }
+
+  // Determine which location selectors to show
+  const showProvinceSelector =
+    isAdmin || (isCommander && (queueTab === 'all') && isNationalScopeLevel(scopeLevel));
+  const showWardSelector =
+    (isAdmin || (isCommander && queueTab === 'all')) &&
+    (isNationalScopeLevel(scopeLevel)
+      ? locationProvinceCode !== ''
+      : scopeLevel === 'PROVINCE' || scopeLevel === 'ALL');
+
+  const pageSubtitle = isAdmin
+    ? COPY.subtitleAdmin
+    : isCommander
+      ? COPY.subtitleCommander
+      : COPY.subtitle;
 
   return (
-    <div className="mx-auto w-full max-w-3xl px-4 py-6 space-y-4">
-      <div>
-        <h1 className="text-xl font-semibold text-[#1E3A5F]">{COPY.title}</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{COPY.subtitle}</p>
-      </div>
+    <div className="mx-auto w-full px-6 py-7 pb-20">
+      <AppPageHeader
+        title={COPY.title}
+        subtitle={pageSubtitle}
+        actions={!isAdmin ? <DutyShiftChip duty={duty} loading={dutyLoading} /> : undefined}
+      />
 
-      <div className="flex gap-2">
-        <button
-          type="button"
-          onClick={() => setQueueTab('mine')}
-          className={`flex items-center gap-1.5 rounded-md border px-3 py-2 text-sm font-medium transition-colors ${
-            queueTab === 'mine'
-              ? 'border-[#1E3A5F] bg-[#1E3A5F] text-white'
-              : 'border-[#D8DEE6] bg-white text-gray-700 hover:border-[#1E3A5F]/40'
-          }`}
-        >
-          <UserCheck className="h-4 w-4" />
-          {COPY.tabMine}
-        </button>
-        <button
-          type="button"
-          onClick={() => setQueueTab('all')}
-          className={`rounded-md border px-3 py-2 text-sm font-medium transition-colors ${
-            queueTab === 'all'
-              ? 'border-[#1E3A5F] bg-[#1E3A5F] text-white'
-              : 'border-[#D8DEE6] bg-white text-gray-700 hover:border-[#1E3A5F]/40'
-          }`}
-        >
-          {tabAllLabel}
-        </button>
-        <button
-          type="button"
-          onClick={() => setQueueTab('pending')}
-          className={`rounded-md border px-3 py-2 text-sm font-medium transition-colors ${
-            queueTab === 'pending'
-              ? 'border-[#1E3A5F] bg-[#1E3A5F] text-white'
-              : 'border-[#D8DEE6] bg-white text-gray-700 hover:border-[#1E3A5F]/40'
-          }`}
-        >
-          {COPY.tabPending}
-        </button>
-      </div>
-
-      {queueTab !== 'pending' && (
-      <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block space-y-1">
-          <span className="text-xs font-medium text-gray-600">{COPY.filterCategory}</span>
-          <select
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className={SELECT_CLASS}
-          >
-            <option value="">{COPY.filterAll}</option>
-            {categories.map((c) => (
-              <option key={c.code} value={c.code}>{c.name}</option>
-            ))}
-          </select>
-        </label>
-        <label className="block space-y-1">
-          <span className="text-xs font-medium text-gray-600">{COPY.filterStatus}</span>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as InternalCaseStatus | '')}
-            className={SELECT_CLASS}
-          >
-            {STATUS_OPTIONS.map((opt) => (
-              <option key={opt.value || 'all'} value={opt.value}>{opt.label}</option>
-            ))}
-          </select>
-        </label>
-        {showLocationFilters && (
-          <>
-            <label className="block space-y-1">
-              <span className="text-xs font-medium text-gray-600">{COPY.filterProvince}</span>
-              <select
-                value={provinceFilter}
-                onChange={(e) => {
-                  setProvinceFilter(e.target.value);
-                  setWardFilter('');
-                }}
-                className={SELECT_CLASS}
-              >
-                <option value="">{COPY.filterAll}</option>
-                {visibleProvinces.map((p) => (
-                  <option key={p.code} value={p.code}>{p.name}</option>
-                ))}
-              </select>
-            </label>
-            <label className="block space-y-1">
-              <span className="text-xs font-medium text-gray-600">{COPY.filterWard}</span>
-              <select
-                value={wardFilter}
-                onChange={(e) => setWardFilter(e.target.value)}
-                disabled={!provinceFilter}
-                className={`${SELECT_CLASS} disabled:bg-gray-50 disabled:text-gray-400`}
-              >
-                <option value="">{COPY.filterAll}</option>
-                {wards.map((w) => (
-                  <option key={w.code} value={w.code}>{w.name}</option>
-                ))}
-              </select>
-            </label>
-          </>
-        )}
-      </div>
-      )}
-
-      {queueTab !== 'pending' && (
-      <div className="relative">
-        <Search className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
-        <input
-          type="search"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder={COPY.searchPlaceholder}
-          className="w-full rounded-md border border-[#D8DEE6] bg-white pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F] focus:border-transparent"
+      {!isAdmin && (
+        <UnderlineTabs
+          tabs={tabs}
+          activeId={queueTab}
+          onChange={(id) => setQueueTab(id as QueueTab)}
+          className="mb-4"
         />
-      </div>
       )}
 
-      {loading ? (
-        <div className="space-y-2">
-          <CardSkeleton />
-          <CardSkeleton />
-        </div>
-      ) : error ? (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-6 text-center">
-          <p className="text-sm text-red-600">{error}</p>
-          <button
-            type="button"
-            onClick={() => setRetryKey((k) => k + 1)}
-            className="mt-3 text-sm text-red-700 underline"
-          >
-            {COPY.retry}
-          </button>
-        </div>
-      ) : queueTab === 'pending' ? (
-        pendingRouting.length === 0 ? (
-        <div className="rounded-lg border border-[#D8DEE6] bg-white p-10 text-center">
-          <FileText className="mx-auto mb-3 h-10 w-10 text-gray-300" />
-          <p className="text-sm text-gray-500">{COPY.emptyPending}</p>
-        </div>
-        ) : (
-        <div className="space-y-2">
-          {pendingRouting.map((item) => (
-            <div
-              key={item.routingRequestId}
-              className="rounded-lg border border-[#D8DEE6] bg-white p-4 space-y-3"
-            >
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="font-mono text-xs font-semibold text-[#1E3A5F]">{item.caseCode}</span>
-                <span className="text-xs text-gray-600">
-                  {item.routingType === 'ESCALATE'
-                    ? `${COPY.routingEscalate}: ${item.fromUnitName} → ${item.toUnitName}`
-                    : `${COPY.routingFromUnit} ${item.fromUnitName} → ${COPY.routingToUnit} ${item.toUnitName}`}
-                </span>
-              </div>
-              <p className="text-sm text-gray-700">{item.reason}</p>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  disabled={routingActionId === item.routingRequestId}
-                  className="rounded bg-[#1E3A5F] px-3 py-1.5 text-sm text-white hover:bg-[#152d4a] disabled:opacity-50"
-                  onClick={() => {
-                    if (routingActionId) return;
-                    setRoutingActionId(item.routingRequestId);
-                    void acceptRoutingRequest(item.routingRequestId)
-                      .then(() => setRetryKey((k) => k + 1))
-                      .catch(() => setError(COPY.routingActionError))
-                      .finally(() => setRoutingActionId(null));
-                  }}
-                >
-                  {COPY.routingAccept}
-                </button>
-                <button
-                  type="button"
-                  disabled={routingActionId === item.routingRequestId}
-                  className="rounded border border-gray-300 px-3 py-1.5 text-sm text-gray-700 hover:bg-gray-50 disabled:opacity-50"
-                  onClick={() => {
-                    if (routingActionId) return;
-                    if (!window.confirm('Từ chối yêu cầu chuyển phạm vi?')) return;
-                    setRoutingActionId(item.routingRequestId);
-                    void rejectRoutingRequest(item.routingRequestId)
-                      .then(() => setRetryKey((k) => k + 1))
-                      .catch(() => setError(COPY.routingActionError))
-                      .finally(() => setRoutingActionId(null));
-                  }}
-                >
-                  {COPY.routingReject}
-                </button>
-              </div>
+      {(showProvinceSelector || showWardSelector) && (
+        <div className="mb-4 flex flex-wrap items-end gap-3">
+          {showProvinceSelector && (
+            <div className="min-w-[200px] max-w-xs">
+              <AppSelect
+                label={COPY.filterProvince}
+                value={locationProvinceCode}
+                onChange={(v) => { setLocationProvinceCode(v); setLocationWardCode(''); }}
+                options={[
+                  { value: '', label: COPY.filterAllProvinces },
+                  ...provinces.map((p) => ({ value: p.code, label: p.name })),
+                ]}
+              />
             </div>
-          ))}
-        </div>
-        )
-      ) : cases.length === 0 ? (
-        <div className="rounded-lg border border-[#D8DEE6] bg-white p-10 text-center">
-          <FileText className="mx-auto mb-3 h-10 w-10 text-gray-300" />
-          <p className="text-sm text-gray-500">
-            {queueTab === 'mine' ? COPY.emptyMine : COPY.emptyAll}
-          </p>
-        </div>
-      ) : (
-        <div className="space-y-2">
-          {cases.map((c) => {
-            const assignment = formatCaseAssignment(
-              c.assignedOfficerId,
-              c.assignedOfficerUsername,
-              c.assignedUnitName,
-              currentUserId,
-            );
-            return (
-              <div
-                key={c.id}
-                role="button"
-                tabIndex={0}
-                onClick={() => navigate(`/internal/cases/${c.id}`)}
-                onKeyDown={(e) =>
-                  e.key === 'Enter' && navigate(`/internal/cases/${c.id}`)
-                }
-                className="w-full rounded-lg border border-[#D8DEE6] bg-white p-4 cursor-pointer hover:border-[#1E3A5F]/40 hover:shadow-sm transition-all text-left"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex flex-wrap items-center gap-2 mb-1">
-                      <span className="font-mono text-xs font-semibold text-[#1E3A5F]">
-                        {c.caseCode}
-                      </span>
-                      <StatusBadge status={c.status} />
-                      {assignment.isMine && (
-                        <span className="text-xs font-medium text-[#1B6B3A] bg-[#1B6B3A]/10 px-2 py-0.5 rounded">
-                          {COPY.badgeMine}
-                        </span>
-                      )}
-                      {assignment.isUnassigned && (
-                        <span className="text-xs text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
-                          {COPY.badgeUnassigned}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-sm text-gray-800 line-clamp-2">{c.descriptionSummary}</p>
-                    <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-gray-500">
-                      <span>{c.categoryName}</span>
-                      <span>·</span>
-                      <span>{COPY.urgencyPrefix} {urgencyLabel(c.urgencyLevel)}</span>
-                      <span>·</span>
-                      <span>{formatInternalDate(c.reportedAt)}</span>
-                      {!assignment.isUnassigned && assignment.officerLabel && (
-                        <>
-                          <span>·</span>
-                          <span>
-                            {COPY.officerPrefix}{' '}
-                            <span className={assignment.isMine ? 'font-medium text-[#1B6B3A]' : ''}>
-                              {assignment.officerLabel}
-                            </span>
-                          </span>
-                        </>
-                      )}
-                      {assignment.unitLabel && (
-                        <>
-                          <span>·</span>
-                          <span>{assignment.unitLabel}</span>
-                        </>
-                      )}
-                      {c.isHappeningNow && (
-                        <>
-                          <span>·</span>
-                          <span className="text-red-600 font-medium">{COPY.happeningNow}</span>
-                        </>
-                      )}
-                    </div>
-                  </div>
-                  <ChevronRight className="h-4 w-4 text-gray-400 shrink-0 mt-1" />
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
-      {!loading && !error && queueTab !== 'pending' && cases.length > 0 && (
-        <div className="flex flex-col items-center gap-2 sm:flex-row sm:justify-between">
-          <p className="text-xs text-gray-400">
-            Hiển thị {cases.length} / {totalElements} {COPY.showingCases}
-            {totalPages > 1 ? ` · Trang ${page + 1}/${totalPages}` : ''}
-          </p>
-          {totalPages > 1 && (
-            <div className="flex gap-2">
-              <button
-                type="button"
-                disabled={!canGoPrev}
-                onClick={() => setPage((p) => Math.max(0, p - 1))}
-                className="rounded border border-[#D8DEE6] px-3 py-1 text-xs disabled:opacity-40"
-              >
-                {COPY.pagePrev}
-              </button>
-              <button
-                type="button"
-                disabled={!canGoNext}
-                onClick={() => setPage((p) => p + 1)}
-                className="rounded border border-[#D8DEE6] px-3 py-1 text-xs disabled:opacity-40"
-              >
-                {COPY.pageNext}
-              </button>
+          )}
+          {showWardSelector && (
+            <div className="min-w-[200px] max-w-xs">
+              <AppSelect
+                label={COPY.filterWard}
+                value={locationWardCode}
+                onChange={setLocationWardCode}
+                disabled={wards.length === 0 && !locationProvinceCode}
+                options={[
+                  { value: '', label: COPY.filterAllWards },
+                  ...wards.map((w) => ({ value: w.code, label: w.name })),
+                ]}
+              />
             </div>
           )}
         </div>
       )}
+
+      {queueTab === 'pending' ? (
+        pendingLoading ? (
+          <FilterableTableSkeleton cols={4} />
+        ) : pendingRouting.length === 0 ? (
+          <AppEmptyState
+            title={COPY.emptyPending}
+            description="Không có yêu cầu chuyển phạm vi nào đang chờ xử lý."
+            icon={<FileText className="h-10 w-10" />}
+          />
+        ) : (
+          <FilterableDataTable
+            columns={pendingColumns}
+            data={pendingRouting}
+            rowKey={(item) => item.routingRequestId}
+            emptyMessage={COPY.emptyPending}
+            minTableWidth="min-w-[980px]"
+          />
+        )
+      ) : (
+        <FilterableDataTable
+          columns={caseColumns}
+          data={displayedCases}
+          rowKey={(c) => c.id}
+          loading={loading}
+          refreshing={refreshing}
+          error={error}
+          onRetry={() => setRetryKey((k) => k + 1)}
+          retryLabel={COPY.retry}
+          emptyMessage={emptyCasesMessage}
+          filteredEmptyMessage={COPY.emptyFiltered}
+          hasUnfilteredData={cases.length > 0}
+          onRowClick={(c) => navigate(`/internal/cases/${c.id}`)}
+        />
+      )}
+
+      {!loading && !error && queueTab !== 'pending' && displayedCases.length > 0 && (
+        <p className="mt-3.5 text-center text-[11.5px] text-muted-foreground/80">
+          Hiển thị {displayedCases.length} / {totalElements} {COPY.showingCases}
+          {totalPages > 1 ? ` · Trang ${page + 1}/${totalPages}` : ''}
+        </p>
+      )}
+
+      {!loading && !error && queueTab !== 'pending' && totalPages > 1 && (
+        <div className="mt-2 flex justify-center gap-2">
+          <AppButton
+            variant="outlined"
+            disabled={page <= 0}
+            onClick={() => setPage((p) => Math.max(0, p - 1))}
+          >
+            {COPY.pagePrev}
+          </AppButton>
+          <AppButton
+            variant="outlined"
+            disabled={page + 1 >= totalPages}
+            onClick={() => setPage((p) => p + 1)}
+          >
+            {COPY.pageNext}
+          </AppButton>
+        </div>
+      )}
+
+      {queueTab === 'pending' && error ? (
+        <div className="mt-4">
+          <AppAlert severity="error">{error}</AppAlert>
+        </div>
+      ) : null}
+
+      <AppDialog
+        open={rejectTarget !== null}
+        onClose={() => {
+          setRejectTarget(null);
+          setRejectReason('');
+        }}
+        title={COPY.routingRejectTitle}
+        description={COPY.routingRejectDescription}
+        actions={
+          <>
+            <AppButton
+              variant="text"
+              onClick={() => {
+                setRejectTarget(null);
+                setRejectReason('');
+              }}
+            >
+              Hủy
+            </AppButton>
+            <AppButton variant="contained" color="error" onClick={() => void handleRejectConfirm()}>
+              {COPY.routingReject}
+            </AppButton>
+          </>
+        }
+      >
+        <AppTextarea
+          label="Lý do"
+          value={rejectReason}
+          onChange={(event) => setRejectReason(event.target.value)}
+          minRows={3}
+        />
+      </AppDialog>
     </div>
   );
 }

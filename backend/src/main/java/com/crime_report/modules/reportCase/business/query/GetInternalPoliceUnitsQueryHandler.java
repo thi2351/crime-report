@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.business.query;
 
+import com.crime_report.shared.exception.ReportCaseErrors;
+
 import com.crime_report.modules.auth.domain.CurrentUser;
 import com.crime_report.modules.auth.domain.Jurisdiction;
 import com.crime_report.modules.auth.service.CurrentUserService;
@@ -49,7 +51,7 @@ public class GetInternalPoliceUnitsQueryHandler {
 			return policeUnitRepository.listAllActive();
 		}
 		if (user.jurisdictions().isEmpty()) {
-			throw Errors.forbidden(Errors.JURISDICTION_DENIED);
+			throw Errors.forbidden(ReportCaseErrors.JURISDICTION_DENIED);
 		}
 		Map<UUID, PoliceUnitRow> merged = new LinkedHashMap<>();
 		for (Jurisdiction jurisdiction : user.jurisdictions()) {

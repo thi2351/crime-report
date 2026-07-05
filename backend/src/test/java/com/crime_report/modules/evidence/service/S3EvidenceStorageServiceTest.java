@@ -1,23 +1,24 @@
 package com.crime_report.modules.evidence.service;
 
-import com.crime_report.modules.evidence.config.S3EvidenceStorageProperties;
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import static org.mockito.ArgumentMatchers.any;
 import org.mockito.Mock;
+import static org.mockito.Mockito.when;
 import org.mockito.junit.jupiter.MockitoExtension;
+
+import com.crime_report.modules.evidence.config.S3EvidenceStorageProperties;
+
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
 import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
-
-import java.util.UUID;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class S3EvidenceStorageServiceTest {
@@ -96,6 +97,6 @@ class S3EvidenceStorageServiceTest {
 	@Test
 	void buildStorageKey_usesCanonicalPath() {
 		String key = storageService.buildStorageKey(caseId, evidenceId, "video.mp4");
-		assertThat(key).isEqualTo("cases/" + caseId + "/" + evidenceId + "/video.mp4");
+		assertThat(key).isEqualTo("cases/" + caseId + "/" + evidenceId + "_video.mp4");
 	}
 }

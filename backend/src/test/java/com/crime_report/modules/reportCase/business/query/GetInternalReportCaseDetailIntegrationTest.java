@@ -18,8 +18,9 @@ import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
 import com.crime_report.modules.evidence.docEntities.EvidenceFileEntity;
 import com.crime_report.modules.evidence.docEntities.repository.EvidenceFileJpaRepository;
 import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
-import com.crime_report.modules.reportCase.docEntities.repository.CaseStatusHistoryJdbcRepository;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
+import com.crime_report.modules.reportCase.service.CaseActivityRecorder;
+import com.crime_report.testsupport.CaseActivityTestSupport;
 import com.crime_report.shared.exception.ValidatorException;
 import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
@@ -47,7 +48,7 @@ class GetInternalReportCaseDetailIntegrationTest {
 	private JdbcTemplate jdbc;
 
 	@Autowired
-	private CaseStatusHistoryJdbcRepository caseStatusHistoryRepository;
+	private CaseActivityRecorder activityRecorder;
 
 	@Autowired
 	private EvidenceFileJpaRepository evidenceRepository;
@@ -64,15 +65,15 @@ class GetInternalReportCaseDetailIntegrationTest {
 		insertReportCase(
 				caseId, "RC-CM06-001", "12", "7948", InternalCaseStatus.VERIFYING,
 				assignedUnitId, OFFICER_DEMO_ID, reportedAt);
-		caseStatusHistoryRepository.insert(
-				UUID.randomUUID(), caseId, null, InternalCaseStatus.NEW.name(), null, null, reportedAt);
-		caseStatusHistoryRepository.insert(
-				UUID.randomUUID(),
+		CaseActivityTestSupport.seedSubmitted(activityRecorder, caseId, reportedAt);
+		CaseActivityTestSupport.seedStatusChanged(
+				activityRecorder,
 				caseId,
-				InternalCaseStatus.NEW.name(),
-				InternalCaseStatus.VERIFYING.name(),
+				OFFICER_DEMO_ID,
+				"officer.demo",
+				InternalCaseStatus.NEW,
+				InternalCaseStatus.VERIFYING,
 				"Start verification",
-				null,
 				reviewAt);
 
 		Instant expiresAt = Instant.now().plusSeconds(7200);
@@ -86,20 +87,25 @@ class GetInternalReportCaseDetailIntegrationTest {
 		assertThat(detail.categoryCode()).isEqualTo("SOCIAL_ORDER");
 		assertThat(detail.urgencyLevel()).isEqualTo("MEDIUM");
 		assertThat(detail.location().wardCode()).isEqualTo("7948");
-		assertThat(detail.assignedUnitId()).isEqualTo(assignedUnitId);
-		assertThat(detail.assignedOfficerId()).isEqualTo(OFFICER_DEMO_ID);
-		assertThat(detail.assignedOfficerUsername()).isEqualTo("officer.demo");
-		assertThat(detail.assignedUnitName()).isEqualTo("CAP Phường Bến Thành");
+		assertThat(detail.handlingUnitId()).isEqualTo(assignedUnitId);
+		assertThat(detail.primaryOfficerId()).isEqualTo(OFFICER_DEMO_ID);
+		assertThat(detail.primaryOfficerUsername()).isEqualTo("officer.demo");
+		assertThat(detail.handlingUnitName()).isEqualTo("CAP Phường Bến Thành");
+		assertThat(detail.receivingUnitId()).isEqualTo(assignedUnitId);
 		assertThat(detail.version()).isEqualTo(1);
-		assertThat(detail.statusHistory()).hasSize(2);
-		assertThat(detail.statusHistory().get(1).toStatus()).isEqualTo(InternalCaseStatus.VERIFYING.name());
+		assertThat(detail.activityLog()).hasSize(2);
+		assertThat(detail.activityLog().get(1).details()).anySatisfy(item -> {
+			assertThat(item.label()).isEqualTo("Sang");
+			assertThat(item.value()).isEqualTo("Đang xác minh");
+		});
+		assertThat(detail.activityLog().get(1).actorName()).isEqualTo("officer.demo");
 		assertThat(detail.evidenceSummary().totalFiles()).isEqualTo(2);
 		assertThat(detail.evidence()).hasSize(2);
 		assertThat(detail.evidence().get(0).uploadExpiresAt()).isAfter(Instant.now());
 	}
 
 	@Test
-	void outOfJurisdictionReturnsForbidden() {
+	void outOfJurisdictionReturnsNotFound() {
 		authenticateOfficer();
 
 		UUID caseId = UUID.randomUUID();
@@ -109,7 +115,7 @@ class GetInternalReportCaseDetailIntegrationTest {
 		assertThatThrownBy(() -> detailHandler.handle(caseId))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getHttpCode().value())
-						.isEqualTo(HttpStatus.FORBIDDEN.value()));
+						.isEqualTo(HttpStatus.NOT_FOUND.value()));
 	}
 
 	@Test
@@ -138,7 +144,7 @@ class GetInternalReportCaseDetailIntegrationTest {
 	}
 
 	@Test
-	void assignedOfficerOpeningNewCaseBeginsVerification() {
+	void assignedOfficerOpeningNewCaseLeavesStatusNew() {
 		authenticateOfficer();
 
 		UUID caseId = UUID.randomUUID();
@@ -149,21 +155,18 @@ class GetInternalReportCaseDetailIntegrationTest {
 
 		var detail = detailHandler.handle(caseId);
 
-		assertThat(detail.status()).isEqualTo(InternalCaseStatus.VERIFYING.name());
-		assertThat(detail.version()).isEqualTo(2);
-		assertThat(detail.statusHistory()).anySatisfy(entry -> {
-			assertThat(entry.fromStatus()).isEqualTo(InternalCaseStatus.NEW.name());
-			assertThat(entry.toStatus()).isEqualTo(InternalCaseStatus.VERIFYING.name());
-			assertThat(entry.reason()).isEqualTo("Opened for verification");
-		});
+		assertThat(detail.status()).isEqualTo(InternalCaseStatus.NEW.name());
+		assertThat(detail.version()).isEqualTo(1);
+		assertThat(detail.activityLog()).noneSatisfy(entry ->
+				assertThat(entry.eventType()).isEqualTo("CASE_OPENED"));
 
 		String dbStatus = jdbc.queryForObject(
 				"SELECT status FROM report_cases WHERE id = ?", String.class, caseId);
-		assertThat(dbStatus).isEqualTo(InternalCaseStatus.VERIFYING.name());
+		assertThat(dbStatus).isEqualTo(InternalCaseStatus.NEW.name());
 	}
 
 	@Test
-	void secondDetailFetchAfterVerificationIsIdempotent() {
+	void repeatedGetOnNewCaseIsReadOnly() {
 		authenticateOfficer();
 
 		UUID caseId = UUID.randomUUID();
@@ -175,18 +178,18 @@ class GetInternalReportCaseDetailIntegrationTest {
 		detailHandler.handle(caseId);
 		var second = detailHandler.handle(caseId);
 
-		assertThat(second.status()).isEqualTo(InternalCaseStatus.VERIFYING.name());
-		assertThat(second.version()).isEqualTo(2);
-		Long historyCount = jdbc.queryForObject(
-				"SELECT COUNT(*) FROM case_status_histories WHERE case_id = ? AND to_status = ?",
+		assertThat(second.status()).isEqualTo(InternalCaseStatus.NEW.name());
+		assertThat(second.version()).isEqualTo(1);
+		Long statusChangeCount = jdbc.queryForObject(
+				"SELECT COUNT(*) FROM case_events WHERE case_id = ? AND event_type = ?",
 				Long.class,
 				caseId,
-				InternalCaseStatus.VERIFYING.name());
-		assertThat(historyCount).isEqualTo(1L);
+				"STATUS_CHANGED");
+		assertThat(statusChangeCount).isZero();
 	}
 
 	@Test
-	void provinceCommanderOutOfProvinceReturnsForbidden() {
+	void provinceCommanderOutOfProvinceReturnsNotFound() {
 		authenticate("commander.province.demo");
 
 		UUID caseId = UUID.randomUUID();
@@ -196,7 +199,7 @@ class GetInternalReportCaseDetailIntegrationTest {
 		assertThatThrownBy(() -> detailHandler.handle(caseId))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getHttpCode().value())
-						.isEqualTo(HttpStatus.FORBIDDEN.value()));
+						.isEqualTo(HttpStatus.NOT_FOUND.value()));
 	}
 
 	private void authenticateOfficer() {
@@ -224,8 +227,8 @@ class GetInternalReportCaseDetailIntegrationTest {
 				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
 				    province_code, ward_code, address_text,
-				    assigned_unit_id, assigned_officer_id, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				    handling_unit_id, primary_officer_id, receiving_unit_id, version, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
@@ -245,6 +248,7 @@ class GetInternalReportCaseDetailIntegrationTest {
 				"Test address",
 				assignedUnitId,
 				assignedOfficerId,
+				assignedUnitId,
 				1,
 				Timestamp.from(reportedAt),
 				Timestamp.from(reportedAt));
@@ -252,15 +256,17 @@ class GetInternalReportCaseDetailIntegrationTest {
 
 	private static EvidenceFileEntity pendingEvidence(UUID caseId, String fileName, Instant expiresAt) {
 		Instant now = Instant.now();
+		UUID evidenceId = UUID.randomUUID();
 		var entity = new EvidenceFileEntity();
-		entity.setId(UUID.randomUUID());
+		entity.setId(evidenceId);
+		entity.setFriendlyEvidenceId(evidenceId.toString());
 		entity.setCaseId(caseId);
 		entity.setFileName(fileName);
 		entity.setFileType("image");
 		entity.setMimeType("image/jpeg");
 		entity.setFileSize(2048);
 		entity.setStorageBucket("evidence");
-		entity.setStorageKey("cases/" + caseId + "/" + fileName);
+		entity.setStorageKey("cases/" + caseId + "/" + evidenceId + "_" + fileName);
 		entity.setUploadStatus(EvidenceUploadStatus.PendingUpload);
 		entity.setUploadExpiresAt(expiresAt);
 		entity.setCreatedAt(now);
@@ -270,15 +276,17 @@ class GetInternalReportCaseDetailIntegrationTest {
 
 	private static EvidenceFileEntity uploadedEvidence(UUID caseId, String fileName) {
 		Instant now = Instant.now();
+		UUID evidenceId = UUID.randomUUID();
 		var entity = new EvidenceFileEntity();
-		entity.setId(UUID.randomUUID());
+		entity.setId(evidenceId);
+		entity.setFriendlyEvidenceId(evidenceId.toString());
 		entity.setCaseId(caseId);
 		entity.setFileName(fileName);
 		entity.setFileType("video");
 		entity.setMimeType("video/mp4");
 		entity.setFileSize(4096);
 		entity.setStorageBucket("evidence");
-		entity.setStorageKey("cases/" + caseId + "/" + fileName);
+		entity.setStorageKey("cases/" + caseId + "/" + evidenceId + "_" + fileName);
 		entity.setUploadStatus(EvidenceUploadStatus.Uploaded);
 		entity.setUploadedAt(now);
 		entity.setCreatedAt(now);

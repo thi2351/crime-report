@@ -1,5 +1,8 @@
 package com.crime_report.modules.reportCase.docEntities.repository;
 
+import com.crime_report.shared.exception.ReportCaseErrors;
+import com.crime_report.shared.exception.RoutingErrors;
+
 import com.crime_report.modules.auth.domain.CurrentUser;
 import com.crime_report.modules.auth.service.JurisdictionMatcher;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
@@ -8,6 +11,8 @@ import com.crime_report.modules.reportCase.domain.PublicCaseStatus;
 import com.crime_report.modules.reportCase.domain.PublicStatusMapper;
 import com.crime_report.modules.reportCase.domain.ReportCaseRow;
 import com.crime_report.modules.reportCase.domain.ReportCaseWithCategoryRow;
+import com.crime_report.modules.reportCase.domain.UnitQueueSql;
+import com.crime_report.modules.urgencyscoring.domain.UrgencyAnswerMaps;
 import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.pagination.SortDirection;
 import org.springframework.dao.DuplicateKeyException;
@@ -34,8 +39,8 @@ public class ReportCaseJdbcRepository {
 					mapReportCaseRow(rs),
 					rs.getString("category_code"),
 					rs.getString("category_name"),
-					rs.getString("assigned_officer_username"),
-					rs.getString("assigned_unit_name"));
+					rs.getString("primary_officer_username"),
+					rs.getString("handling_unit_name"));
 
 	private static final RowMapper<ReportCaseWithCategoryRow> CITIZEN_LIST_ROW_MAPPER = (rs, rowNum) ->
 			new ReportCaseWithCategoryRow(
@@ -56,6 +61,7 @@ public class ReportCaseJdbcRepository {
 			insertForH2(row);
 			return;
 		}
+		var legacy = UrgencyAnswerMaps.legacyMirrorBooleansFromJson(row.urgencyAnswersJson());
 		jdbc.update(
 				"""
 				INSERT INTO report_cases (
@@ -63,17 +69,19 @@ public class ReportCaseJdbcRepository {
 				    occurred_at, reported_at, status,
 				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
+				    urgency_answers,
 				    province_code, ward_code, address_text,
 				    incident_location, reporter_identity_id, version,
-				    created_at, updated_at
+				    anonymity_acknowledged_at, created_at, updated_at
 				) VALUES (
 				    ?, ?, ?, ?,
 				    ?, ?, ?,
 				    ?, ?, ?,
 				    ?, ?, ?,
+				    ?::jsonb,
 				    ?, ?, ?,
 				    ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?, ?,
-				    ?, ?
+				    ?, ?, ?
 				)
 				""",
 				row.id(),
@@ -83,12 +91,13 @@ public class ReportCaseJdbcRepository {
 				row.occurredAt() == null ? null : Timestamp.from(row.occurredAt()),
 				Timestamp.from(row.reportedAt()),
 				row.status(),
-				row.hasWeapon(),
-				row.isHappeningNow(),
-				row.hasInjuredPeople(),
+				legacy.hasWeapon(),
+				legacy.isHappeningNow(),
+				legacy.hasInjuredPeople(),
 				row.urgencyScore(),
 				row.urgencyLevel(),
 				row.urgencyStatus(),
+				row.urgencyAnswersJson(),
 				row.provinceCode(),
 				row.wardCode(),
 				row.addressText(),
@@ -96,6 +105,7 @@ public class ReportCaseJdbcRepository {
 				row.latitude(),
 				row.reporterIdentityId(),
 				row.version(),
+				row.anonymityAcknowledgedAt() == null ? null : Timestamp.from(row.anonymityAcknowledgedAt()),
 				Timestamp.from(row.createdAt()),
 				Timestamp.from(row.updatedAt()));
 	}
@@ -108,6 +118,7 @@ public class ReportCaseJdbcRepository {
 		if (usesH2()) {
 			return insertIfCaseCodeNotExistsForH2(row);
 		}
+		var legacy = UrgencyAnswerMaps.legacyMirrorBooleansFromJson(row.urgencyAnswersJson());
 		var codes = jdbc.query(
 				"""
 				INSERT INTO report_cases (
@@ -115,17 +126,19 @@ public class ReportCaseJdbcRepository {
 				    occurred_at, reported_at, status,
 				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
+				    urgency_answers,
 				    province_code, ward_code, address_text,
 				    incident_location, reporter_identity_id, version,
-				    created_at, updated_at
+				    anonymity_acknowledged_at, created_at, updated_at
 				) VALUES (
 				    ?, ?, ?, ?,
 				    ?, ?, ?,
 				    ?, ?, ?,
 				    ?, ?, ?,
+				    ?::jsonb,
 				    ?, ?, ?,
 				    ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?, ?,
-				    ?, ?
+				    ?, ?, ?
 				)
 				ON CONFLICT (case_code) DO NOTHING
 				RETURNING case_code
@@ -138,12 +151,13 @@ public class ReportCaseJdbcRepository {
 				row.occurredAt() == null ? null : Timestamp.from(row.occurredAt()),
 				Timestamp.from(row.reportedAt()),
 				row.status(),
-				row.hasWeapon(),
-				row.isHappeningNow(),
-				row.hasInjuredPeople(),
+				legacy.hasWeapon(),
+				legacy.isHappeningNow(),
+				legacy.hasInjuredPeople(),
 				row.urgencyScore(),
 				row.urgencyLevel(),
 				row.urgencyStatus(),
+				row.urgencyAnswersJson(),
 				row.provinceCode(),
 				row.wardCode(),
 				row.addressText(),
@@ -151,6 +165,7 @@ public class ReportCaseJdbcRepository {
 				row.latitude(),
 				row.reporterIdentityId(),
 				row.version(),
+				row.anonymityAcknowledgedAt() == null ? null : Timestamp.from(row.anonymityAcknowledgedAt()),
 				Timestamp.from(row.createdAt()),
 				Timestamp.from(row.updatedAt()));
 		return codes.stream().findFirst();
@@ -185,6 +200,7 @@ public class ReportCaseJdbcRepository {
 	}
 
 	private void insertForH2(NewReportCase row) {
+		var legacy = UrgencyAnswerMaps.legacyMirrorBooleansFromJson(row.urgencyAnswersJson());
 		jdbc.update(
 				"""
 				INSERT INTO report_cases (
@@ -192,16 +208,18 @@ public class ReportCaseJdbcRepository {
 				    occurred_at, reported_at, status,
 				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
+				    urgency_answers,
 				    province_code, ward_code, address_text,
 				    reporter_identity_id, version,
-				    created_at, updated_at
+				    anonymity_acknowledged_at, created_at, updated_at
 				) VALUES (
 				    ?, ?, ?, ?,
 				    ?, ?, ?,
 				    ?, ?, ?,
 				    ?, ?, ?,
+				    ?,
 				    ?, ?, ?,
-				    ?, ?,
+				    ?, ?, ?,
 				    ?, ?
 				)
 				""",
@@ -212,17 +230,19 @@ public class ReportCaseJdbcRepository {
 				row.occurredAt() == null ? null : Timestamp.from(row.occurredAt()),
 				Timestamp.from(row.reportedAt()),
 				row.status(),
-				row.hasWeapon(),
-				row.isHappeningNow(),
-				row.hasInjuredPeople(),
+				legacy.hasWeapon(),
+				legacy.isHappeningNow(),
+				legacy.hasInjuredPeople(),
 				row.urgencyScore(),
 				row.urgencyLevel(),
 				row.urgencyStatus(),
+				row.urgencyAnswersJson(),
 				row.provinceCode(),
 				row.wardCode(),
 				row.addressText(),
 				row.reporterIdentityId(),
 				row.version(),
+				row.anonymityAcknowledgedAt() == null ? null : Timestamp.from(row.anonymityAcknowledgedAt()),
 				Timestamp.from(row.createdAt()),
 				Timestamp.from(row.updatedAt()));
 	}
@@ -242,9 +262,9 @@ public class ReportCaseJdbcRepository {
 				SELECT id, case_code, category_id, description,
 				       occurred_at, reported_at, status,
 				       has_weapon, is_happening_now, has_injured_people,
-				       urgency_score, urgency_level, urgency_status,
+				       urgency_score, urgency_level, urgency_status, urgency_answers,
 				       province_code, ward_code, address_text,
-				       assigned_unit_id, assigned_officer_id, version, created_at
+				       handling_unit_id, primary_officer_id, receiving_unit_id, version, created_at
 				FROM report_cases
 				WHERE id = ? AND deleted_at IS NULL
 				""",
@@ -254,7 +274,7 @@ public class ReportCaseJdbcRepository {
 	}
 
 	public ReportCaseRow requireById(UUID id) {
-		return findById(id).orElseThrow(() -> Errors.notFound(Errors.REPORT_CASE_NOT_FOUND));
+		return findById(id).orElseThrow(() -> Errors.notFound(ReportCaseErrors.REPORT_CASE_NOT_FOUND));
 	}
 
 	public ReportCaseRow requireByCaseCode(String caseCode) {
@@ -263,20 +283,20 @@ public class ReportCaseJdbcRepository {
 				SELECT id, case_code, category_id, description,
 				       occurred_at, reported_at, status,
 				       has_weapon, is_happening_now, has_injured_people,
-				       urgency_score, urgency_level, urgency_status,
+				       urgency_score, urgency_level, urgency_status, urgency_answers,
 				       province_code, ward_code, address_text,
-				       assigned_unit_id, assigned_officer_id, version, created_at
+				       handling_unit_id, primary_officer_id, receiving_unit_id, version, created_at
 				FROM report_cases
 				WHERE case_code = ? AND deleted_at IS NULL
 				""",
 				ROW_MAPPER,
 				caseCode);
 		return rows.stream().findFirst()
-				.orElseThrow(() -> Errors.notFound(Errors.REPORT_CASE_NOT_FOUND));
+				.orElseThrow(() -> Errors.notFound(ReportCaseErrors.REPORT_CASE_NOT_FOUND));
 	}
 
 	public ReportCaseWithCategoryRow requireDetailById(UUID id) {
-		return findDetailById(id).orElseThrow(() -> Errors.notFound(Errors.REPORT_CASE_NOT_FOUND));
+		return findDetailById(id).orElseThrow(() -> Errors.notFound(ReportCaseErrors.REPORT_CASE_NOT_FOUND));
 	}
 
 	public Optional<ReportCaseWithCategoryRow> findDetailById(UUID id) {
@@ -314,93 +334,196 @@ public class ReportCaseJdbcRepository {
 				caseId,
 				expectedVersion);
 		if (updated == 0) {
-			throw Errors.badRequest(Errors.REPORT_CASE_VERSION_CONFLICT);
+			throw Errors.badRequest(ReportCaseErrors.REPORT_CASE_VERSION_CONFLICT);
 		}
 	}
 
-	public void transferToInvestigation(UUID caseId, UUID unitId, int expectedVersion) {
+	/** Sets {@link InternalCaseStatus#WAITING_FOR_TRANSFER} only from routable pre-pending statuses. */
+	public void beginWaitingForTransfer(UUID caseId, int expectedVersion) {
 		Instant now = Instant.now();
 		int updated = jdbc.update(
 				"""
 				UPDATE report_cases
-				SET status = ?, assigned_unit_id = ?, assigned_officer_id = NULL, auto_assigned = FALSE,
-				    version = version + 1, updated_at = ?
+				SET status = ?, version = version + 1, updated_at = ?
 				WHERE id = ? AND version = ? AND deleted_at IS NULL
+				  AND status IN (?, ?)
 				""",
-				InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION.name(),
-				unitId,
+				InternalCaseStatus.WAITING_FOR_TRANSFER.name(),
 				Timestamp.from(now),
 				caseId,
-				expectedVersion);
+				expectedVersion,
+				InternalCaseStatus.VERIFYING.name(),
+				InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION.name());
 		if (updated == 0) {
-			throw Errors.badRequest(Errors.REPORT_CASE_VERSION_CONFLICT);
+			Integer currentVersion = jdbc.queryForObject(
+					"SELECT version FROM report_cases WHERE id = ? AND deleted_at IS NULL",
+					Integer.class,
+					caseId);
+			if (currentVersion == null || currentVersion != expectedVersion) {
+				throw Errors.badRequest(ReportCaseErrors.REPORT_CASE_VERSION_CONFLICT);
+			}
+			throw Errors.badRequest(RoutingErrors.ROUTING_INVALID_STATUS);
 		}
 	}
 
-	public int assignAutoDispatch(UUID caseId, UUID officerId, UUID unitId) {
-		return jdbc.update(
-				"""
-				UPDATE report_cases
-				SET assigned_officer_id = ?, assigned_unit_id = ?, auto_assigned = TRUE, updated_at = ?
-				WHERE id = ? AND assigned_officer_id IS NULL AND deleted_at IS NULL
-				""",
-				officerId,
-				unitId,
-				Timestamp.from(Instant.now()),
-				caseId);
-	}
-
-	/** Reassigns to a province on-duty officer when a ward escalates the case upward. */
-	public int assignProvinceEscalation(UUID caseId, UUID officerId, UUID unitId) {
-		return jdbc.update(
-				"""
-				UPDATE report_cases
-				SET assigned_officer_id = ?, assigned_unit_id = ?, auto_assigned = TRUE, updated_at = ?
-				WHERE id = ? AND deleted_at IS NULL
-				""",
-				officerId,
-				unitId,
-				Timestamp.from(Instant.now()),
-				caseId);
-	}
-
-	public int assignUnitStaff(UUID caseId, UUID officerId, UUID unitId) {
-		return jdbc.update(
-				"""
-				UPDATE report_cases
-				SET assigned_officer_id = ?, assigned_unit_id = ?, auto_assigned = TRUE, updated_at = ?
-				WHERE id = ?
-				  AND status = ?
-				  AND assigned_officer_id IS NULL
-				  AND assigned_unit_id = ?
-				  AND deleted_at IS NULL
-				""",
-				officerId,
-				unitId,
-				Timestamp.from(Instant.now()),
-				caseId,
-				InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION.name(),
-				unitId);
-	}
-
-	public void applyRoutingFromUnit(UUID caseId, UUID unitId, String wardCode, InternalCaseStatus status) {
+	public void restoreAfterInvestigationHandoffReject(
+			UUID caseId, UUID fromUnitId, InternalCaseStatus statusBefore) {
 		Instant now = Instant.now();
 		int updated = jdbc.update(
 				"""
 				UPDATE report_cases
-				SET assigned_unit_id = ?, ward_code = ?, assigned_officer_id = NULL,
-				    status = ?, version = version + 1, updated_at = ?
+				SET status = ?, handling_unit_id = ?, version = version + 1, updated_at = ?
 				WHERE id = ? AND status = ? AND deleted_at IS NULL
 				""",
-				unitId,
-				wardCode,
-				status.name(),
+				statusBefore.name(),
+				fromUnitId,
 				Timestamp.from(now),
 				caseId,
 				InternalCaseStatus.WAITING_FOR_TRANSFER.name());
 		if (updated == 0) {
-			throw Errors.badRequest(Errors.ROUTING_INVALID_STATUS);
+			throw Errors.badRequest(RoutingErrors.ROUTING_INVALID_STATUS);
 		}
+	}
+
+	public void acceptInvestigationHandoff(UUID caseId, UUID targetUnitId) {
+		Instant now = Instant.now();
+		int updated = jdbc.update(
+				"""
+				UPDATE report_cases
+				SET status = ?, handling_unit_id = ?, primary_officer_id = NULL, auto_assigned = FALSE,
+				    version = version + 1, updated_at = ?
+				WHERE id = ? AND status = ? AND deleted_at IS NULL
+				""",
+				InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION.name(),
+				targetUnitId,
+				Timestamp.from(now),
+				caseId,
+				InternalCaseStatus.WAITING_FOR_TRANSFER.name());
+		if (updated == 0) {
+			throw Errors.badRequest(RoutingErrors.ROUTING_INVALID_STATUS);
+		}
+	}
+
+	public int routeToUnitQueue(
+			UUID caseId,
+			UUID targetUnitId,
+			InternalCaseStatus postRouteStatus,
+			Instant occurredAt) {
+		return jdbc.update(
+				"""
+				UPDATE report_cases
+				SET handling_unit_id = ?,
+				    primary_officer_id = NULL,
+				    receiving_unit_id = COALESCE(receiving_unit_id, ?),
+				    status = ?,
+				    auto_assigned = FALSE,
+				    version = version + 1,
+				    updated_at = ?
+				WHERE id = ? AND deleted_at IS NULL
+				  AND (handling_unit_id IS DISTINCT FROM ? OR primary_officer_id IS NOT NULL)
+				""",
+				targetUnitId,
+				targetUnitId,
+				postRouteStatus.name(),
+				Timestamp.from(occurredAt),
+				caseId,
+				targetUnitId);
+	}
+
+	public void routeToUnitQueueAfterRouting(
+			UUID caseId,
+			UUID targetUnitId,
+			String wardCode,
+			InternalCaseStatus postRouteStatus,
+			Instant occurredAt) {
+		int updated = jdbc.update(
+				"""
+				UPDATE report_cases
+				SET handling_unit_id = ?,
+				    ward_code = ?,
+				    primary_officer_id = NULL,
+				    auto_assigned = FALSE,
+				    status = ?,
+				    version = version + 1,
+				    updated_at = ?
+				WHERE id = ? AND status = ? AND deleted_at IS NULL
+				""",
+				targetUnitId,
+				wardCode,
+				postRouteStatus.name(),
+				Timestamp.from(occurredAt),
+				caseId,
+				InternalCaseStatus.WAITING_FOR_TRANSFER.name());
+		if (updated == 0) {
+			throw Errors.badRequest(RoutingErrors.ROUTING_INVALID_STATUS);
+		}
+	}
+
+	public int claimUnassignedCase(
+			UUID caseId,
+			UUID officerId,
+			UUID handlingUnitId,
+			Instant occurredAt,
+			InternalCaseStatus requiredStatus,
+			InternalCaseStatus newStatus) {
+		if (newStatus != null) {
+			return jdbc.update(
+					"""
+					UPDATE report_cases
+					SET primary_officer_id = ?,
+					    status = ?,
+					    auto_assigned = FALSE,
+					    version = version + 1,
+					    updated_at = ?
+					WHERE id = ?
+					  AND status = ?
+					"""
+					+ UnitQueueSql.UNASSIGNED_AT_HANDLING_UNIT_UPDATE
+					+ """
+					  AND deleted_at IS NULL
+					""",
+					officerId,
+					newStatus.name(),
+					Timestamp.from(occurredAt),
+					caseId,
+					requiredStatus.name(),
+					handlingUnitId);
+		}
+		return jdbc.update(
+				"""
+				UPDATE report_cases
+				SET primary_officer_id = ?,
+				    auto_assigned = FALSE,
+				    version = version + 1,
+				    updated_at = ?
+				WHERE id = ?
+				  AND status = ?
+				"""
+				+ UnitQueueSql.UNASSIGNED_AT_HANDLING_UNIT_UPDATE
+				+ """
+				  AND deleted_at IS NULL
+				""",
+				officerId,
+				Timestamp.from(occurredAt),
+				caseId,
+				requiredStatus.name(),
+				handlingUnitId);
+	}
+
+	public int assignPrimaryOfficer(UUID caseId, UUID officerId, int expectedVersion, Instant updatedAt) {
+		return jdbc.update(
+				"""
+				UPDATE report_cases
+				SET primary_officer_id = ?,
+				    auto_assigned = FALSE,
+				    version = version + 1,
+				    updated_at = ?
+				WHERE id = ? AND version = ? AND deleted_at IS NULL
+				""",
+				officerId,
+				Timestamp.from(updatedAt),
+				caseId,
+				expectedVersion);
 	}
 
 	public java.util.Optional<String> findCategoryCodeByCaseId(UUID caseId) {
@@ -415,8 +538,8 @@ public class ReportCaseJdbcRepository {
 		return codes.stream().findFirst();
 	}
 
-	public long countBySubjectLookupKey(String subjectLookupKey, PublicCaseStatus publicStatus) {
-		CitizenListFilter filter = buildCitizenListFilter(subjectLookupKey, publicStatus);
+	public long countBySubjectLookupKeys(java.util.List<String> subjectLookupKeys, PublicCaseStatus publicStatus) {
+		CitizenListFilter filter = buildCitizenListFilter(subjectLookupKeys, publicStatus);
 		Long count = jdbc.queryForObject(
 				"SELECT COUNT(*) " + filter.fromClause() + filter.whereClause(),
 				Long.class,
@@ -425,13 +548,13 @@ public class ReportCaseJdbcRepository {
 	}
 
 	/** Citizen list: scoped by {@code subject_lookup_key} from JWT, not client input. */
-	public List<ReportCaseWithCategoryRow> findBySubjectLookupKey(
-			String subjectLookupKey,
+	public List<ReportCaseWithCategoryRow> findBySubjectLookupKeys(
+			java.util.List<String> subjectLookupKeys,
 			PublicCaseStatus publicStatus,
 			SortDirection sortDirection,
 			int offset,
 			int limit) {
-		CitizenListFilter filter = buildCitizenListFilter(subjectLookupKey, publicStatus);
+		CitizenListFilter filter = buildCitizenListFilter(subjectLookupKeys, publicStatus);
 		List<Object> params = new ArrayList<>(filter.params());
 		params.add(limit);
 		params.add(offset);
@@ -464,11 +587,14 @@ public class ReportCaseJdbcRepository {
 		List<Object> params = new ArrayList<>(officerListQuery.params());
 		params.add(limit);
 		params.add(offset);
+		String orderBy = filter.unitQueueSort()
+				? " ORDER BY COALESCE(rc.urgency_score, 0) DESC, rc.reported_at ASC"
+				: " ORDER BY rc.reported_at " + sortDirection.toSqlKeyword();
 		return jdbc.query(
 				listSelectSql()
 						+ officerListQuery.fromClause()
 						+ officerListQuery.whereClause()
-						+ " ORDER BY rc.reported_at " + sortDirection.toSqlKeyword()
+						+ orderBy
 						+ " LIMIT ? OFFSET ?",
 				LIST_ROW_MAPPER,
 				params.toArray());
@@ -516,9 +642,13 @@ public class ReportCaseJdbcRepository {
 			where.append(" AND rc.reported_at <= ?");
 			params.add(Timestamp.from(filter.reportedTo()));
 		}
-		if (filter.assignedOfficerId() != null) {
-			where.append(" AND rc.assigned_officer_id = ?");
-			params.add(filter.assignedOfficerId());
+		if (filter.primaryOfficerId() != null) {
+			where.append(" AND rc.primary_officer_id = ?");
+			params.add(filter.primaryOfficerId());
+		}
+		if (filter.unitQueue()) {
+			where.append(UnitQueueSql.UNASSIGNED_AT_HANDLING_UNIT_LIST);
+			params.add(filter.queueUnitId());
 		}
 		if (filter.searchText() != null) {
 			String pattern = "%" + filter.searchText() + "%";
@@ -551,13 +681,19 @@ public class ReportCaseJdbcRepository {
 		where.append(')');
 	}
 
-	private static CitizenListFilter buildCitizenListFilter(String subjectLookupKey, PublicCaseStatus publicStatus) {
+	private static CitizenListFilter buildCitizenListFilter(
+			java.util.List<String> subjectLookupKeys,
+			PublicCaseStatus publicStatus) {
+		if (subjectLookupKeys == null || subjectLookupKeys.isEmpty()) {
+			throw new IllegalArgumentException("subjectLookupKeys must not be empty");
+		}
 		List<Object> params = new ArrayList<>();
-		params.add(subjectLookupKey);
+		String placeholders = String.join(", ", java.util.Collections.nCopies(subjectLookupKeys.size(), "?"));
+		params.addAll(subjectLookupKeys);
 		StringBuilder where = new StringBuilder("""
-				 WHERE ccl.subject_lookup_key = ?
+				 WHERE ccl.subject_lookup_key IN (%s)
 				   AND rc.deleted_at IS NULL
-				""");
+				""".formatted(placeholders));
 		if (publicStatus != null) {
 			List<String> internalStatuses = PublicStatusMapper.internalStatusNames(publicStatus);
 			if (!internalStatuses.isEmpty()) {
@@ -575,9 +711,9 @@ public class ReportCaseJdbcRepository {
 				SELECT rc.id, rc.case_code, rc.category_id, rc.description,
 				       rc.occurred_at, rc.reported_at, rc.status,
 				       rc.has_weapon, rc.is_happening_now, rc.has_injured_people,
-				       rc.urgency_score, rc.urgency_level, rc.urgency_status,
+				       rc.urgency_score, rc.urgency_level, rc.urgency_status, rc.urgency_answers,
 				       rc.province_code, rc.ward_code, rc.address_text,
-				       rc.assigned_unit_id, rc.assigned_officer_id, rc.version, rc.created_at,
+				       rc.handling_unit_id, rc.primary_officer_id, rc.receiving_unit_id, rc.version, rc.created_at,
 				       cc.code AS category_code, cc.name AS category_name
 				""";
 	}
@@ -587,12 +723,12 @@ public class ReportCaseJdbcRepository {
 				SELECT rc.id, rc.case_code, rc.category_id, rc.description,
 				       rc.occurred_at, rc.reported_at, rc.status,
 				       rc.has_weapon, rc.is_happening_now, rc.has_injured_people,
-				       rc.urgency_score, rc.urgency_level, rc.urgency_status,
+				       rc.urgency_score, rc.urgency_level, rc.urgency_status, rc.urgency_answers,
 				       rc.province_code, rc.ward_code, rc.address_text,
-				       rc.assigned_unit_id, rc.assigned_officer_id, rc.version, rc.created_at,
+				       rc.handling_unit_id, rc.primary_officer_id, rc.receiving_unit_id, rc.version, rc.created_at,
 				       cc.code AS category_code, cc.name AS category_name,
-				       au.username AS assigned_officer_username,
-				       pu.name AS assigned_unit_name
+				       au.username AS primary_officer_username,
+				       pu.name AS handling_unit_name
 				""";
 	}
 
@@ -600,8 +736,8 @@ public class ReportCaseJdbcRepository {
 		return """
 				 FROM report_cases rc
 				 INNER JOIN crime_categories cc ON cc.id = rc.category_id
-				 LEFT JOIN users au ON au.id = rc.assigned_officer_id
-				 LEFT JOIN police_units pu ON pu.id = rc.assigned_unit_id
+				 LEFT JOIN users au ON au.id = rc.primary_officer_id
+				 LEFT JOIN police_units pu ON pu.id = rc.handling_unit_id
 				""";
 	}
 
@@ -628,11 +764,13 @@ public class ReportCaseJdbcRepository {
 				(Integer) rs.getObject("urgency_score"),
 				rs.getString("urgency_level"),
 				rs.getString("urgency_status"),
+				rs.getString("urgency_answers"),
 				rs.getString("province_code"),
 				rs.getString("ward_code"),
 				rs.getString("address_text"),
-				rs.getObject("assigned_unit_id", UUID.class),
-				rs.getObject("assigned_officer_id", UUID.class),
+				rs.getObject("handling_unit_id", UUID.class),
+				rs.getObject("primary_officer_id", UUID.class),
+				rs.getObject("receiving_unit_id", UUID.class),
 				rs.getInt("version"),
 				toInstant(rs.getTimestamp("created_at")));
 	}
@@ -661,12 +799,10 @@ public class ReportCaseJdbcRepository {
 			Instant occurredAt,
 			Instant reportedAt,
 			String status,
-			boolean hasWeapon,
-			boolean isHappeningNow,
-			boolean hasInjuredPeople,
 			int urgencyScore,
 			String urgencyLevel,
 			String urgencyStatus,
+			String urgencyAnswersJson,
 			String provinceCode,
 			String wardCode,
 			String addressText,
@@ -674,6 +810,7 @@ public class ReportCaseJdbcRepository {
 			double latitude,
 			UUID reporterIdentityId,
 			int version,
+			Instant anonymityAcknowledgedAt,
 			Instant createdAt,
 			Instant updatedAt) {
 	}

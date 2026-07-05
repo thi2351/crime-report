@@ -9,5 +9,5 @@ public record ChangeCaseStatusRequest(
 		String reason,
 		int version,
 		String lockToken,
-		UUID assignedUnitId) {
+		UUID handlingUnitId) {
 }

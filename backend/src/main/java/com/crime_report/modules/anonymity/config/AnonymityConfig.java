@@ -2,8 +2,11 @@ package com.crime_report.modules.anonymity.config;
 
 import com.crime_report.modules.anonymity.service.AesGcmReporterIdentityEncryptor;
 import com.crime_report.modules.anonymity.service.AnonymityProperties;
+import com.crime_report.modules.anonymity.service.HmacSubjectLookupKeyDeriver;
 import com.crime_report.modules.anonymity.service.ReporterIdentityEncryptor;
 import com.crime_report.modules.anonymity.service.StubReporterIdentityEncryptor;
+import com.crime_report.modules.anonymity.service.StubSubjectLookupKeyDeriver;
+import com.crime_report.modules.anonymity.service.SubjectLookupKeyDeriver;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -36,5 +39,18 @@ public class AnonymityConfig {
 	@ConditionalOnMissingBean(ReporterIdentityEncryptor.class)
 	ReporterIdentityEncryptor stubReporterIdentityEncryptor() {
 		return new StubReporterIdentityEncryptor();
+	}
+
+	@Bean
+	@ConditionalOnProperty(prefix = "app.anonymity", name = "subject-lookup-pepper")
+	SubjectLookupKeyDeriver hmacSubjectLookupKeyDeriver(AnonymityProperties properties) {
+		return new HmacSubjectLookupKeyDeriver(properties);
+	}
+
+	@Bean
+	@Profile("test")
+	@ConditionalOnMissingBean(SubjectLookupKeyDeriver.class)
+	SubjectLookupKeyDeriver stubSubjectLookupKeyDeriver() {
+		return new StubSubjectLookupKeyDeriver();
 	}
 }

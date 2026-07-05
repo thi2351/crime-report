@@ -7,15 +7,18 @@ import org.springframework.stereotype.Component;
 
 import com.crime_report.modules.evidence.docEntities.EvidenceFileEntity;
 import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
+import com.crime_report.modules.reportCase.domain.CaseClosureResultRow;
 import com.crime_report.modules.reportCase.domain.PublicStatusMapper;
 import com.crime_report.modules.reportCase.domain.ReportCaseRow;
 import com.crime_report.modules.reportCase.domain.ReportCaseWithCategoryRow;
+import com.crime_report.modules.reportCase.webModels.CaseStaffMemberResponse;
 import com.crime_report.modules.reportCase.webModels.CitizenReportCaseDetailResponse;
 import com.crime_report.modules.reportCase.webModels.CitizenReportCaseSummaryResponse;
+import com.crime_report.modules.reportCase.webModels.ClosureResultResponse;
 import com.crime_report.modules.reportCase.webModels.EvidenceSummaryResponse;
 import com.crime_report.modules.reportCase.webModels.InternalReportCaseDetailResponse;
 import com.crime_report.modules.reportCase.webModels.InternalReportCaseSummaryResponse;
-import com.crime_report.modules.reportCase.webModels.InternalStatusHistoryEntry;
+import com.crime_report.modules.reportCase.webModels.CaseEventView;
 import com.crime_report.modules.reportCase.webModels.NormalizedLocationResponse;
 import com.crime_report.modules.reportCase.webModels.PublicTimelineEntry;
 
@@ -42,7 +45,8 @@ public class ReportCaseResponseMapper {
 			ReportCaseRow row,
 			List<EvidenceFileEntity> evidence,
 			EvidenceSummaryResponse evidenceSummary,
-			List<PublicTimelineEntry> timeline) {
+			List<PublicTimelineEntry> timeline,
+			ClosureResultResponse closureResult) {
 		var publicStatus = PublicStatusMapper.toPublic(row.internalStatus());
 		return new CitizenReportCaseDetailResponse(
 				row.caseCode(),
@@ -58,7 +62,12 @@ public class ReportCaseResponseMapper {
 				evidence.stream()
 						.filter(e -> e.getUploadStatus() != EvidenceUploadStatus.Deleted)
 						.map(ReportCaseResponseMapper::toCitizenEvidenceItem)
-						.toList());
+						.toList(),
+				closureResult);
+	}
+
+	public ClosureResultResponse toClosureResult(CaseClosureResultRow row) {
+		return new ClosureResultResponse(row.descriptionText(), row.fileName(), row.hasFile());
 	}
 
 	public InternalReportCaseSummaryResponse toInternalSummary(ReportCaseWithCategoryRow row) {
@@ -79,17 +88,18 @@ public class ReportCaseResponseMapper {
 				reportCase.hasWeapon(),
 				reportCase.isHappeningNow(),
 				reportCase.hasInjuredPeople(),
-				reportCase.assignedUnitId(),
-				reportCase.assignedOfficerId(),
-				row.assignedOfficerUsername(),
-				row.assignedUnitName());
+				reportCase.handlingUnitId(),
+				reportCase.primaryOfficerId(),
+				row.primaryOfficerUsername(),
+				row.handlingUnitName());
 	}
 
 	public InternalReportCaseDetailResponse toInternalDetail(
 			ReportCaseWithCategoryRow row,
 			List<EvidenceFileEntity> evidence,
 			EvidenceSummaryResponse evidenceSummary,
-			List<InternalStatusHistoryEntry> statusHistory) {
+			List<CaseEventView> activityLog,
+			List<CaseStaffMemberResponse> caseStaff) {
 		var reportCase = row.reportCase();
 		return new InternalReportCaseDetailResponse(
 				reportCase.id(),
@@ -107,17 +117,19 @@ public class ReportCaseResponseMapper {
 				reportCase.urgencyLevel(),
 				reportCase.urgencyStatus(),
 				toLocation(reportCase),
-				reportCase.assignedUnitId(),
-				reportCase.assignedOfficerId(),
-				row.assignedOfficerUsername(),
-				row.assignedUnitName(),
+				reportCase.handlingUnitId(),
+				reportCase.primaryOfficerId(),
+				reportCase.receivingUnitId(),
+				row.primaryOfficerUsername(),
+				row.handlingUnitName(),
 				reportCase.version(),
 				evidenceSummary,
-				statusHistory,
+				activityLog,
 				evidence.stream()
 						.filter(e -> e.getUploadStatus() != EvidenceUploadStatus.Deleted)
 						.map(ReportCaseResponseMapper::toInternalEvidenceItem)
-						.toList());
+						.toList(),
+				caseStaff);
 	}
 
 	private static NormalizedLocationResponse toLocation(ReportCaseRow row) {
@@ -128,6 +140,7 @@ public class ReportCaseResponseMapper {
 	private static InternalReportCaseDetailResponse.EvidenceItem toInternalEvidenceItem(EvidenceFileEntity evidence) {
 		return new InternalReportCaseDetailResponse.EvidenceItem(
 				evidence.getId(),
+				evidence.getFriendlyEvidenceId(),
 				evidence.getFileName(),
 				evidence.getMimeType(),
 				evidence.getUploadStatus().name(),
@@ -139,7 +152,7 @@ public class ReportCaseResponseMapper {
 
 	private static CitizenReportCaseDetailResponse.EvidenceItem toCitizenEvidenceItem(EvidenceFileEntity evidence) {
 		return new CitizenReportCaseDetailResponse.EvidenceItem(
-				evidence.getId(),
+				evidence.getFriendlyEvidenceId(),
 				evidence.getFileName(),
 				evidence.getMimeType(),
 				evidence.getUploadStatus().name(),

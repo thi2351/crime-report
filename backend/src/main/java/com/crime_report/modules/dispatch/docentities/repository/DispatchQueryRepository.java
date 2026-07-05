@@ -1,13 +1,17 @@
 package com.crime_report.modules.dispatch.docentities.repository;
 
+import com.crime_report.modules.dispatch.domain.ActiveDutyShift;
 import com.crime_report.modules.dispatch.domain.EligibleDutyShift;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
 import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 
 @Repository
@@ -20,7 +24,7 @@ public class DispatchQueryRepository {
 			rs.getInt("open_count"));
 
 	private static final String OPEN_CASE_LOAD_PREDICATE = """
-		    WHERE rc.assigned_officer_id = ds.user_id
+		    WHERE rc.primary_officer_id = ds.user_id
 		      AND rc.province_code = ds.province_code
 		      AND rc.ward_code = ds.ward_code
 		      AND rc.status IN ('NEW', 'VERIFYING')
@@ -28,31 +32,32 @@ public class DispatchQueryRepository {
 		""";
 
 	private static final String OPEN_CASE_LOAD_PROVINCE_PREDICATE = """
-		    WHERE rc.assigned_officer_id = ds.user_id
+		    WHERE rc.primary_officer_id = ds.user_id
 		      AND rc.province_code = ds.province_code
 		      AND rc.status IN ('NEW', 'VERIFYING')
 		      AND rc.deleted_at IS NULL
 		""";
 
+	private static final String ACTIVE_SHIFT_WINDOW =
+			"ds.starts_at <= CURRENT_TIMESTAMP AND CURRENT_TIMESTAMP < ds.ends_at";
+
 	private static final String ELIGIBLE_SHIFT_PREDICATE = """
 		WHERE ds.province_code = ?
 		  AND ds.ward_code = ?
 		  AND ds.role_on_duty = 'DUTY_OFFICER'
-		  AND ds.starts_at <= CURRENT_TIMESTAMP
-		  AND CURRENT_TIMESTAMP < ds.ends_at
-		""";
+		"""
+			+ " AND " + ACTIVE_SHIFT_WINDOW;
 
 	private static final String ELIGIBLE_PROVINCE_SHIFT_PREDICATE = """
 		WHERE ds.province_code = ?
 		  AND ds.ward_code IS NULL
 		  AND ds.role_on_duty = 'DUTY_OFFICER'
-		  AND ds.starts_at <= CURRENT_TIMESTAMP
-		  AND CURRENT_TIMESTAMP < ds.ends_at
-		""";
+		"""
+			+ " AND " + ACTIVE_SHIFT_WINDOW;
 
 	private static final String INVESTIGATION_OPEN_CASE_LOAD_PREDICATE = """
-		    WHERE rc.assigned_officer_id = ds.user_id
-		      AND rc.assigned_unit_id = ds.unit_id
+		    WHERE rc.primary_officer_id = ds.user_id
+		      AND rc.handling_unit_id = ds.unit_id
 		      AND rc.status = 'TRANSFERRED_TO_INVESTIGATION'
 		      AND rc.deleted_at IS NULL
 		""";
@@ -60,17 +65,8 @@ public class DispatchQueryRepository {
 	private static final String ELIGIBLE_INVESTIGATOR_SHIFT_PREDICATE = """
 		WHERE ds.unit_id = ?
 		  AND ds.role_on_duty = 'INVESTIGATOR'
-		  AND ds.starts_at <= CURRENT_TIMESTAMP
-		  AND CURRENT_TIMESTAMP < ds.ends_at
-		""";
-
-	private static final String ELIGIBLE_INVESTIGATOR_SHIFT_DESK_PREDICATE = """
-		WHERE ds.unit_id = ?
-		  AND ds.role_on_duty = 'INVESTIGATOR'
-		  AND ds.desk_type = ?
-		  AND ds.starts_at <= CURRENT_TIMESTAMP
-		  AND CURRENT_TIMESTAMP < ds.ends_at
-		""";
+		"""
+			+ " AND " + ACTIVE_SHIFT_WINDOW;
 
 	private final JdbcTemplate jdbc;
 
@@ -93,19 +89,61 @@ public class DispatchQueryRepository {
 		return findEligibleProvinceDutyShiftsPostgres(provinceCode);
 	}
 
-	/**
-	 * On-duty investigators in unit {@code unitId}, with investigation-phase open-case load.
-	 * When {@code deskType} is non-null, filters by desk; caller may retry without desk if empty.
-	 */
-	public List<EligibleDutyShift> findEligibleInvestigatorShifts(UUID unitId, String deskType) {
+	/** On-duty investigators in unit {@code unitId}, with investigation-phase open-case load. */
+	public List<EligibleDutyShift> findEligibleInvestigatorShifts(UUID unitId) {
 		if (usesH2()) {
-			return deskType == null || deskType.isBlank()
-					? findEligibleInvestigatorShiftsH2(unitId, ELIGIBLE_INVESTIGATOR_SHIFT_PREDICATE, unitId)
-					: findEligibleInvestigatorShiftsH2(unitId, ELIGIBLE_INVESTIGATOR_SHIFT_DESK_PREDICATE, unitId, deskType);
+			return findEligibleInvestigatorShiftsH2(unitId, ELIGIBLE_INVESTIGATOR_SHIFT_PREDICATE, unitId);
 		}
-		return deskType == null || deskType.isBlank()
-				? findEligibleInvestigatorShiftsPostgres(unitId, ELIGIBLE_INVESTIGATOR_SHIFT_PREDICATE, unitId)
-				: findEligibleInvestigatorShiftsPostgres(unitId, ELIGIBLE_INVESTIGATOR_SHIFT_DESK_PREDICATE, unitId, deskType);
+		return findEligibleInvestigatorShiftsPostgres(unitId, ELIGIBLE_INVESTIGATOR_SHIFT_PREDICATE, unitId);
+	}
+
+	public boolean isOnDutyRoleAtUnit(UUID userId, UUID unitId, String roleOnDuty) {
+		return findActiveShiftForUser(userId, roleOnDuty)
+				.map(shift -> unitId.equals(shift.unitId()))
+				.orElse(false);
+	}
+
+	public Optional<ActiveDutyShift> findActiveShiftForUser(UUID userId) {
+		return findActiveShiftForUser(userId, null);
+	}
+
+	public Optional<ActiveDutyShift> findActiveShiftForUser(UUID userId, String roleOnDuty) {
+		String roleClause = roleOnDuty == null ? "" : " AND ds.role_on_duty = ? ";
+		String sql = """
+				SELECT ds.unit_id, pu.name AS unit_name, ds.ward_code, ds.ends_at, ds.role_on_duty
+				FROM duty_shifts ds
+				JOIN police_units pu ON pu.id = ds.unit_id
+				WHERE ds.user_id = ?
+				"""
+				+ roleClause
+				+ " AND "
+				+ ACTIVE_SHIFT_WINDOW
+				+ """
+				 ORDER BY CASE pu.unit_type
+				           WHEN 'INVESTIGATION_OFFICE' THEN 0
+				           WHEN 'WARD' THEN 0
+				           ELSE 1
+				         END,
+				         ds.ends_at DESC
+				LIMIT 1
+				""";
+		Object[] params = roleOnDuty == null
+				? new Object[] { userId }
+				: new Object[] { userId, roleOnDuty };
+		List<ActiveDutyShift> rows = jdbc.query(
+				sql,
+				(rs, rowNum) -> new ActiveDutyShift(
+						rs.getObject("unit_id", UUID.class),
+						rs.getString("unit_name"),
+						rs.getString("ward_code"),
+						toInstant(rs.getTimestamp("ends_at")),
+						rs.getString("role_on_duty")),
+				params);
+		return rows.isEmpty() ? Optional.empty() : Optional.of(rows.get(0));
+	}
+
+	private static Instant toInstant(Timestamp timestamp) {
+		return timestamp == null ? null : timestamp.toInstant();
 	}
 
 	private List<EligibleDutyShift> findEligibleInvestigatorShiftsPostgres(

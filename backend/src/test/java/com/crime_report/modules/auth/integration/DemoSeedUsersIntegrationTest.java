@@ -12,7 +12,7 @@ class DemoSeedUsersIntegrationTest {
 
 	@Test
 	void demoSeedContainsExpectedUsersAndRoles() throws IOException {
-		String sql = readMigrationSql();
+		String sql = readMigrationSql() + readRegionalRosterSql() + readProvincialDutyOfficerSql();
 		assertThat(sql).contains("'citizen.demo2'");
 		assertThat(sql).contains("'citizen.demo3'");
 		assertThat(sql).contains("'officer.demo2'");
@@ -21,6 +21,27 @@ class DemoSeedUsersIntegrationTest {
 		assertThat(sql).contains("'commander.demo'");
 		assertThat(sql).contains("'admin.demo'");
 		assertThat(sql).contains("('b0000001-0000-4000-8000-000000000007', 'a0000001-0000-4000-8000-000000000006')");
+		assertThat(sql).contains("'officer.banco'");
+		assertThat(sql).contains("'investigator.p12.social'");
+		assertThat(sql).contains("'investigator.saigon.cyber'");
+		assertThat(sql).contains("'officer.p12'");
+	}
+
+	@Test
+	void provincialDutyOfficerSeededAtCatp() throws IOException {
+		String sql = readProvincialDutyOfficerSql();
+		assertThat(sql).contains("'officer.p12'");
+		assertThat(sql).contains("'WARD', '12', NULL, 'f0000001-0000-4000-8000-000000000002'");
+		assertThat(sql).contains("'DUTY_OFFICER', '12', NULL");
+	}
+
+	@Test
+	void regionalRosterSeedsOfficersAndInvestigatorsPerWard() throws IOException {
+		String sql = readRegionalRosterSql();
+		assertThat(sql).contains("'officer.saigon'");
+		assertThat(sql).contains("'investigator.banco.drugs'");
+		assertThat(sql).contains("'investigator.ward524.social'");
+		assertThat(sql).contains("'INVESTIGATOR', '12', '2572'");
 	}
 
 	@Test
@@ -34,7 +55,19 @@ class DemoSeedUsersIntegrationTest {
 	}
 
 	private String readMigrationSql() throws IOException {
-		var resource = new ClassPathResource("db/migration/V4__seed_extended_demo_data.sql");
+		return readClasspathSql("db/migration/V4__demo_seed.sql");
+	}
+
+	private String readRegionalRosterSql() throws IOException {
+		return readClasspathSql("db/migration/V5__demo_regional_roster.sql");
+	}
+
+	private String readProvincialDutyOfficerSql() throws IOException {
+		return readRegionalRosterSql();
+	}
+
+	private String readClasspathSql(String path) throws IOException {
+		var resource = new ClassPathResource(path);
 		try (var input = resource.getInputStream()) {
 			return new String(input.readAllBytes(), StandardCharsets.UTF_8);
 		}

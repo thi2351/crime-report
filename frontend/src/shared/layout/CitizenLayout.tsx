@@ -1,11 +1,14 @@
 import { Outlet } from 'react-router-dom';
 
-import { AppShell } from '@/shared/layout/AppShell';
+import { CitizenShell } from '@/shared/layout/CitizenShell';
+import { RequireCitizen } from '@/shared/components/RequireCitizen';
 
 export function CitizenLayout() {
   return (
-    <AppShell>
-      <Outlet />
-    </AppShell>
+    <RequireCitizen>
+      <CitizenShell>
+        <Outlet />
+      </CitizenShell>
+    </RequireCitizen>
   );
 }

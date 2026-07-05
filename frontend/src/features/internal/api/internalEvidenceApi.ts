@@ -2,6 +2,7 @@ import { apiClient } from '@/shared/api/apiClient';
 import {
   confirmInternalEvidenceUpload,
   putEvidenceContent,
+  readEvidenceId,
   type ConfirmEvidenceUploadResponse,
 } from '@/features/evidence/api/evidenceApi';
 
@@ -20,13 +21,18 @@ export async function initiateInternalEvidenceUpload(
   visibleToCitizen: boolean,
   files: InternalEvidenceFileMetadata[],
 ): Promise<InitiateInternalEvidenceUploadResponse> {
-  return apiClient<InitiateInternalEvidenceUploadResponse>(
-    `/api/internal/evidences/by-case/${encodeURIComponent(caseId)}/initiate`,
-    {
-      method: 'POST',
-      body: { visibleToCitizen, files },
-    },
-  );
+  const raw = await apiClient<{
+    uploadUrls: { friendlyEvidenceId: string; uploadUrl: string }[];
+  }>(`/api/internal/evidences/by-case/${encodeURIComponent(caseId)}/initiate`, {
+    method: 'POST',
+    body: { visibleToCitizen, files },
+  });
+  return {
+    uploadUrls: raw.uploadUrls.map((u) => ({
+      evidenceId: readEvidenceId(u),
+      uploadUrl: u.uploadUrl,
+    })),
+  };
 }
 
 export async function uploadInternalEvidenceContent(

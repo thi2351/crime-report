@@ -1,5 +1,7 @@
 package com.crime_report.modules.evidence.business.command;
 
+import com.crime_report.shared.exception.EvidenceErrors;
+
 import com.crime_report.modules.auth.service.CaseAccessPolicy;
 import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.evidence.docEntities.EvidenceFileEntity;
@@ -12,7 +14,6 @@ import com.crime_report.shared.exception.ErrorItem;
 import com.crime_report.shared.exception.Errors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -48,16 +49,14 @@ public class CancelPendingUploadsHandler {
 	}
 
 	@Transactional
-	@PreAuthorize("hasAuthority('evidence:cancel_pending_own')")
-	public int cancelByCaseCode(String caseCode, List<UUID> evidenceIds) {
+	public int cancelByCaseCode(String caseCode, List<String> friendlyEvidenceIds) {
 		var user = currentUserService.requireCurrentUser();
 		var caseRow = reportCaseRepository.requireByCaseCode(caseCode);
 		caseAccessPolicy.requireCaseOwner(user, caseRow.id());
-		return handle(new CancelPendingUploadsCommand(caseRow.id(), evidenceIds));
+		return handle(new CancelPendingUploadsCommand(caseRow.id(), friendlyEvidenceIds));
 	}
 
 	@Transactional
-	@PreAuthorize("hasAuthority('evidence:cancel_pending_own')")
 	public int handle(CancelPendingUploadsCommand command) {
 		var user = currentUserService.requireCurrentUser();
 		caseAccessPolicy.requireCaseOwner(user, command.caseId());
@@ -68,7 +67,7 @@ public class CancelPendingUploadsHandler {
 		Instant now = Instant.now();
 		int cancelled = 0;
 		for (EvidenceFileEntity evidence : pending) {
-			if (!isEligibleForBatchCancel(user, evidence, command.evidenceIds())) {
+			if (!isEligibleForBatchCancel(user, evidence, command.friendlyEvidenceIds())) {
 				continue;
 			}
 			markCancelled(evidence, now);
@@ -78,14 +77,12 @@ public class CancelPendingUploadsHandler {
 	}
 
 	@Transactional
-	@PreAuthorize("hasAuthority('evidence:cancel_pending_own')")
-	public CancelEvidenceUploadResult cancelSingle(UUID evidenceId) {
+	public CancelEvidenceUploadResult cancelSingle(String friendlyEvidenceId) {
 		var user = currentUserService.requireCurrentUser();
-		var evidence = evidenceRepository.findById(evidenceId)
-				.orElseThrow(() -> Errors.notFound(Errors.EVIDENCE_NOT_FOUND));
+		var evidence = evidenceRepository.requireByFriendlyEvidenceId(friendlyEvidenceId);
 
 		if (evidence.getUploaderType() != EvidenceUploaderType.CITIZEN) {
-			throw Errors.forbidden(Errors.EVIDENCE_UPLOAD_NOT_ALLOWED);
+			throw Errors.forbidden(EvidenceErrors.EVIDENCE_UPLOAD_NOT_ALLOWED);
 		}
 
 		caseAccessPolicy.requireCaseOwner(user, evidence.getCaseId());
@@ -97,7 +94,7 @@ public class CancelPendingUploadsHandler {
 
 		Instant now = Instant.now();
 		markCancelled(evidence, now);
-		return new CancelEvidenceUploadResult(evidence.getId(), evidence.getUploadStatus());
+		return new CancelEvidenceUploadResult(evidence.getFriendlyEvidenceId(), evidence.getUploadStatus());
 	}
 
 	private void markCancelled(EvidenceFileEntity evidence, Instant now) {
@@ -120,10 +117,11 @@ public class CancelPendingUploadsHandler {
 	private static boolean isEligibleForBatchCancel(
 			com.crime_report.modules.auth.domain.CurrentUser user,
 			EvidenceFileEntity evidence,
-			List<UUID> evidenceIds) {
+			List<String> friendlyEvidenceIds) {
 		return evidence.getUploaderType() == EvidenceUploaderType.CITIZEN
 				&& isInitiator(user, evidence.getUploadedByUserId())
-				&& (evidenceIds == null || evidenceIds.isEmpty() || evidenceIds.contains(evidence.getId()));
+				&& (friendlyEvidenceIds == null || friendlyEvidenceIds.isEmpty()
+						|| friendlyEvidenceIds.contains(evidence.getFriendlyEvidenceId()));
 	}
 
 	private static boolean isInitiator(
@@ -136,7 +134,7 @@ public class CancelPendingUploadsHandler {
 			com.crime_report.modules.auth.domain.CurrentUser user,
 			UUID uploadedByUserId) {
 		if (!isInitiator(user, uploadedByUserId)) {
-			throw Errors.forbidden(Errors.EVIDENCE_UPLOAD_USER_MISMATCH);
+			throw Errors.forbidden(EvidenceErrors.EVIDENCE_UPLOAD_USER_MISMATCH);
 		}
 	}
 }

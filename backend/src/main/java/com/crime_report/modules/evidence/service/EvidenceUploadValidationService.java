@@ -1,10 +1,14 @@
 package com.crime_report.modules.evidence.service;
 
+import com.crime_report.shared.exception.EvidenceErrors;
+
 import com.crime_report.modules.evidence.config.EvidenceUploadLimitsProperties;
 import com.crime_report.shared.exception.Errors;
 import org.springframework.stereotype.Service;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class EvidenceUploadValidationService {
@@ -20,14 +24,18 @@ public class EvidenceUploadValidationService {
 			return;
 		}
 		if (files.size() > limits.getMaxFilesPerRequest()) {
-			throw Errors.badRequest(Errors.EVIDENCE_TOO_MANY_FILES);
+			throw Errors.badRequest(EvidenceErrors.EVIDENCE_TOO_MANY_FILES);
 		}
+		Set<String> fileNames = new HashSet<>();
 		for (EvidenceUploadOrchestrator.EvidenceFileMetadata file : files) {
+			if (!fileNames.add(file.fileName())) {
+				throw Errors.badRequest(EvidenceErrors.EVIDENCE_DUPLICATE_FILE_NAME);
+			}
 			if (file.fileSize() > limits.getMaxFileSizeBytes()) {
-				throw Errors.badRequest(Errors.EVIDENCE_FILE_TOO_LARGE);
+				throw Errors.badRequest(EvidenceErrors.EVIDENCE_FILE_TOO_LARGE);
 			}
 			if (!isAllowedMimeType(file.mimeType())) {
-				throw Errors.badRequest(Errors.EVIDENCE_MIME_NOT_ALLOWED);
+				throw Errors.badRequest(EvidenceErrors.EVIDENCE_MIME_NOT_ALLOWED);
 			}
 		}
 	}

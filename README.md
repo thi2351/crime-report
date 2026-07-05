@@ -13,16 +13,16 @@ Monorepo template based on [mvp-public-report-case-architecture.md](mvp-public-r
 | Backend | Spring Boot modular monolith + CQRS |
 | DB | PostgreSQL + PostGIS |
 | Files | Local filesystem (dev) or AWS S3 (production) |
-| Locks & jobs | Redis |
+| Locks | Redis (case locking) |
 | Frontend | React + TypeScript (Vite) |
 
 ## Structure
 
 ```text
 crime-report/
-├── backend/                 # API + worker (same JAR, profile worker)
+├── backend/                 # Spring Boot API (modular monolith)
 ├── frontend/
-├── infra/                   # docker-compose (postgres, redis, api, worker)
+├── infra/                   # docker-compose (postgres, redis, api, grafana)
 ├── docs/
 └── mvp-public-report-case-architecture.md
 ```
@@ -39,7 +39,7 @@ crime-report/
 | `caselocking` | Redis TTL lock + heartbeat + explicit unlock |
 | `dashboard` | Summary & heatmap queries |
 
-Each CQRS module: `command/`, `query/`, `model/`, `persistence/`, `web/`, `job/` (where applicable).
+Each CQRS module: `command/`, `query/`, `model/`, `persistence/`, `web/` (where applicable).
 
 ## Quick start
 

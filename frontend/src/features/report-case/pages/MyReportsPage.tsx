@@ -1,95 +1,55 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Search, ChevronRight, FileText, Paperclip } from 'lucide-react';
+import { Search, ChevronRight, FileText, Paperclip, Plus } from 'lucide-react';
 import {
   listMyCases,
   type CitizenCaseSummary,
   type PublicCaseStatus,
 } from '@/features/report-case/api/reportCaseApi';
+import {
+  citizenStatusBadge,
+  citizenStatusDotColor,
+  TintedStatusBadge,
+} from '@/features/report-case/citizenCaseUi';
+import { CaseCode } from '@/shared/components/CaseCode';
+import { StatusDot } from '@/shared/components/StatusDot';
+import { UnderlineTabs } from '@/shared/components/UnderlineTabs';
+import { UnifiedList, UnifiedListRow } from '@/shared/components/UnifiedList';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 
-// ── Status helpers ────────────────────────────────────────────────────────────
-
-function statusLabel(s: PublicCaseStatus): string {
-  switch (s) {
-    case 'RECEIVED':    return 'Đã tiếp nhận';
-    case 'UNDER_REVIEW': return 'Đang xem xét';
-    case 'IN_PROGRESS': return 'Đang điều tra';
-    case 'COMPLETED':   return 'Đã đóng';
-    case 'REJECTED':    return 'Từ chối';
-  }
-}
-
-type BadgeVariant = 'default' | 'blue' | 'amber' | 'green' | 'gray';
-
-function statusVariant(s: PublicCaseStatus): BadgeVariant {
-  switch (s) {
-    case 'RECEIVED':    return 'default';
-    case 'UNDER_REVIEW': return 'blue';
-    case 'IN_PROGRESS': return 'amber';
-    case 'COMPLETED':   return 'green';
-    case 'REJECTED':    return 'gray';
-  }
-}
-
-const BADGE_CLASSES: Record<BadgeVariant, string> = {
-  default: 'bg-[#F4F6F9] text-[#1E3A5F] border border-[#D8DEE6]',
-  blue:    'bg-[#1E3A5F]/10 text-[#1E3A5F] border border-[#1E3A5F]/20',
-  amber:   'bg-[#9A6700]/10 text-[#9A6700] border border-[#9A6700]/30',
-  green:   'bg-[#1B6B3A]/10 text-[#1B6B3A] border border-[#1B6B3A]/30',
-  gray:    'bg-gray-100 text-gray-500 border border-gray-200',
-};
-
-function StatusBadge({ status }: { status: PublicCaseStatus }) {
-  return (
-    <span className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-medium ${BADGE_CLASSES[statusVariant(status)]}`}>
-      {statusLabel(status)}
-    </span>
-  );
-}
+const STATUS_TABS = [
+  { id: 'all', label: 'Tất cả', value: null as PublicCaseStatus | null },
+  { id: 'RECEIVED', label: 'Đã tiếp nhận', value: 'RECEIVED' as const },
+  { id: 'UNDER_REVIEW', label: 'Đang xem xét', value: 'UNDER_REVIEW' as const },
+  { id: 'IN_PROGRESS', label: 'Đang điều tra', value: 'IN_PROGRESS' as const },
+  { id: 'COMPLETED', label: 'Đã đóng', value: 'COMPLETED' as const },
+  { id: 'REJECTED', label: 'Từ chối', value: 'REJECTED' as const },
+];
 
 function formatDate(iso: string): string {
   return new Date(iso).toLocaleString('vi-VN', {
-    day: '2-digit', month: '2-digit', year: 'numeric',
-    hour: '2-digit', minute: '2-digit',
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
   });
 }
 
-// ── Filter tabs ───────────────────────────────────────────────────────────────
-
-const STATUS_TABS: Array<{ label: string; value: PublicCaseStatus | null }> = [
-  { label: 'Tất cả', value: null },
-  { label: 'Đã tiếp nhận', value: 'RECEIVED' },
-  { label: 'Đang xem xét', value: 'UNDER_REVIEW' },
-  { label: 'Đang điều tra', value: 'IN_PROGRESS' },
-  { label: 'Đã đóng', value: 'COMPLETED' },
-  { label: 'Từ chối', value: 'REJECTED' },
-];
-
-// ── Skeleton ──────────────────────────────────────────────────────────────────
-
 function CardSkeleton() {
   return (
-    <div className="rounded-lg border border-[#D8DEE6] bg-white p-4 animate-pulse">
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex-1 space-y-2">
-          <div className="flex gap-2">
-            <div className="h-4 w-28 rounded bg-[#D8DEE6]" />
-            <div className="h-4 w-20 rounded bg-[#D8DEE6]" />
-          </div>
-          <div className="h-3.5 w-3/4 rounded bg-[#D8DEE6]" />
-          <div className="h-3 w-1/2 rounded bg-[#D8DEE6]" />
-        </div>
-        <div className="h-4 w-4 rounded bg-[#D8DEE6]" />
-      </div>
+    <div className="animate-pulse border-b border-row-divider px-4 py-4">
+      <div className="mb-2 h-4 w-32 rounded bg-border" />
+      <div className="h-3 w-full rounded bg-border" />
     </div>
   );
 }
 
-// ── Component ─────────────────────────────────────────────────────────────────
-
 export function MyReportsPage() {
   const navigate = useNavigate();
-  const [statusFilter, setStatusFilter] = useState<PublicCaseStatus | null>(null);
+  const [activeTab, setActiveTab] = useState('all');
+  const statusFilter = STATUS_TABS.find((t) => t.id === activeTab)?.value ?? null;
   const [cases, setCases] = useState<CitizenCaseSummary[]>([]);
   const [totalElements, setTotalElements] = useState(0);
   const [loading, setLoading] = useState(true);
@@ -115,7 +75,9 @@ export function MyReportsPage() {
           setLoading(false);
         }
       });
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, [statusFilter, retryKey]);
 
   const filtered = query.trim()
@@ -128,131 +90,112 @@ export function MyReportsPage() {
     : cases;
 
   return (
-    <div className="mx-auto w-full max-w-lg px-4 py-6 space-y-4">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <h1 className="text-xl font-semibold text-[#1E3A5F]">Báo cáo của tôi</h1>
-        <button
+    <div className="mx-auto w-full max-w-[680px] px-5 pb-20 pt-7">
+      <div className="mb-5 flex items-start justify-between gap-4">
+        <div>
+          <h1 className="mb-0.5 text-[21px] font-bold text-foreground">Báo cáo của tôi</h1>
+          <p className="text-[12.5px] text-muted-foreground">
+            {totalElements} báo cáo
+          </p>
+        </div>
+        <Button
+          size="sm"
+          className="h-9 shrink-0 gap-1.5"
           onClick={() => navigate('/report/new')}
-          className="px-3 py-2 bg-[#1E3A5F] text-white text-sm font-medium rounded-md hover:bg-[#16304f] transition-colors"
         >
-          + Báo cáo mới
-        </button>
+          <Plus className="h-3.5 w-3.5" />
+          Báo cáo mới
+        </Button>
       </div>
 
-      {/* Status filter tabs */}
-      <div className="flex gap-1.5 overflow-x-auto pb-0.5">
-        {STATUS_TABS.map((tab) => (
-          <button
-            key={tab.label}
-            onClick={() => setStatusFilter(tab.value)}
-            className={`shrink-0 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-              statusFilter === tab.value
-                ? 'border-[#1E3A5F] bg-[#1E3A5F] text-white'
-                : 'border-[#D8DEE6] bg-white text-gray-600 hover:border-[#1E3A5F]/40'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
-      </div>
+      <UnderlineTabs
+        tabs={STATUS_TABS.map((t) => ({ id: t.id, label: t.label }))}
+        activeId={activeTab}
+        onChange={setActiveTab}
+        className="mb-4"
+      />
 
-      {/* Search */}
-      <div className="relative">
-        <Search className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
-        <input
+      <div className="relative mb-4">
+        <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground" />
+        <Input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Tìm theo mã, danh mục hoặc mô tả..."
-          className="w-full rounded-md border border-[#D8DEE6] bg-white pl-9 pr-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[#1E3A5F] focus:border-transparent"
+          className="h-[38px] bg-card pl-9"
         />
       </div>
 
-      {/* Content */}
       {loading ? (
-        <div className="space-y-2">
+        <UnifiedList>
           <CardSkeleton />
           <CardSkeleton />
           <CardSkeleton />
-        </div>
+        </UnifiedList>
       ) : error ? (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-6 text-center">
-          <p className="text-sm text-red-600">{error}</p>
+        <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-6 text-center">
+          <p className="text-sm text-destructive">{error}</p>
           <button
+            type="button"
             onClick={() => setRetryKey((k) => k + 1)}
-            className="mt-3 text-sm text-red-700 underline"
+            className="mt-3 text-sm text-destructive underline"
           >
             Thử lại
           </button>
         </div>
       ) : filtered.length === 0 ? (
-        <div className="rounded-lg border border-[#D8DEE6] bg-white p-10 text-center">
-          <FileText className="mx-auto mb-3 h-10 w-10 text-gray-300" />
-          <p className="text-sm text-gray-500">
+        <div className="rounded-lg border border-border bg-card p-10 text-center">
+          <FileText className="mx-auto mb-3 h-10 w-10 text-muted-foreground/40" />
+          <p className="text-sm text-muted-foreground">
             {query ? 'Không tìm thấy kết quả phù hợp' : 'Bạn chưa có báo cáo nào'}
           </p>
           {!query && statusFilter === null && (
-            <button
-              onClick={() => navigate('/report/new')}
-              className="mt-4 rounded-md bg-[#1E3A5F] px-4 py-2 text-sm text-white hover:bg-[#16304f] transition-colors"
-            >
+            <Button className="mt-4" onClick={() => navigate('/report/new')}>
               Tạo báo cáo đầu tiên
-            </button>
+            </Button>
           )}
         </div>
       ) : (
-        <div className="space-y-2">
-          {filtered.map((c) => (
-            <div
+        <UnifiedList>
+          {filtered.map((c, i) => (
+            <UnifiedListRow
               key={c.caseCode}
-              role="button"
-              tabIndex={0}
               onClick={() => navigate(`/my-reports/${encodeURIComponent(c.caseCode)}`)}
-              onKeyDown={(e) => e.key === 'Enter' && navigate(`/my-reports/${encodeURIComponent(c.caseCode)}`)}
-              className="w-full rounded-lg border border-[#D8DEE6] bg-white p-4 cursor-pointer hover:border-[#1E3A5F]/40 hover:shadow-sm transition-all"
+              isLast={i === filtered.length - 1}
             >
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex-1 min-w-0">
-                  <div className="flex items-center gap-2 mb-1 flex-wrap">
-                    <span className="font-mono text-xs font-semibold text-[#1E3A5F]">{c.caseCode}</span>
-                    <StatusBadge status={c.publicStatus} />
-                  </div>
-                  <p className="text-sm text-gray-800 line-clamp-2">{c.descriptionSummary}</p>
-                  <div className="mt-2 flex items-center gap-2 flex-wrap text-xs text-gray-400">
-                    <span>{c.categoryName}</span>
-                    <span>·</span>
-                    <span>{formatDate(c.reportedAt)}</span>
-                    {c.evidenceSummary.totalFiles > 0 && (
-                      <>
-                        <span>·</span>
-                        <span className="flex items-center gap-0.5">
-                          <Paperclip className="h-3 w-3" />
-                          {c.evidenceSummary.totalFiles}
-                        </span>
-                      </>
-                    )}
-                    {c.evidenceSummary.expired > 0 && (
-                      <>
-                        <span>·</span>
-                        <span className="text-amber-600">
-                          {c.evidenceSummary.expired} hết hạn
-                        </span>
-                      </>
-                    )}
-                  </div>
+              <StatusDot color={citizenStatusDotColor(c.publicStatus)} />
+              <div className="min-w-0 flex-1">
+                <div className="mb-1 flex flex-wrap items-center gap-2">
+                  <CaseCode>{c.caseCode}</CaseCode>
+                  <TintedStatusBadge badge={citizenStatusBadge(c.publicStatus)} />
                 </div>
-                <ChevronRight className="h-4 w-4 text-gray-400 shrink-0 mt-1" />
+                <p className="mb-0.5 text-[13px] font-semibold text-foreground">{c.categoryName}</p>
+                <p className="line-clamp-2 text-xs leading-snug text-muted-foreground">
+                  {c.descriptionSummary}
+                </p>
+                <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground/80">
+                  <span>{formatDate(c.reportedAt)}</span>
+                  {c.evidenceSummary.totalFiles > 0 && (
+                    <>
+                      <span>·</span>
+                      <span className="flex items-center gap-0.5">
+                        <Paperclip className="h-3 w-3" />
+                        {c.evidenceSummary.totalFiles} tệp đính kèm
+                      </span>
+                    </>
+                  )}
+                </div>
               </div>
-            </div>
+              <ChevronRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-input" />
+            </UnifiedListRow>
           ))}
-        </div>
+        </UnifiedList>
       )}
 
-      {/* Footer count */}
       {!loading && !error && (
-        <p className="text-center text-xs text-gray-400">
-          {query ? `${filtered.length} / ` : ''}{totalElements} báo cáo
+        <p className="mt-3.5 text-center text-[11.5px] text-muted-foreground/80">
+          {query ? `${filtered.length} / ` : ''}
+          {totalElements} báo cáo
         </p>
       )}
     </div>

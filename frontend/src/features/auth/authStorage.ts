@@ -44,19 +44,4 @@ export function clearSession(): void {
   sessionStorage.removeItem(USER_KEY);
 }
 
-export function resolvePostLoginRoute(user: UserProfile): string {
-  if (user.permissions?.includes('crime_category:manage')) {
-    return '/admin/categories';
-  }
-  if (user.roles?.includes('COMMANDER')) {
-    return '/internal/dashboard';
-  }
-  if (
-    user.roles?.some((role) =>
-      ['DUTY_OFFICER', 'INVESTIGATOR'].includes(role),
-    )
-  ) {
-    return '/internal/cases';
-  }
-  return '/';
-}
+export { resolvePostLoginRoute, resolveLoginDestination } from '@/features/auth/userRouting';

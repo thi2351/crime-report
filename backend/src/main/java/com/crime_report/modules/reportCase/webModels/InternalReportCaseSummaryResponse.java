@@ -19,8 +19,8 @@ public record InternalReportCaseSummaryResponse(
 		boolean hasWeapon,
 		boolean isHappeningNow,
 		boolean hasInjuredPeople,
-		UUID assignedUnitId,
-		UUID assignedOfficerId,
-		String assignedOfficerUsername,
-		String assignedUnitName) {
+		UUID handlingUnitId,
+		UUID primaryOfficerId,
+		String primaryOfficerUsername,
+		String handlingUnitName) {
 }

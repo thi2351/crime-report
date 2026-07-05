@@ -54,7 +54,7 @@ class ChangeCaseStatusJurisdictionIntegrationTest {
 		assertThatThrownBy(() -> changeCaseStatusHandler.handle(command))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getHttpCode().value())
-						.isEqualTo(HttpStatus.FORBIDDEN.value()));
+						.isEqualTo(HttpStatus.NOT_FOUND.value()));
 	}
 
 	private void authenticate(String username) {

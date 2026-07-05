@@ -1,3 +1,5 @@
+name: crime-report
+
 services:
   backend-api:
     build:
@@ -15,6 +17,8 @@ services:
       SPRING_DATA_REDIS_HOST: redis
       JWT_SECRET: ${JWT_SECRET:?set in infra/.env}
       ANONYMITY_DEK: ${ANONYMITY_DEK:?set in infra/.env}
+      SUBJECT_LOOKUP_PEPPER: ${SUBJECT_LOOKUP_PEPPER:?set in infra/.env}
+      GRAFANA_INTERNAL_URL: http://grafana:3000
     volumes:
       - evidence_data:/data/evidence
     depends_on:
@@ -22,28 +26,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
-
-  worker:
-    build:
-      context: ../backend
-      dockerfile: Dockerfile.dev
-    image: crime-report-backend:dev
-    command: ["java", "-jar", "app.jar", "--spring.profiles.active=local,worker"]
-    env_file:
-      - .env
-    environment:
-      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-report_case_db}
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-app}
-      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?set in infra/.env}
-      SPRING_DATA_REDIS_HOST: redis
-      JWT_SECRET: ${JWT_SECRET:?set in infra/.env}
-      ANONYMITY_DEK: ${ANONYMITY_DEK:?set in infra/.env}
-    volumes:
-      - evidence_data:/data/evidence
-    depends_on:
-      postgres:
-        condition: service_healthy
-      redis:
+      grafana:
         condition: service_started
 
   postgres:
@@ -78,6 +61,35 @@ services:
       backend-api:
         condition: service_started
 
+  grafana:
+    image: grafana/grafana:11.4.0
+    ports:
+      - "3001:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_PROXY_ENABLED: "true"
+      GF_AUTH_PROXY_HEADER_NAME: X-WEBAUTH-USER
+      GF_AUTH_PROXY_HEADER_PROPERTY: username
+      GF_AUTH_PROXY_AUTO_SIGN_UP: "true"
+      GF_AUTH_PROXY_HEADERS_ENABLED: "true"
+      GF_AUTH_PROXY_ENABLE_LOGIN_TOKEN: "false"
+      GF_SECURITY_ALLOW_EMBEDDING: "true"
+      GF_SERVER_ROOT_URL: http://localhost:3001/api/internal/dashboard/grafana
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_LIVE_MAX_CONNECTIONS: "0"
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in infra/.env}
+      POSTGRES_DB: ${POSTGRES_DB:-report_case_db}
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 volumes:
   pg_data:
   evidence_data:
+  grafana_data:

@@ -1,5 +1,7 @@
 package com.crime_report.modules.evidence.service;
 
+import com.crime_report.shared.exception.EvidenceErrors;
+
 import com.crime_report.modules.evidence.config.EvidenceUploadLimitsProperties;
 import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.exception.ValidatorException;
@@ -43,7 +45,7 @@ class EvidenceUploadValidationServiceTest {
 		assertThatThrownBy(() -> validationService.validateFiles(files))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
-						.contains(Errors.EVIDENCE_TOO_MANY_FILES));
+						.contains(EvidenceErrors.EVIDENCE_TOO_MANY_FILES));
 	}
 
 	@Test
@@ -54,7 +56,7 @@ class EvidenceUploadValidationServiceTest {
 		assertThatThrownBy(() -> validationService.validateFiles(files))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
-						.contains(Errors.EVIDENCE_FILE_TOO_LARGE));
+						.contains(EvidenceErrors.EVIDENCE_FILE_TOO_LARGE));
 	}
 
 	@Test
@@ -65,6 +67,6 @@ class EvidenceUploadValidationServiceTest {
 		assertThatThrownBy(() -> validationService.validateFiles(files))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
-						.contains(Errors.EVIDENCE_MIME_NOT_ALLOWED));
+						.contains(EvidenceErrors.EVIDENCE_MIME_NOT_ALLOWED));
 	}
 }

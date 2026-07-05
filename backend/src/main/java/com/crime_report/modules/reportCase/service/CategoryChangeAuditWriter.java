@@ -1,16 +1,17 @@
 package com.crime_report.modules.reportCase.service;
 
+import java.time.Instant;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+
+import org.springframework.stereotype.Service;
+
 import com.crime_report.modules.reportCase.docEntities.CategoryChangeAuditEntity;
 import com.crime_report.modules.reportCase.docEntities.CrimeCategoryEntity;
 import com.crime_report.modules.reportCase.docEntities.repository.CategoryChangeAuditJpaRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.stereotype.Service;
-
-import java.time.Instant;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.UUID;
 
 @Service
 public class CategoryChangeAuditWriter {
@@ -44,6 +45,7 @@ public class CategoryChangeAuditWriter {
 		map.put("name", c.getName());
 		map.put("description", c.getDescription());
 		map.put("defaultUrgencyLevel", c.getDefaultUrgencyLevel());
+		map.put("baseUrgencyScore", c.getBaseUrgencyScore());
 		map.put("defaultDepartmentType", c.getDefaultDepartmentType());
 		map.put("active", c.isActive());
 		map.put("deletedAt", c.getDeletedAt() != null ? c.getDeletedAt().toString() : null);

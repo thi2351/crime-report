@@ -6,7 +6,9 @@ public record PoliceUnitRow(
 		UUID id,
 		String code,
 		String name,
-		String unitType,
+		UnitLevel unitLevel,
+		UnitType unitType,
+		UUID parentUnitId,
 		String provinceCode,
 		String wardCode) {
 }

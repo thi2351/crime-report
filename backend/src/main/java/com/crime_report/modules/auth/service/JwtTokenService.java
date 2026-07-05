@@ -1,5 +1,7 @@
 package com.crime_report.modules.auth.service;
 
+import com.crime_report.shared.exception.AuthErrors;
+
 import com.crime_report.modules.auth.domain.AccountType;
 import com.crime_report.modules.auth.domain.CurrentUser;
 import com.crime_report.modules.auth.domain.Jurisdiction;
@@ -87,7 +89,7 @@ public class JwtTokenService {
 			throw Errors.invalidToken();
 		}
 		if (!userId.toString().equals(jwt.getSubject())) {
-			throw Errors.unauthorized(Errors.REFRESH_TOKEN_USER_MISMATCH);
+			throw Errors.unauthorized(AuthErrors.REFRESH_TOKEN_USER_MISMATCH);
 		}
 	}
 

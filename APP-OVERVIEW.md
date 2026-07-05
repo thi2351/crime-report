@@ -4,9 +4,9 @@
 
 **Crime Report** is a digital channel for reporting crimes and public-order incidents to the police. Citizens submit structured reports online—crime type, description, time, location, urgency indicators, and optional photo/video evidence—then track progress through a simplified public status.
 
-On the police side, the system manages the **full internal lifecycle** of each case: intake, verification, assignment to units and officers, investigation handoff, and resolution. It scores urgency, routes cases by geography (PostGIS), protects reporter identity through encryption, and keeps an audit trail of status changes.
+On the police side, the system manages the **full internal lifecycle** of each case: intake, verification, assignment to units and officers, investigation handoff, and resolution. It scores urgency from **admin-configurable rules** (category base score + citizen criterion weights), routes urgent ongoing cases to provincial duty desks when appropriate, routes other cases by geography (PostGIS), protects reporter identity through encryption, and keeps an audit trail of status changes.
 
-The app is built as a modular monolith: a React web frontend and a Spring Boot API backed by PostgreSQL, with async jobs for dispatch, evidence reconciliation, and dashboard updates.
+The app is built as a modular monolith: a React web frontend and a Spring Boot API backed by PostgreSQL. Citizen submit triggers **synchronous** unit-queue dispatch in the API; background jobs (evidence reconciliation, dashboard refresh, urgency re-score) are deferred to future stories.
 
 ---
 
@@ -20,7 +20,7 @@ The app is built as a modular monolith: a React web frontend and a Spring Boot A
 | **Dispatcher** | `DISPATCHER` | Run assignment logic—match cases to on-duty officers/units using the dispatch matrix and ward geography. |
 | **Commander** | `COMMANDER` | Oversight across the force: dashboards, heatmaps, and system-wide visibility (planned / partial). |
 | **Administrator** | `ADMIN` | Manage master data (e.g. crime categories), users, and configuration. |
-| **System workers** | `SYSTEM` (internal) | Background jobs: urgency scoring refinement, auto-dispatch, evidence upload reconciliation, notifications. |
+| **System** | `SYSTEM` (internal) | Reserved for future background processing (evidence reconciliation, notifications). Dispatch runs synchronously in the API today. |
 
 Citizen and officer accounts are separate: a logged-in citizen cannot access internal tools; officers access cases only within their **jurisdiction** (province / district / ward), unless they hold a broader role such as commander or admin.
 
@@ -42,12 +42,36 @@ Citizen sees mapped public status at each stage
 
 ---
 
+## Moving a case between units (three distinct intents)
+
+Officers must choose the right action; the system enforces different rules for each.
+
+| Intent | When | Target | Workflow | Assignee after |
+|--------|------|--------|----------|----------------|
+| **Jurisdiction reroute** | `VERIFYING` — wrong ward | Other ward CAP in same province | Pending acceptance (`WAITING_FOR_TRANSFER`) | Duty officer at target ward |
+| **Supervisory escalation** | `VERIFYING` or `TRANSFERRED_TO_INVESTIGATION` — needs provincial command | Provincial unit only | Pending acceptance | Duty officer (verify phase) or investigator (investigation phase) |
+| **Investigation handoff** | `VERIFYING` — facts verified (CAP phường, primary officer) | Ward general `INVESTIGATION_OFFICE` or provincial specialized office (by category) | Pending acceptance (`WAITING_FOR_TRANSFER`) | Auto-staffed investigator at target unit after accept |
+
+**Not interchangeable:** reroute does not change investigation phase; escalation does not replace investigation handoff; handoff does not fix geographic mis-dispatch.
+
+API surface:
+
+- Reroute / escalate: `POST /api/internal/report-cases/{id}/routing-requests` (targets from `routing-target-units`)
+- Investigation handoff: `POST /api/internal/report-cases/{id}/investigation-handoff-requests` (targets from `investigation-target-units`); accept/reject via `/api/internal/routing-requests`
+
+See [`_bmad-output/specs/spec-investigation-handoff/SPEC.md`](_bmad-output/specs/spec-investigation-handoff/SPEC.md).
+
+Urgency scoring and intake routing: [`docs/features/06-urgency-scoring-routing.md`](docs/features/06-urgency-scoring-routing.md).
+
+---
+
 ## What is in scope today (MVP)
 
 - Citizen report wizard, evidence upload, and “my reports”
 - Internal officer case list and read-only detail (Epic 9)
 - Officer evidence upload with visibility (Epic 9)
 - Auth, roles, permissions, and jurisdiction-based access
+- Rule-based urgency scoring (admin-configurable) and smart intake routing (CRITICAL + happening now → provincial)
 - Auto-dispatch to duty officers; investigator seed data for demo
 - Case status transitions toward investigation (in progress)
 

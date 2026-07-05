@@ -63,8 +63,10 @@ public class AdminCategoryController {
 				request.name(),
 				request.description(),
 				request.defaultUrgencyLevel(),
+				request.baseUrgencyScore(),
 				request.defaultDepartmentType(),
-				request.active() == null || request.active()));
+				request.active() == null || request.active(),
+				request.enabledCriterionCodes()));
 	}
 
 	/** PreAuthorize (handler): {@code hasAuthority('crime_category:manage')} — {@link UpdateCrimeCategoryHandler} */
@@ -76,8 +78,10 @@ public class AdminCategoryController {
 				request.name(),
 				request.description(),
 				request.defaultUrgencyLevel(),
+				request.baseUrgencyScore(),
 				request.defaultDepartmentType(),
-				request.active()));
+				request.active(),
+				request.enabledCriterionCodes()));
 	}
 
 	/** PreAuthorize (handler): {@code hasAuthority('crime_category:manage')} — {@link DeactivateCrimeCategoryHandler} */

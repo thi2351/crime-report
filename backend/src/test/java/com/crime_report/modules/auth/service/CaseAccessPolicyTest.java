@@ -1,5 +1,6 @@
 package com.crime_report.modules.auth.service;
 
+import com.crime_report.modules.anonymity.service.CitizenSubjectLookupKeyResolver;
 import com.crime_report.modules.anonymity.service.StubSubjectLookupKeyDeriver;
 import com.crime_report.modules.auth.domain.AccountType;
 import com.crime_report.modules.auth.domain.CurrentUser;
@@ -36,8 +37,17 @@ class CaseAccessPolicyTest {
 	@Mock
 	private com.crime_report.modules.reportCase.service.CaseRoutingPolicy routingPolicy;
 
+	@Mock
+	private com.crime_report.modules.reportCase.docEntities.repository.CaseAssignmentJdbcRepository caseAssignmentRepository;
+
 	@Spy
-	private StubSubjectLookupKeyDeriver subjectLookupKeyDeriver = new StubSubjectLookupKeyDeriver();
+	private CommanderStaffPolicy commanderStaffPolicy = new CommanderStaffPolicy();
+
+	@Spy
+	private StubSubjectLookupKeyDeriver stubDeriver = new StubSubjectLookupKeyDeriver();
+
+	@Spy
+	private CitizenSubjectLookupKeyResolver subjectLookupKeyResolver = new CitizenSubjectLookupKeyResolver(stubDeriver);
 
 	@InjectMocks
 	private CaseAccessPolicy caseAccessPolicy;
@@ -48,11 +58,25 @@ class CaseAccessPolicyTest {
 		UUID caseId = UUID.randomUUID();
 		var user = new CurrentUser(userId, "citizen", AccountType.CITIZEN, List.of(RoleCode.CITIZEN), List.of());
 
-		when(citizenCaseLinkRepository.existsByCaseIdAndLookupKey(caseId, "stub-subject:" + userId))
+		when(citizenCaseLinkRepository.existsByCaseIdAndAnyLookupKey(caseId, List.of("stub-subject:" + userId)))
 				.thenReturn(false);
 
 		assertThatThrownBy(() -> caseAccessPolicy.requireCaseOwner(user, caseId))
 				.isInstanceOf(ValidatorException.class);
+	}
+
+	@Test
+	void requireCaseOwnerAllowsLegacyStubLink() {
+		UUID userId = UUID.randomUUID();
+		UUID caseId = UUID.randomUUID();
+		var user = new CurrentUser(userId, "citizen", AccountType.CITIZEN, List.of(RoleCode.CITIZEN), List.of());
+
+		when(citizenCaseLinkRepository.existsByCaseIdAndAnyLookupKey(
+				caseId,
+				List.of("stub-subject:" + userId)))
+				.thenReturn(true);
+
+		assertThatCode(() -> caseAccessPolicy.requireCaseOwner(user, caseId)).doesNotThrowAnyException();
 	}
 
 	@Test
@@ -131,6 +155,52 @@ class CaseAccessPolicyTest {
 	}
 
 	@Test
+	void requireCanViewByUnit_allowsReceivingUnitMember() {
+		UUID receivingUnitId = UUID.randomUUID();
+		var user = new CurrentUser(
+				UUID.randomUUID(),
+				"officer.receiving",
+				AccountType.INTERNAL,
+				List.of(RoleCode.DUTY_OFFICER),
+				List.of(new Jurisdiction("WARD", "12", null, "7948", receivingUnitId)));
+		var caseRow = assignedCaseRow(null, UUID.randomUUID(), receivingUnitId);
+
+		assertThatCode(() -> caseAccessPolicy.requireCanViewByUnit(user, caseRow)).doesNotThrowAnyException();
+	}
+
+	@Test
+	void requireCaseStaff_allowsPrimaryAssignment() {
+		UUID officerId = UUID.randomUUID();
+		UUID caseId = UUID.randomUUID();
+		var user = new CurrentUser(
+				officerId,
+				"investigator.demo",
+				AccountType.INTERNAL,
+				List.of(RoleCode.INVESTIGATOR),
+				List.of());
+		var caseRow = assignedCaseRow(officerId, UUID.randomUUID(), UUID.randomUUID());
+		when(caseAssignmentRepository.isActiveStaff(caseRow.id(), officerId)).thenReturn(true);
+
+		assertThatCode(() -> caseAccessPolicy.requireCaseStaff(user, caseRow)).doesNotThrowAnyException();
+	}
+
+	@Test
+	void requireCaseStaff_deniesUnitPeerWithoutAssignment() {
+		UUID unitId = UUID.randomUUID();
+		var user = new CurrentUser(
+				UUID.randomUUID(),
+				"officer.demo",
+				AccountType.INTERNAL,
+				List.of(RoleCode.DUTY_OFFICER),
+				List.of(new Jurisdiction("WARD", "12", null, "7948", unitId)));
+		var caseRow = assignedCaseRow(null, unitId, unitId);
+		when(caseAssignmentRepository.isActiveStaff(caseRow.id(), user.id())).thenReturn(false);
+
+		assertThatThrownBy(() -> caseAccessPolicy.requireCaseStaff(user, caseRow))
+				.isInstanceOf(ValidatorException.class);
+	}
+
+	@Test
 	void requireAssignedCase_allowsDirectOfficerAssignment() {
 		UUID officerId = UUID.randomUUID();
 		var user = new CurrentUser(
@@ -139,13 +209,71 @@ class CaseAccessPolicyTest {
 				AccountType.INTERNAL,
 				List.of(RoleCode.INVESTIGATOR),
 				List.of());
-		var caseRow = assignedCaseRow(officerId, UUID.randomUUID());
+		var caseRow = assignedCaseRow(officerId, UUID.randomUUID(), UUID.randomUUID());
+		when(caseAssignmentRepository.isActiveStaff(caseRow.id(), officerId)).thenReturn(true);
 
 		assertThatCode(() -> caseAccessPolicy.requireAssignedCase(user, caseRow)).doesNotThrowAnyException();
 	}
 
 	@Test
-	void requireAssignedCase_allowsUnitJurisdictionMatch() {
+	void requireCanInitiateTransfer_allowsPrimaryOfficer() {
+		UUID officerId = UUID.randomUUID();
+		var user = new CurrentUser(
+				officerId,
+				"officer.demo",
+				AccountType.INTERNAL,
+				List.of(RoleCode.DUTY_OFFICER),
+				List.of());
+		var caseRow = assignedCaseRow(officerId, UUID.randomUUID(), UUID.randomUUID());
+
+		assertThatCode(() -> caseAccessPolicy.requireCanInitiateTransfer(user, caseRow))
+				.doesNotThrowAnyException();
+	}
+
+	@Test
+	void requireCanInitiateTransfer_allowsCommanderInJurisdiction() {
+		var user = new CurrentUser(
+				UUID.randomUUID(),
+				"commander.ward.demo",
+				AccountType.INTERNAL,
+				List.of(RoleCode.COMMANDER),
+				List.of(new Jurisdiction("WARD", "12", null, "7948", UUID.randomUUID())));
+		var caseRow = assignedCaseRow(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+
+		assertThatCode(() -> caseAccessPolicy.requireCanInitiateTransfer(user, caseRow))
+				.doesNotThrowAnyException();
+	}
+
+	@Test
+	void requireCanInitiateTransfer_deniesCommanderOutsideJurisdiction() {
+		var user = new CurrentUser(
+				UUID.randomUUID(),
+				"commander.ward.demo",
+				AccountType.INTERNAL,
+				List.of(RoleCode.COMMANDER),
+				List.of(new Jurisdiction("WARD", "12", null, "7948", UUID.randomUUID())));
+		var caseRow = caseRow("12", "2572");
+
+		assertThatThrownBy(() -> caseAccessPolicy.requireCanInitiateTransfer(user, caseRow))
+				.isInstanceOf(ValidatorException.class);
+	}
+
+	@Test
+	void requireCanInitiateTransfer_deniesNonPrimaryOfficer() {
+		var user = new CurrentUser(
+				UUID.randomUUID(),
+				"officer.demo",
+				AccountType.INTERNAL,
+				List.of(RoleCode.DUTY_OFFICER),
+				List.of(new Jurisdiction("WARD", "12", null, "7948", UUID.randomUUID())));
+		var caseRow = assignedCaseRow(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID());
+
+		assertThatThrownBy(() -> caseAccessPolicy.requireCanInitiateTransfer(user, caseRow))
+				.isInstanceOf(ValidatorException.class);
+	}
+
+	@Test
+	void requireAssignedCase_deniesUnitJurisdictionWithoutStaffRow() {
 		UUID unitId = UUID.randomUUID();
 		var user = new CurrentUser(
 				UUID.randomUUID(),
@@ -153,25 +281,14 @@ class CaseAccessPolicyTest {
 				AccountType.INTERNAL,
 				List.of(RoleCode.DUTY_OFFICER),
 				List.of(new Jurisdiction("WARD", "12", null, "7948", unitId)));
-		var caseRow = assignedCaseRow(null, unitId);
+		var caseRow = assignedCaseRow(null, unitId, unitId);
+		when(caseAssignmentRepository.isActiveStaff(caseRow.id(), user.id())).thenReturn(false);
 
-		assertThatCode(() -> caseAccessPolicy.requireAssignedCase(user, caseRow)).doesNotThrowAnyException();
-	}
-
-	@Test
-	void requireAssignedCase_deniesUnassignedOfficer() {
-		var user = new CurrentUser(
-				UUID.randomUUID(),
-				"officer.demo",
-				AccountType.INTERNAL,
-				List.of(RoleCode.INVESTIGATOR),
-				List.of(new Jurisdiction("WARD", "12", null, "7948", UUID.randomUUID())));
-
-		assertThatThrownBy(() -> caseAccessPolicy.requireAssignedCase(user, caseRow("12", "7948")))
+		assertThatThrownBy(() -> caseAccessPolicy.requireAssignedCase(user, caseRow))
 				.isInstanceOf(ValidatorException.class);
 	}
 
-	private static ReportCaseRow assignedCaseRow(UUID assignedOfficerId, UUID assignedUnitId) {
+	private static ReportCaseRow assignedCaseRow(UUID primaryOfficerId, UUID handlingUnitId, UUID receivingUnitId) {
 		Instant now = Instant.parse("2026-01-01T00:00:00Z");
 		return new ReportCaseRow(
 				UUID.randomUUID(),
@@ -187,11 +304,13 @@ class CaseAccessPolicyTest {
 				1,
 				"MEDIUM",
 				"Preliminary",
+				null,
 				"12",
 				"7948",
 				"addr",
-				assignedUnitId,
-				assignedOfficerId,
+				handlingUnitId,
+				primaryOfficerId,
+				receivingUnitId,
 				1,
 				now);
 	}
@@ -221,9 +340,11 @@ class CaseAccessPolicyTest {
 				null,
 				null,
 				null,
+				null,
 			provinceCode,
 			wardCode,
 			"addr",
+				null,
 				null,
 				null,
 				1,

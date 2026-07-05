@@ -1,5 +1,7 @@
 package com.crime_report.modules.evidence.business.command;
 
+import com.crime_report.shared.exception.EvidenceErrors;
+
 import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.evidence.docEntities.repository.EvidenceFileJpaRepository;
 import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
@@ -13,7 +15,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.InputStream;
 import java.time.Instant;
-import java.util.UUID;
 
 @Service
 public class UploadEvidenceContentHandler {
@@ -35,22 +36,21 @@ public class UploadEvidenceContentHandler {
 	}
 
 	@Transactional
-	public void handleCitizen(UUID evidenceId, InputStream body, long contentLength) {
-		handle(evidenceId, EvidenceUploaderType.CITIZEN, body, contentLength);
+	public void handleCitizen(String friendlyEvidenceId, InputStream body, long contentLength) {
+		handle(friendlyEvidenceId, EvidenceUploaderType.CITIZEN, body, contentLength);
 	}
 
 	@Transactional
-	public void handleInternal(UUID evidenceId, InputStream body, long contentLength) {
-		handle(evidenceId, EvidenceUploaderType.INTERNAL, body, contentLength);
+	public void handleInternal(String friendlyEvidenceId, InputStream body, long contentLength) {
+		handle(friendlyEvidenceId, EvidenceUploaderType.INTERNAL, body, contentLength);
 	}
 
-	private void handle(UUID evidenceId, EvidenceUploaderType expectedUploader, InputStream body, long contentLength) {
+	private void handle(String friendlyEvidenceId, EvidenceUploaderType expectedUploader, InputStream body, long contentLength) {
 		var user = currentUserService.requireCurrentUser();
-		var evidence = evidenceRepository.findById(evidenceId)
-				.orElseThrow(() -> Errors.notFound(Errors.EVIDENCE_NOT_FOUND));
+		var evidence = evidenceRepository.requireByFriendlyEvidenceId(friendlyEvidenceId);
 
 		if (evidence.getUploaderType() != expectedUploader) {
-			throw Errors.forbidden(Errors.EVIDENCE_UPLOAD_NOT_ALLOWED);
+			throw Errors.forbidden(EvidenceErrors.EVIDENCE_UPLOAD_NOT_ALLOWED);
 		}
 
 		if (evidence.getUploadStatus() != EvidenceUploadStatus.PendingUpload) {

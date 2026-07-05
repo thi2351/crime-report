@@ -1,7 +1,7 @@
 -- Story 10.12 H2 mirror: ward 524 demo officer for routing tests
 
-INSERT INTO police_units (id, code, name, unit_type, province_code, ward_code, latitude, longitude, is_active, created_at, updated_at) VALUES
-    ('f0000001-0000-4000-8000-000000000005', 'UNIT-W524', 'CAP Phường Xóm Chiếu', 'WARD_POLICE',
+INSERT INTO police_units (id, code, name, unit_type, unit_level, parent_unit_id, province_code, ward_code, latitude, longitude, is_active, created_at, updated_at) VALUES
+    ('f0000001-0000-4000-8000-000000000005', 'UNIT-W524', 'CAP Phường Xóm Chiếu', 'GENERAL_POLICE', 'WARD', NULL,
      '12', '524', 10.7620, 106.7050, TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
 
 INSERT INTO users (id, username, email, password_hash, account_type, is_active, created_at, updated_at) VALUES

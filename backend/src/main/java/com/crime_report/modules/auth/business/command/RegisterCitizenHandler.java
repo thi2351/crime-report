@@ -1,5 +1,7 @@
 package com.crime_report.modules.auth.business.command;
 
+import com.crime_report.shared.exception.AuthErrors;
+
 import com.crime_report.modules.auth.docEntities.RoleEntity;
 import com.crime_report.modules.auth.docEntities.UserEntity;
 import com.crime_report.modules.auth.docEntities.repository.RoleJpaRepository;
@@ -43,10 +45,10 @@ public class RegisterCitizenHandler {
 	@Transactional
 	public AuthResponse handle(RegisterCitizenCommand command) {
 		if (userRepository.existsByUsername(command.username())) {
-			throw Errors.badRequest(Errors.USERNAME_EXISTS);
+			throw Errors.badRequest(AuthErrors.USERNAME_EXISTS);
 		}
 		if (command.email() != null && !command.email().isBlank() && userRepository.existsByEmail(command.email())) {
-			throw Errors.badRequest(Errors.EMAIL_EXISTS);
+			throw Errors.badRequest(AuthErrors.EMAIL_EXISTS);
 		}
 
 		RoleEntity citizenRole = roleRepository.findByCode(RoleCode.CITIZEN.name())

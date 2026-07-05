@@ -1,5 +1,7 @@
 package com.crime_report.modules.anonymity.business.command;
 
+import com.crime_report.testsupport.UrgencyTestFixtures;
+
 import com.crime_report.modules.anonymity.docEntities.repository.ReporterIdentityJpaRepository;
 import com.crime_report.modules.anonymity.service.AesGcmReporterIdentityEncryptor;
 import com.crime_report.modules.anonymity.service.ReporterIdentityEncryptor;
@@ -114,8 +116,9 @@ class AesGcmEncryptionIntegrationTest {
 			"12",
 			"7948",
 				"456 AES Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(),
+				true,
 				subjectLookupKey));
 
 		UUID reporterIdentityId = jdbc.queryForObject(

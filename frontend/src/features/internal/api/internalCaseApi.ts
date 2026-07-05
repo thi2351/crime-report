@@ -1,5 +1,7 @@
+import { readEvidenceId } from '@/features/evidence/api/evidenceApi';
 import { apiClient } from '@/shared/api/apiClient';
 import type { PageResponse } from '@/features/report-case/api/reportCaseApi';
+import type { CaseEventView } from '@/features/internal/caseEventViewUi';
 
 export type InternalCaseStatus =
   | 'NEW'
@@ -25,10 +27,10 @@ export type InternalCaseSummary = {
   hasWeapon: boolean;
   isHappeningNow: boolean;
   hasInjuredPeople: boolean;
-  assignedUnitId: string | null;
-  assignedOfficerId: string | null;
-  assignedOfficerUsername: string | null;
-  assignedUnitName: string | null;
+  handlingUnitId: string | null;
+  primaryOfficerId: string | null;
+  primaryOfficerUsername: string | null;
+  handlingUnitName: string | null;
 };
 
 export type InternalCaseLocation = {
@@ -37,15 +39,17 @@ export type InternalCaseLocation = {
   addressText: string | null;
 };
 
-export type InternalStatusHistoryEntry = {
-  fromStatus: string | null;
-  toStatus: string;
-  reason: string | null;
-  changedAt: string;
-};
+export type {
+  CaseEventDetailItem,
+  CaseEventView,
+} from '@/features/internal/caseEventViewUi';
+export { caseEventIcon, formatDetailValue } from '@/features/internal/caseEventViewUi';
 
 export type InternalEvidenceItem = {
+  /** Database row id — use for React keys only. */
   id: string;
+  /** Friendly id for `/api/internal/evidences/{id}/content` and upload confirm. */
+  evidenceId: string;
   fileName: string;
   mimeType: string | null;
   uploadStatus: string;
@@ -53,6 +57,15 @@ export type InternalEvidenceItem = {
   uploadExpiresAt: string | null;
   visibleToCitizen: boolean;
   uploaderType: string;
+};
+
+export type CaseStaffMember = {
+  userId: string;
+  username: string;
+  assignmentRole: 'PRIMARY' | 'SUPPORTING' | string;
+  addedByUserId: string;
+  addedByUsername: string | null;
+  assignedAt: string;
 };
 
 export type InternalCaseDetail = {
@@ -71,22 +84,59 @@ export type InternalCaseDetail = {
   urgencyLevel: string | null;
   urgencyStatus: string | null;
   location: InternalCaseLocation;
-  assignedUnitId: string | null;
-  assignedOfficerId: string | null;
-  assignedOfficerUsername: string | null;
-  assignedUnitName: string | null;
+  handlingUnitId: string | null;
+  primaryOfficerId: string | null;
+  receivingUnitId: string | null;
+  primaryOfficerUsername: string | null;
+  handlingUnitName: string | null;
   version: number;
+  caseStaff: CaseStaffMember[];
   evidenceSummary: {
     totalFiles: number;
     pendingUpload: number;
     uploaded: number;
     expired: number;
   };
-  statusHistory: InternalStatusHistoryEntry[];
+  activityLog: CaseEventView[];
   evidence: InternalEvidenceItem[];
 };
 
+type InternalEvidenceItemWire = Omit<InternalEvidenceItem, 'evidenceId'> & {
+  friendlyEvidenceId?: string;
+};
+
+type InternalCaseDetailWire = Omit<InternalCaseDetail, 'evidence'> & {
+  evidence?: InternalEvidenceItemWire[];
+};
+
+function mapInternalEvidenceItem(w: InternalEvidenceItemWire): InternalEvidenceItem {
+  const { friendlyEvidenceId, ...rest } = w;
+  return {
+    ...rest,
+    evidenceId: readEvidenceId({ friendlyEvidenceId }),
+  };
+}
+
+function mapInternalCaseDetail(raw: InternalCaseDetailWire): InternalCaseDetail {
+  return {
+    ...raw,
+    evidence: (raw.evidence ?? []).map(mapInternalEvidenceItem),
+  };
+}
+
 const BASE = '/api/internal/report-cases';
+
+export type DutyShiftMe = {
+  onDuty: boolean;
+  unitId: string | null;
+  unitName: string | null;
+  wardCode: string | null;
+  shiftEndsAt: string | null;
+};
+
+export function getMyDutyShift(): Promise<DutyShiftMe> {
+  return apiClient<DutyShiftMe>('/api/internal/duty-shifts/me');
+}
 
 export type ListInternalCasesParams = {
   page?: number;
@@ -96,7 +146,11 @@ export type ListInternalCasesParams = {
   categoryCode?: string | null;
   provinceCode?: string | null;
   wardCode?: string | null;
+  reportedFrom?: string | null;
+  reportedTo?: string | null;
   assignedToMe?: boolean;
+  unitQueue?: boolean;
+  queuePhase?: 'VERIFICATION' | 'INVESTIGATION';
   search?: string | null;
 };
 
@@ -113,13 +167,49 @@ export function listInternalCases(
   if (params.categoryCode) search.set('categoryCode', params.categoryCode);
   if (params.provinceCode) search.set('provinceCode', params.provinceCode);
   if (params.wardCode) search.set('wardCode', params.wardCode);
+  if (params.reportedFrom) search.set('reportedFrom', params.reportedFrom);
+  if (params.reportedTo) search.set('reportedTo', params.reportedTo);
   if (params.assignedToMe) search.set('assignedToMe', 'true');
+  if (params.unitQueue) search.set('unitQueue', 'true');
+  if (params.queuePhase) search.set('queuePhase', params.queuePhase);
   if (params.search?.trim()) search.set('search', params.search.trim());
   return apiClient<PageResponse<InternalCaseSummary>>(`${BASE}?${search}`);
 }
 
 export function getInternalCaseDetail(caseId: string): Promise<InternalCaseDetail> {
-  return apiClient<InternalCaseDetail>(`${BASE}/${encodeURIComponent(caseId)}`);
+  return apiClient<InternalCaseDetailWire>(`${BASE}/${encodeURIComponent(caseId)}`).then(
+    mapInternalCaseDetail,
+  );
+}
+
+export function claimInternalCase(caseId: string): Promise<InternalCaseDetail> {
+  return apiClient<InternalCaseDetailWire>(`${BASE}/${encodeURIComponent(caseId)}/claim`, {
+    method: 'POST',
+    body: {},
+  }).then(mapInternalCaseDetail);
+}
+
+export function assignPrimaryOfficer(
+  caseId: string,
+  body: { assignedOfficerId: string; version: number; lockToken?: string | null },
+): Promise<void> {
+  return apiClient<void>(`${BASE}/${encodeURIComponent(caseId)}/assignment`, {
+    method: 'PATCH',
+    body,
+  });
+}
+
+export function addCaseStaff(caseId: string, userId: string): Promise<InternalCaseDetail> {
+  return apiClient<InternalCaseDetailWire>(`${BASE}/${encodeURIComponent(caseId)}/staff`, {
+    method: 'POST',
+    body: { userId },
+  }).then(mapInternalCaseDetail);
+}
+
+export function removeCaseStaff(caseId: string, userId: string): Promise<void> {
+  return apiClient<void>(`${BASE}/${encodeURIComponent(caseId)}/staff/${encodeURIComponent(userId)}`, {
+    method: 'DELETE',
+  });
 }
 
 export type PoliceUnitSummary = {
@@ -131,38 +221,33 @@ export type PoliceUnitSummary = {
   wardCode: string | null;
 };
 
-export type ChangeInternalCaseStatusParams = {
-  toStatus: InternalCaseStatus;
-  assignedUnitId?: string | null;
-  reason?: string | null;
-  version: number;
-  lockToken?: string | null;
+export type InvestigationTargetScope = 'WARD_GENERAL' | 'PROVINCE_SPECIALIZED';
+
+export type InvestigationTargetUnit = PoliceUnitSummary & {
+  scope: InvestigationTargetScope;
 };
 
-export function listInvestigationUnits(params: {
-  provinceCode?: string | null;
-  wardCode?: string | null;
-} = {}): Promise<PoliceUnitSummary[]> {
-  const search = new URLSearchParams();
-  if (params.provinceCode) search.set('provinceCode', params.provinceCode);
-  if (params.wardCode) search.set('wardCode', params.wardCode);
-  const query = search.toString();
-  return apiClient<PoliceUnitSummary[]>(
-    `/api/internal/police-units${query ? `?${query}` : ''}`,
+export function listInvestigationTargetUnits(caseId: string): Promise<InvestigationTargetUnit[]> {
+  return apiClient<InvestigationTargetUnit[]>(
+    `${BASE}/${encodeURIComponent(caseId)}/investigation-target-units`,
   );
 }
 
-export function changeInternalCaseStatus(
+export function initiateInvestigationHandoff(
   caseId: string,
-  body: ChangeInternalCaseStatusParams,
-): Promise<void> {
-  return apiClient<void>(`${BASE}/${encodeURIComponent(caseId)}/status`, {
-    method: 'PATCH',
-    body,
-  });
+  body: {
+    targetUnitId: string;
+    reason: string;
+    version: number;
+  },
+): Promise<{ routingRequestId: string }> {
+  return apiClient<{ routingRequestId: string }>(
+    `${BASE}/${encodeURIComponent(caseId)}/investigation-handoff-requests`,
+    { method: 'POST', body },
+  );
 }
 
-export type RoutingType = 'TRANSFER' | 'ESCALATE';
+export type RoutingType = 'TRANSFER' | 'ESCALATE' | 'INVESTIGATION';
 
 export type RoutingTargetOption = {
   unit: PoliceUnitSummary;
@@ -184,6 +269,7 @@ export type PendingRoutingRequest = {
 
 export type RoutingTargetUnits = {
   targets: RoutingTargetOption[];
+  recommendedInvestigationUnits?: PoliceUnitSummary[];
 };
 
 export function getRoutingTargetUnits(caseId: string): Promise<RoutingTargetUnits> {
@@ -221,5 +307,70 @@ export function rejectRoutingRequest(routingRequestId: string, reason?: string):
   return apiClient<void>(`/api/internal/routing-requests/${encodeURIComponent(routingRequestId)}/reject`, {
     method: 'POST',
     body: reason ? { reason } : {},
+  });
+}
+
+export const SPAM_CLOSURE_DESCRIPTION = 'Báo cáo của bạn được đánh dấu là tin giả.';
+
+export const MAX_CLOSURE_ATTACHMENT_BYTES = 104_857_600;
+
+export type CloseCaseRequest = {
+  toStatus: 'RESOLVED' | 'SPAM';
+  version: number;
+  description?: string;
+  attachmentId?: string;
+  lockToken?: string | null;
+};
+
+export type InitiateClosureAttachmentResponse = {
+  attachmentId: string;
+  uploadUrl: string;
+};
+
+export function initiateClosureAttachment(
+  caseId: string,
+  body: { fileName: string; mimeType: string; fileSize: number },
+): Promise<InitiateClosureAttachmentResponse> {
+  return apiClient<InitiateClosureAttachmentResponse>(
+    `${BASE}/${encodeURIComponent(caseId)}/closure-attachments/initiate`,
+    { method: 'POST', body },
+  );
+}
+
+export async function confirmClosureAttachmentUpload(attachmentId: string): Promise<void> {
+  await apiClient<void>(
+    `/api/internal/closure-attachments/${encodeURIComponent(attachmentId)}/confirm-upload`,
+    { method: 'POST', body: {} },
+  );
+}
+
+export function closeCase(caseId: string, body: CloseCaseRequest): Promise<void> {
+  return apiClient<void>(`${BASE}/${encodeURIComponent(caseId)}/close`, {
+    method: 'POST',
+    body,
+  });
+}
+
+export type ReporterContact = {
+  fullName: string | null;
+  phoneNumber: string | null;
+  email: string | null;
+  address: string | null;
+};
+
+export function decryptReporterIdentity(caseId: string, reason: string): Promise<ReporterContact> {
+  return apiClient<ReporterContact>(
+    `${BASE}/${encodeURIComponent(caseId)}/reporter-identity/decrypt`,
+    { method: 'POST', body: { reason } },
+  );
+}
+
+export function reopenCase(
+  caseId: string,
+  body: { version: number; lockToken?: string | null },
+): Promise<void> {
+  return apiClient<void>(`${BASE}/${encodeURIComponent(caseId)}/reopen`, {
+    method: 'POST',
+    body,
   });
 }

@@ -10,7 +10,7 @@ spring:
     enabled: false
   autoconfigure:
     exclude:
-      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
+      - org.springframework.boot.autoconfigure.data.redis.DataRedisAutoConfiguration
 
 app:
   evidence:
@@ -23,3 +23,8 @@ app:
     issuer: crime-report-test
     access-token-ttl: 15m
     refresh-token-ttl: 7d
+  grafana:
+    internal-url: http://localhost:9191
+    public-proxy-base-path: /api/internal/dashboard/grafana
+    dashboard-uid: ffqt9q8wsc1s0c
+    dashboard-slug: crime-report-number

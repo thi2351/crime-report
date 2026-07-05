@@ -12,6 +12,7 @@ import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.reportCase.docEntities.repository.CaseRoutingRequestJdbcRepository;
 import com.crime_report.modules.reportCase.domain.CaseRoutingRequestRow;
 import com.crime_report.modules.reportCase.domain.RoutingRequestStatus;
+import com.crime_report.modules.reportCase.service.CaseRoutingPolicy;
 import com.crime_report.modules.reportCase.webModels.PendingRoutingRequestResponse;
 
 @Service
@@ -19,12 +20,15 @@ public class ListPendingRoutingRequestsQueryHandler {
 
 	private final CaseRoutingRequestJdbcRepository routingRequestRepository;
 	private final CurrentUserService currentUserService;
+	private final CaseRoutingPolicy routingPolicy;
 
 	public ListPendingRoutingRequestsQueryHandler(
 			CaseRoutingRequestJdbcRepository routingRequestRepository,
-			CurrentUserService currentUserService) {
+			CurrentUserService currentUserService,
+			CaseRoutingPolicy routingPolicy) {
 		this.routingRequestRepository = routingRequestRepository;
 		this.currentUserService = currentUserService;
+		this.routingPolicy = routingPolicy;
 	}
 
 	@Transactional(readOnly = true)
@@ -33,27 +37,40 @@ public class ListPendingRoutingRequestsQueryHandler {
 			return List.of();
 		}
 		var user = currentUserService.requireCurrentUser();
-		var merged = new LinkedHashMap<UUID, CaseRoutingRequestRow>();
 
-		List<UUID> targetUnitIds = new ArrayList<>();
-		List<String> provinceCodes = new ArrayList<>();
-		for (var jurisdiction : user.jurisdictions()) {
-			if (jurisdiction.unitId() != null) {
-				targetUnitIds.add(jurisdiction.unitId());
+		List<CaseRoutingRequestRow> candidates;
+		if (user.hasScopeAll()) {
+			candidates = routingRequestRepository.listAllPending();
+		}
+		else {
+			var merged = new LinkedHashMap<UUID, CaseRoutingRequestRow>();
+			List<UUID> targetUnitIds = new ArrayList<>();
+			List<String> provinceCodes = new ArrayList<>();
+			for (var jurisdiction : user.jurisdictions()) {
+				if (jurisdiction.unitId() != null) {
+					targetUnitIds.add(jurisdiction.unitId());
+				}
+				if ("PROVINCE".equalsIgnoreCase(jurisdiction.scopeLevel())
+						|| "ALL".equalsIgnoreCase(jurisdiction.scopeLevel())) {
+					if (jurisdiction.provinceCode() != null && !jurisdiction.provinceCode().isBlank()) {
+						provinceCodes.add(jurisdiction.provinceCode());
+					}
+				}
 			}
-			if (jurisdiction.provinceCode() != null && !jurisdiction.provinceCode().isBlank()) {
-				provinceCodes.add(jurisdiction.provinceCode());
+
+			for (var row : routingRequestRepository.listPendingForTargetUnits(targetUnitIds)) {
+				merged.put(row.id(), row);
 			}
+			for (var row : routingRequestRepository.listPendingEscalationsForProvinces(
+					provinceCodes.stream().distinct().toList())) {
+				merged.put(row.id(), row);
+			}
+			candidates = new ArrayList<>(merged.values());
 		}
 
-		for (var row : routingRequestRepository.listPendingForTargetUnits(targetUnitIds)) {
-			merged.put(row.id(), row);
-		}
-		for (var row : routingRequestRepository.listPendingEscalationsForProvinces(
-				provinceCodes.stream().distinct().toList())) {
-			merged.put(row.id(), row);
-		}
-
-		return merged.values().stream().map(PendingRoutingRequestResponse::from).toList();
+		return candidates.stream()
+				.filter(row -> routingPolicy.isTargetUnit(user, row))
+				.map(PendingRoutingRequestResponse::from)
+				.toList();
 	}
 }

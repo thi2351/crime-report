@@ -12,7 +12,6 @@ Each feature module under `com.crime_report.modules.{name}/`:
 ├── business/
 │   ├── command/             # Write side: *Command, *Handler
 │   └── query/               # Read side: *QueryHandler
-├── job/                     # Background workers (@Profile worker) — optional
 └── service/                 # Module infra (EvidenceStorageService, upload orchestrator) — optional
 ```
 
@@ -62,8 +61,8 @@ HTTP JSON
 
 ```java
 ValidationErrors.create()
-    .addIf(caseRow.assignedUnitId() == null, Errors.ROUTING_SOURCE_UNIT_REQUIRED)
-    .addIf(hasPendingRouting(caseRow, caseId), Errors.ROUTING_REQUEST_PENDING)
+    .addIf(caseRow.assignedUnitId() == null, RoutingErrors.ROUTING_SOURCE_UNIT_REQUIRED)
+    .addIf(hasPendingRouting(caseRow, caseId), RoutingErrors.ROUTING_REQUEST_PENDING)
     .throwIfAny();
 ```
 

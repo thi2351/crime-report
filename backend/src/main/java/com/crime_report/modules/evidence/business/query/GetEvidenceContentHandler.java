@@ -11,11 +11,8 @@ import com.crime_report.modules.reportCase.docEntities.repository.ReportCaseJdbc
 import com.crime_report.modules.reportCase.service.CaseAccessAuditLogger;
 import com.crime_report.shared.exception.ErrorItem;
 import com.crime_report.shared.exception.Errors;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import java.util.UUID;
 
 @Service
 public class GetEvidenceContentHandler {
@@ -43,11 +40,9 @@ public class GetEvidenceContentHandler {
 	}
 
 	@Transactional(readOnly = true)
-	@PreAuthorize("hasAuthority('report_case:read_own') or hasAuthority('report_case:read')")
-	public GetEvidenceContentResult handle(UUID evidenceId) {
+	public GetEvidenceContentResult handle(String friendlyEvidenceId) {
 		var user = currentUserService.requireCurrentUser();
-		var evidence = evidenceRepository.findById(evidenceId)
-				.orElseThrow(() -> Errors.notFound(Errors.EVIDENCE_NOT_FOUND));
+		var evidence = evidenceRepository.requireByFriendlyEvidenceId(friendlyEvidenceId);
 
 		if (evidence.getUploadStatus() != EvidenceUploadStatus.Uploaded) {
 			throw Errors.forbidden(new ErrorItem("evidence", "not_viewable", "Evidence is not available for viewing"));
@@ -58,7 +53,7 @@ public class GetEvidenceContentHandler {
 
 		if (!user.hasRole(RoleCode.CITIZEN)) {
 			accessAuditLogger.logInternalEvidenceContentAccess(
-					user, caseRow.id(), evidenceId, caseRow.caseCode());
+					user, caseRow.id(), evidence.getId(), caseRow.caseCode());
 		}
 
 		StoredObjectContent content = storageService.openObject(evidence.getStorageKey())

@@ -1,11 +1,16 @@
 package com.crime_report.modules.evidence.business.command;
 
+import com.crime_report.testsupport.UrgencyTestFixtures;
+
 import com.crime_report.modules.anonymity.service.StubSubjectLookupKeyDeriver;
 import com.crime_report.modules.auth.business.command.RegisterCitizenHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
+import com.crime_report.modules.evidence.webModels.InitiateEvidenceUploadRequest;
+import com.crime_report.modules.evidence.webModels.EvidenceFileMetadataRequest;
 import com.crime_report.modules.reportCase.business.command.SubmitReportCaseCommand;
 import com.crime_report.modules.reportCase.business.command.SubmitReportCaseHandler;
 import com.crime_report.modules.reportCase.business.query.GetCitizenReportCaseDetailQueryHandler;
+import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.shared.exception.ValidatorException;
 import com.crime_report.testsupport.CitizenTestFixtures;
 import com.crime_report.testsupport.IntegrationTest;
@@ -48,6 +53,9 @@ class ConfirmEvidenceUploadIntegrationTest {
 
 	@Autowired
 	private SubmitReportCaseHandler submitHandler;
+
+	@Autowired
+	private InitiateCitizenEvidenceUploadHandler initiateHandler;
 
 	@Autowired
 	private ConfirmEvidenceUploadHandler confirmHandler;
@@ -94,12 +102,13 @@ class ConfirmEvidenceUploadIntegrationTest {
 				"12",
 				"7948",
 				"123 Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(new SubmitReportCaseCommand.EvidenceFileMetadata(
 						"photo.jpg", "image/jpeg", content.length)),
+				true,
 				subjectLookupKey));
 
-		String evidenceId = result.evidenceUploadUrls().get(0).evidenceId();
+		String evidenceId = result.evidenceUploadUrls().get(0).friendlyEvidenceId();
 
 		mockMvc.perform(put("/api/citizen/evidences/" + evidenceId + "/content")
 						.header("Authorization", "Bearer " + registered.accessToken())
@@ -111,16 +120,16 @@ class ConfirmEvidenceUploadIntegrationTest {
 		mockMvc.perform(post("/api/citizen/evidences/" + evidenceId + "/confirm-upload")
 						.header("Authorization", "Bearer " + registered.accessToken()))
 				.andExpect(status().isOk())
-				.andExpect(jsonPath("$.evidenceId").value(evidenceId))
+				.andExpect(jsonPath("$.friendlyEvidenceId").value(evidenceId))
 				.andExpect(jsonPath("$.uploadStatus").value("Uploaded"))
 				.andExpect(jsonPath("$.uploadedAt").exists());
 
 		var row = jdbc.queryForMap(
 				"""
 				SELECT upload_status, confirmed_at, uploaded_at, updated_at
-				FROM evidence_files WHERE id = ?
+				FROM evidence_files WHERE friendly_evidence_id = ?
 				""",
-				UUID.fromString(evidenceId));
+				evidenceId);
 		assertThat(row.get("upload_status")).isEqualTo("Uploaded");
 		assertThat(row.get("confirmed_at")).isNotNull();
 		assertThat(row.get("uploaded_at")).isNotNull();
@@ -145,12 +154,13 @@ class ConfirmEvidenceUploadIntegrationTest {
 				"12",
 				"7948",
 				"123 Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(new SubmitReportCaseCommand.EvidenceFileMetadata(
 						"photo.jpg", "image/jpeg", 512)),
+				true,
 				subjectLookupKey));
 
-		String evidenceId = result.evidenceUploadUrls().get(0).evidenceId();
+		String evidenceId = result.evidenceUploadUrls().get(0).friendlyEvidenceId();
 
 		mockMvc.perform(post("/api/citizen/evidences/" + evidenceId + "/confirm-upload")
 						.header("Authorization", "Bearer " + registered.accessToken()))
@@ -159,9 +169,9 @@ class ConfirmEvidenceUploadIntegrationTest {
 				.andExpect(jsonPath("$.errors[0].code").value("object_missing"));
 
 		String uploadStatus = jdbc.queryForObject(
-				"SELECT upload_status FROM evidence_files WHERE id = ?",
+				"SELECT upload_status FROM evidence_files WHERE friendly_evidence_id = ?",
 				String.class,
-				UUID.fromString(evidenceId));
+				evidenceId);
 		assertThat(uploadStatus).isEqualTo("PendingUpload");
 	}
 
@@ -183,12 +193,13 @@ class ConfirmEvidenceUploadIntegrationTest {
 				"12",
 				"7948",
 				"123 Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(new SubmitReportCaseCommand.EvidenceFileMetadata(
 						"photo.jpg", "image/jpeg", content.length)),
+				true,
 				subjectLookupKey));
 
-		String evidenceId = result.evidenceUploadUrls().get(0).evidenceId();
+		String evidenceId = result.evidenceUploadUrls().get(0).friendlyEvidenceId();
 
 		mockMvc.perform(put("/api/citizen/evidences/" + evidenceId + "/content")
 						.header("Authorization", "Bearer " + registered.accessToken())
@@ -201,24 +212,24 @@ class ConfirmEvidenceUploadIntegrationTest {
 				.andExpect(status().isOk());
 
 		Instant firstConfirmedAt = toInstant(jdbc.queryForObject(
-				"SELECT confirmed_at FROM evidence_files WHERE id = ?",
+				"SELECT confirmed_at FROM evidence_files WHERE friendly_evidence_id = ?",
 				Object.class,
-				UUID.fromString(evidenceId)));
+				evidenceId));
 
 		mockMvc.perform(post("/api/citizen/evidences/" + evidenceId + "/confirm-upload")
 						.header("Authorization", "Bearer " + registered.accessToken()))
-				.andExpect(status().isOk());
+				.andExpect(status().isForbidden());
 
 		Instant secondConfirmedAt = toInstant(jdbc.queryForObject(
-				"SELECT confirmed_at FROM evidence_files WHERE id = ?",
+				"SELECT confirmed_at FROM evidence_files WHERE friendly_evidence_id = ?",
 				Object.class,
-				UUID.fromString(evidenceId)));
+				evidenceId));
 
 		assertThat(secondConfirmedAt).isEqualTo(firstConfirmedAt);
 		assertThat(jdbc.queryForObject(
-				"SELECT upload_status FROM evidence_files WHERE id = ?",
+				"SELECT upload_status FROM evidence_files WHERE friendly_evidence_id = ?",
 				String.class,
-				UUID.fromString(evidenceId))).isEqualTo("Uploaded");
+				evidenceId)).isEqualTo("Uploaded");
 	}
 
 	@Test
@@ -239,12 +250,13 @@ class ConfirmEvidenceUploadIntegrationTest {
 				"12",
 				"7948",
 				"123 Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(new SubmitReportCaseCommand.EvidenceFileMetadata(
 						"photo.jpg", "image/jpeg", content.length)),
+				true,
 				ownerLookupKey));
 
-		String evidenceId = result.evidenceUploadUrls().get(0).evidenceId();
+		String evidenceId = result.evidenceUploadUrls().get(0).friendlyEvidenceId();
 		String caseCode = result.caseCode();
 
 		mockMvc.perform(put("/api/citizen/evidences/" + evidenceId + "/content")
@@ -257,14 +269,14 @@ class ConfirmEvidenceUploadIntegrationTest {
 				"confirm.other", "confirm.other@test.local"));
 		TestSecurityContext.setJwt(jwtDecoder.decode(other.accessToken()), jwtAuthenticationConverter);
 
-		assertThatThrownBy(() -> confirmHandler.handle(new ConfirmEvidenceUploadCommand(UUID.fromString(evidenceId))))
+		assertThatThrownBy(() -> confirmHandler.handle(new ConfirmEvidenceUploadCommand(evidenceId)))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getHttpCode().value()).isEqualTo(404));
 
 		assertThat(jdbc.queryForObject(
-				"SELECT upload_status FROM evidence_files WHERE id = ?",
+				"SELECT upload_status FROM evidence_files WHERE friendly_evidence_id = ?",
 				String.class,
-				UUID.fromString(evidenceId))).isEqualTo("PendingUpload");
+				evidenceId)).isEqualTo("PendingUpload");
 
 		TestSecurityContext.setJwt(jwtDecoder.decode(owner.accessToken()), jwtAuthenticationConverter);
 		var detail = detailHandler.handle(caseCode);
@@ -290,12 +302,13 @@ class ConfirmEvidenceUploadIntegrationTest {
 				"12",
 				"7948",
 				"123 Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(new SubmitReportCaseCommand.EvidenceFileMetadata(
 						"photo.jpg", "image/jpeg", content.length)),
+				true,
 				subjectLookupKey));
 
-		String evidenceId = result.evidenceUploadUrls().get(0).evidenceId();
+		String evidenceId = result.evidenceUploadUrls().get(0).friendlyEvidenceId();
 		String caseCode = result.caseCode();
 
 		mockMvc.perform(put("/api/citizen/evidences/" + evidenceId + "/content")
@@ -315,6 +328,107 @@ class ConfirmEvidenceUploadIntegrationTest {
 		assertThat(detail.evidence()).hasSize(1);
 		assertThat(detail.evidence().get(0).uploadStatus()).isEqualTo("Uploaded");
 		assertThat(detail.evidence().get(0).uploadExpiresAt()).isNull();
+	}
+
+	@Test
+	void appendConfirm_recordsEvidenceAddedEvent() throws Exception {
+		var registered = registerHandler.handle(CitizenTestFixtures.registerCommand(
+				"confirm.event", "confirm.event@test.local"));
+		TestSecurityContext.setJwt(jwtDecoder.decode(registered.accessToken()), jwtAuthenticationConverter);
+		UUID userId = UUID.fromString(jwtDecoder.decode(registered.accessToken()).getSubject());
+		String subjectLookupKey = new StubSubjectLookupKeyDeriver().compute(userId);
+
+		byte[] content = "append-event".getBytes(StandardCharsets.UTF_8);
+		var submitted = submitHandler.handle(new SubmitReportCaseCommand(
+				"SOCIAL_ORDER",
+				"Append confirm event test",
+				null,
+				10.77,
+				106.69,
+				"12",
+				"7948",
+				"123 Test Street",
+				UrgencyTestFixtures.noAnswers(),
+				List.of(),
+				true,
+				subjectLookupKey));
+
+		var initiate = initiateHandler.handle(submitted.caseCode(), new InitiateEvidenceUploadRequest(
+				new EvidenceFileMetadataRequest[] {
+						new EvidenceFileMetadataRequest("extra.jpg", "image/jpeg", content.length),
+				}));
+		String evidenceId = initiate.uploadUrls().get(0).friendlyEvidenceId();
+
+		mockMvc.perform(put("/api/citizen/evidences/" + evidenceId + "/content")
+						.header("Authorization", "Bearer " + registered.accessToken())
+						.contentType(MediaType.IMAGE_JPEG)
+						.content(content))
+				.andExpect(status().isNoContent());
+
+		mockMvc.perform(post("/api/citizen/evidences/" + evidenceId + "/confirm-upload")
+						.header("Authorization", "Bearer " + registered.accessToken()))
+				.andExpect(status().isOk());
+
+		UUID caseId = jdbc.queryForObject(
+				"SELECT id FROM report_cases WHERE case_code = ?",
+				UUID.class,
+				submitted.caseCode());
+		Integer eventCount = jdbc.queryForObject(
+				"SELECT COUNT(*) FROM case_events WHERE case_id = ? AND event_type = 'EVIDENCE_ADDED'",
+				Integer.class,
+				caseId);
+		assertThat(eventCount).isEqualTo(1);
+	}
+
+	@Test
+	void confirmOnClosedCase_returnsBadRequest() throws Exception {
+		var registered = registerHandler.handle(CitizenTestFixtures.registerCommand(
+				"confirm.closed", "confirm.closed@test.local"));
+		TestSecurityContext.setJwt(jwtDecoder.decode(registered.accessToken()), jwtAuthenticationConverter);
+		UUID userId = UUID.fromString(jwtDecoder.decode(registered.accessToken()).getSubject());
+		String subjectLookupKey = new StubSubjectLookupKeyDeriver().compute(userId);
+
+		byte[] content = "closed-case".getBytes(StandardCharsets.UTF_8);
+		var submitted = submitHandler.handle(new SubmitReportCaseCommand(
+				"SOCIAL_ORDER",
+				"Confirm on closed case",
+				null,
+				10.77,
+				106.69,
+				"12",
+				"7948",
+				"123 Test Street",
+				UrgencyTestFixtures.noAnswers(),
+				List.of(),
+				true,
+				subjectLookupKey));
+
+		var initiate = initiateHandler.handle(submitted.caseCode(), new InitiateEvidenceUploadRequest(
+				new EvidenceFileMetadataRequest[] {
+						new EvidenceFileMetadataRequest("late.jpg", "image/jpeg", content.length),
+				}));
+		String evidenceId = initiate.uploadUrls().get(0).friendlyEvidenceId();
+
+		mockMvc.perform(put("/api/citizen/evidences/" + evidenceId + "/content")
+						.header("Authorization", "Bearer " + registered.accessToken())
+						.contentType(MediaType.IMAGE_JPEG)
+						.content(content))
+				.andExpect(status().isNoContent());
+
+		UUID caseId = jdbc.queryForObject(
+				"SELECT id FROM report_cases WHERE case_code = ?",
+				UUID.class,
+				submitted.caseCode());
+		jdbc.update("UPDATE report_cases SET status = ? WHERE id = ?", InternalCaseStatus.RESOLVED.name(), caseId);
+
+		mockMvc.perform(post("/api/citizen/evidences/" + evidenceId + "/confirm-upload")
+						.header("Authorization", "Bearer " + registered.accessToken()))
+				.andExpect(status().isBadRequest());
+
+		assertThat(jdbc.queryForObject(
+				"SELECT upload_status FROM evidence_files WHERE friendly_evidence_id = ?",
+				String.class,
+				evidenceId)).isEqualTo("PendingUpload");
 	}
 
 	private static Instant toInstant(Object value) {

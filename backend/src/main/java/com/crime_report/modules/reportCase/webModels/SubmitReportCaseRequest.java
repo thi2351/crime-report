@@ -3,11 +3,12 @@ package com.crime_report.modules.reportCase.webModels;
 import com.crime_report.modules.reportCase.business.command.SubmitReportCaseCommand;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 public record SubmitReportCaseRequest(
 		@NotBlank String categoryCode,
@@ -18,14 +19,9 @@ public record SubmitReportCaseRequest(
 		@NotBlank String provinceCode,
 		@NotBlank String wardCode,
 		String addressText,
-		@NotNull @Valid UrgencyAnswers urgencyAnswers,
-		@Valid List<EvidenceFileMetadata> evidenceFiles) {
-
-	public record UrgencyAnswers(
-			boolean hasWeapon,
-			boolean isHappeningNow,
-			boolean hasInjuredPeople) {
-	}
+		@NotNull Map<String, Boolean> urgencyAnswers,
+		@Valid List<EvidenceFileMetadata> evidenceFiles,
+		boolean anonymityAcknowledged) {
 
 	public record EvidenceFileMetadata(
 			@NotBlank String fileName,
@@ -49,9 +45,9 @@ public record SubmitReportCaseRequest(
 				provinceCode,
 				wardCode,
 				addressText,
-				new SubmitReportCaseCommand.UrgencyAnswers(
-						urgencyAnswers.hasWeapon(), urgencyAnswers.isHappeningNow(), urgencyAnswers.hasInjuredPeople()),
+				SubmitReportCaseCommand.normalizeUrgencyAnswers(urgencyAnswers),
 				files,
+				anonymityAcknowledged,
 				subjectLookupKey);
 	}
 }

@@ -20,10 +20,20 @@ app:
     access-token-ttl: 8h
   evidence:
     storage:
-      mode: local
+      mode: ${APP_EVIDENCE_STORAGE_MODE:local}
       local:
         base-path: ${APP_EVIDENCE_STORAGE_LOCAL_BASE_PATH:../storage/evidence}
         public-base-url: ${APP_EVIDENCE_STORAGE_LOCAL_PUBLIC_BASE_URL:}
+      s3:
+        region: ${APP_EVIDENCE_STORAGE_S3_REGION:}
+        bucket: ${APP_EVIDENCE_STORAGE_S3_BUCKET:}
+        endpoint-override: ${APP_EVIDENCE_STORAGE_S3_ENDPOINT_OVERRIDE:}
   anonymity:
     key-id: ${ANONYMITY_KEY_ID:dek-v1}
     dek: ${ANONYMITY_DEK}
+    subject-lookup-pepper: ${SUBJECT_LOOKUP_PEPPER}
+  grafana:
+    internal-url: ${GRAFANA_INTERNAL_URL:http://localhost:3001}
+    public-proxy-base-path: /api/internal/dashboard/grafana
+    dashboard-uid: ffqt9q8wsc1s0c
+    dashboard-slug: crime-report-number

@@ -1,6 +1,5 @@
 package com.crime_report.shared.config;
 
-import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -8,8 +7,12 @@ import org.springframework.security.config.annotation.method.configuration.Enabl
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
+
+import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
+import com.crime_report.modules.dashboard.security.GrafanaProxyCookieAuthenticationFilter;
 
 @Configuration
 @EnableWebSecurity
@@ -17,15 +20,20 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 public class SecurityConfig {
 
 	private final JwtAuthenticationConverter jwtAuthenticationConverter;
+	private final GrafanaProxyCookieAuthenticationFilter grafanaProxyCookieAuthenticationFilter;
 
-	public SecurityConfig(JwtAuthenticationConverter jwtAuthenticationConverter) {
+	public SecurityConfig(
+			JwtAuthenticationConverter jwtAuthenticationConverter,
+			GrafanaProxyCookieAuthenticationFilter grafanaProxyCookieAuthenticationFilter) {
 		this.jwtAuthenticationConverter = jwtAuthenticationConverter;
+		this.grafanaProxyCookieAuthenticationFilter = grafanaProxyCookieAuthenticationFilter;
 	}
 
 	@Bean
 	SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 		return http
 				.csrf(csrf -> csrf.disable())
+				.headers(headers -> headers.frameOptions(frame -> frame.sameOrigin()))
 				.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
 				.authorizeHttpRequests(auth -> auth
 						.requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/refresh").permitAll()
@@ -33,10 +41,12 @@ public class SecurityConfig {
 						.requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
 						.requestMatchers("/api/auth/me").authenticated()
 						.requestMatchers("/api/citizen/**").hasRole("CITIZEN")
-						.requestMatchers("/api/internal/dashboard/**").hasRole("COMMANDER")
+						.requestMatchers("/api/internal/dashboard/grafana/**").authenticated()
+						.requestMatchers("/api/internal/dashboard/**").hasAnyRole("COMMANDER", "ADMIN")
 						.requestMatchers("/api/internal/**").hasAnyRole(
 								"DUTY_OFFICER", "INVESTIGATOR", "DISPATCHER", "COMMANDER", "ADMIN")
 						.anyRequest().denyAll())
+				.addFilterBefore(grafanaProxyCookieAuthenticationFilter, BearerTokenAuthenticationFilter.class)
 				.oauth2ResourceServer(oauth2 -> oauth2
 						.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)))
 				.exceptionHandling(ex -> ex

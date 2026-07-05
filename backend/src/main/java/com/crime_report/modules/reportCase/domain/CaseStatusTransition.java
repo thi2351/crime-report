@@ -4,12 +4,22 @@ import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;
 
+import com.crime_report.shared.exception.Errors;
+import com.crime_report.shared.exception.ReportCaseErrors;
+
 public final class CaseStatusTransition {
 
 	private static final Map<InternalCaseStatus, Set<InternalCaseStatus>> ALLOWED = Map.of(
 			InternalCaseStatus.NEW, EnumSet.of(InternalCaseStatus.VERIFYING, InternalCaseStatus.SPAM),
-			InternalCaseStatus.VERIFYING, EnumSet.of(InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION),
-			InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION, EnumSet.of(InternalCaseStatus.RESOLVED));
+			InternalCaseStatus.VERIFYING, EnumSet.of(
+					InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION,
+					InternalCaseStatus.RESOLVED,
+					InternalCaseStatus.SPAM),
+			InternalCaseStatus.WAITING_FOR_TRANSFER, EnumSet.of(
+					InternalCaseStatus.RESOLVED),
+			InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION, EnumSet.of(
+					InternalCaseStatus.RESOLVED,
+					InternalCaseStatus.SPAM));
 
 	private CaseStatusTransition() {
 	}
@@ -29,8 +39,7 @@ public final class CaseStatusTransition {
 			validate(from, to);
 		}
 		catch (IllegalStateException ex) {
-			throw com.crime_report.shared.exception.Errors.badRequest(
-					com.crime_report.shared.exception.Errors.INVALID_STATUS_TRANSITION);
+			throw Errors.badRequest(ReportCaseErrors.INVALID_STATUS_TRANSITION);
 		}
 	}
 }

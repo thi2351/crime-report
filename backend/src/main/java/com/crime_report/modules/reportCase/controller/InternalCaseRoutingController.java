@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.controller;
 
+import com.crime_report.shared.exception.RoutingErrors;
+
 import java.util.List;
 import java.util.UUID;
 
@@ -30,6 +32,7 @@ import com.crime_report.modules.reportCase.webModels.InitiateCaseRoutingResponse
 import com.crime_report.modules.reportCase.webModels.PendingRoutingRequestResponse;
 import com.crime_report.modules.reportCase.webModels.RejectCaseRoutingRequest;
 import com.crime_report.modules.reportCase.webModels.RoutingTargetUnitsResponse;
+import com.crime_report.shared.exception.Errors;
 
 /**
  * Case routing HTTP API (story 10.12).
@@ -84,12 +87,12 @@ public class InternalCaseRoutingController {
 	@PreAuthorize("hasAuthority('report_case:read')")
 	public List<PendingRoutingRequestResponse> listPending(
 			@RequestParam(defaultValue = "PENDING") String status) {
-		RoutingRequestStatus routingStatus;
+		final RoutingRequestStatus routingStatus;
 		try {
 			routingStatus = RoutingRequestStatus.valueOf(status.toUpperCase());
 		}
 		catch (IllegalArgumentException ex) {
-			routingStatus = RoutingRequestStatus.PENDING;
+			throw Errors.badRequest(RoutingErrors.ROUTING_REQUEST_STATUS_INVALID);
 		}
 		return listHandler.handle(routingStatus);
 	}

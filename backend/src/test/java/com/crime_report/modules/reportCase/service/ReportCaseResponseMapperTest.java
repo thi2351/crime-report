@@ -4,7 +4,7 @@ import com.crime_report.modules.evidence.docEntities.EvidenceFileEntity;
 import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.modules.reportCase.domain.ReportCaseWithCategoryRow;
-import com.crime_report.modules.reportCase.webModels.InternalStatusHistoryEntry;
+import com.crime_report.modules.reportCase.webModels.CaseEventView;
 import com.crime_report.modules.reportCase.domain.PublicCaseStatus;
 import com.crime_report.modules.reportCase.domain.ReportCaseRow;
 import com.crime_report.modules.reportCase.webModels.EvidenceSummaryResponse;
@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -41,11 +42,13 @@ class ReportCaseResponseMapperTest {
 				80,
 				"HIGH",
 				"Preliminary",
+				null,
 			"11",
 			"267",
 			"123 Street",
 				UUID.randomUUID(),
 				UUID.randomUUID(),
+				null,
 				2,
 				now);
 
@@ -57,9 +60,10 @@ class ReportCaseResponseMapperTest {
 		var timeline = List.of(new PublicTimelineEntry(
 				PublicCaseStatus.RECEIVED, "Your report has been received.", now.minusSeconds(3600)));
 
-		var response = mapper.toCitizenDetail(row, List.of(pending, uploaded, deleted), summary, timeline);
+		var response = mapper.toCitizenDetail(row, List.of(pending, uploaded, deleted), summary, timeline, null);
 
 		assertThat(response.publicStatus()).isEqualTo(PublicCaseStatus.UNDER_REVIEW);
+		assertThat(response.closureResult()).isNull();
 		assertThat(response.descriptionSummary()).hasSize(160).endsWith("...");
 		assertThat(response.location().provinceCode()).isEqualTo("11");
 		assertThat(response.evidenceSummary()).isEqualTo(summary);
@@ -89,11 +93,13 @@ class ReportCaseResponseMapperTest {
 				80,
 				"HIGH",
 				"Preliminary",
+				null,
 			"12",
 			"7948",
 			"456 Officer Street",
 				UUID.randomUUID(),
 				UUID.randomUUID(),
+				null,
 				3,
 				now);
 
@@ -103,19 +109,32 @@ class ReportCaseResponseMapperTest {
 		var uploaded = evidence(caseId, "done.jpg", EvidenceUploadStatus.Uploaded, null);
 		var deleted = evidence(caseId, "removed.jpg", EvidenceUploadStatus.Deleted, null);
 		var summary = new EvidenceSummaryResponse(2, 1, 1, 0);
-		var history = List.of(new InternalStatusHistoryEntry(
-				InternalCaseStatus.NEW.name(), InternalCaseStatus.VERIFYING.name(), "Start review", now));
+		var activityLog = List.of(new CaseEventView(
+				UUID.randomUUID(),
+				caseId,
+				"STATUS_CHANGED",
+				"Đổi trạng thái",
+				"Trạng thái thay đổi từ Mới sang Đang xác minh",
+				"officer.demo",
+				"Cán bộ",
+				now,
+				"status-change",
+				"INFO",
+				List.of(
+						new CaseEventView.DetailItem("Từ", "Mới"),
+						new CaseEventView.DetailItem("Sang", "Đang xác minh"),
+						new CaseEventView.DetailItem("Lý do", "Start review"))));
 
-		var response = mapper.toInternalDetail(detailRow, List.of(pending, uploaded, deleted), summary, history);
+		var response = mapper.toInternalDetail(detailRow, List.of(pending, uploaded, deleted), summary, activityLog, List.of());
 
 		assertThat(response.categoryCode()).isEqualTo("DRUGS");
 		assertThat(response.urgencyLevel()).isEqualTo("HIGH");
 		assertThat(response.location().wardCode()).isEqualTo("7948");
 		assertThat(response.version()).isEqualTo(3);
-		assertThat(response.assignedOfficerUsername()).isEqualTo("officer.demo");
-		assertThat(response.assignedUnitName()).isEqualTo("CAP Phường Bến Thành");
+		assertThat(response.primaryOfficerUsername()).isEqualTo("officer.demo");
+		assertThat(response.handlingUnitName()).isEqualTo("CAP Phường Bến Thành");
 		assertThat(response.evidenceSummary()).isEqualTo(summary);
-		assertThat(response.statusHistory()).isEqualTo(history);
+		assertThat(response.activityLog()).isEqualTo(activityLog);
 		assertThat(response.evidence()).hasSize(2);
 		assertThat(response.evidence().get(0).uploadExpiresAt()).isEqualTo(expiresAt);
 	}
@@ -124,6 +143,7 @@ class ReportCaseResponseMapperTest {
 			UUID caseId, String fileName, EvidenceUploadStatus status, Instant expiresAt) {
 		var entity = new EvidenceFileEntity();
 		entity.setId(UUID.randomUUID());
+		entity.setFriendlyEvidenceId(fileName);
 		entity.setCaseId(caseId);
 		entity.setFileName(fileName);
 		entity.setFileType("image");

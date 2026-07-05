@@ -1,16 +1,16 @@
 package com.crime_report.modules.evidence.service;
 
-import com.crime_report.modules.evidence.config.LocalEvidenceStorageProperties;
-import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Optional;
-import java.util.UUID;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+
+import com.crime_report.modules.evidence.config.LocalEvidenceStorageProperties;
+import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
 
 public class LocalEvidenceStorageService implements EvidenceStorageService {
 
@@ -33,17 +33,15 @@ public class LocalEvidenceStorageService implements EvidenceStorageService {
 	}
 
 	@Override
-	public String buildStorageKey(UUID caseId, UUID evidenceId, String fileName) {
-		return "cases/" + caseId + "/" + evidenceId + "/" + fileName;
-	}
-
-	@Override
-	public String createPresignedPutUrl(String storageKey, int expirySeconds, EvidenceUploaderType uploaderType) {
-		UUID evidenceId = parseEvidenceId(storageKey);
+	public String createPresignedPutUrl(
+			String storageKey,
+			String friendlyEvidenceId,
+			int expirySeconds,
+			EvidenceUploaderType uploaderType) {
 		String pathPrefix = uploaderType == EvidenceUploaderType.INTERNAL
 				? "/api/internal/evidences/"
 				: "/api/citizen/evidences/";
-		String path = pathPrefix + evidenceId + "/content";
+		String path = pathPrefix + friendlyEvidenceId + "/content";
 		if (publicBaseUrl == null || publicBaseUrl.isBlank()) {
 			return path;
 		}
@@ -130,13 +128,5 @@ public class LocalEvidenceStorageService implements EvidenceStorageService {
 			return "";
 		}
 		return url.endsWith("/") ? url.substring(0, url.length() - 1) : url;
-	}
-
-	static UUID parseEvidenceId(String storageKey) {
-		String[] parts = storageKey.split("/");
-		if (parts.length < 4 || !"cases".equals(parts[0])) {
-			throw new IllegalArgumentException("Invalid storage key format: " + storageKey);
-		}
-		return UUID.fromString(parts[2]);
 	}
 }

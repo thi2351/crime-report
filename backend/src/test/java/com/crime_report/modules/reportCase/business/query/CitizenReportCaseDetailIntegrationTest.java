@@ -6,7 +6,8 @@ import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
 import com.crime_report.modules.evidence.docEntities.EvidenceFileEntity;
 import com.crime_report.modules.evidence.docEntities.repository.EvidenceFileJpaRepository;
 import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
-import com.crime_report.modules.reportCase.docEntities.repository.CaseStatusHistoryJdbcRepository;
+import com.crime_report.modules.reportCase.service.CaseActivityRecorder;
+import com.crime_report.testsupport.CaseActivityTestSupport;
 import com.crime_report.modules.reportCase.docEntities.repository.CitizenCaseLinkJdbcRepository;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.modules.reportCase.domain.PublicCaseStatus;
@@ -53,7 +54,7 @@ public class CitizenReportCaseDetailIntegrationTest {
 	private CitizenCaseLinkJdbcRepository citizenCaseLinkRepository;
 
 	@Autowired
-	private CaseStatusHistoryJdbcRepository caseStatusHistoryRepository;
+	private CaseActivityRecorder activityRecorder;
 
 	@Autowired
 	private EvidenceFileJpaRepository evidenceRepository;
@@ -71,16 +72,7 @@ public class CitizenReportCaseDetailIntegrationTest {
 		insertReportCase(caseId, "RC-CM03-001", InternalCaseStatus.VERIFYING, reportedAt);
 
 		citizenCaseLinkRepository.insert(lookupKey, caseId, reportedAt);
-		caseStatusHistoryRepository.insert(
-				UUID.randomUUID(), caseId, null, InternalCaseStatus.NEW.name(), null, null, reportedAt);
-		caseStatusHistoryRepository.insert(
-				UUID.randomUUID(),
-				caseId,
-				InternalCaseStatus.NEW.name(),
-				InternalCaseStatus.VERIFYING.name(),
-				null,
-				null,
-				reviewAt);
+		CaseActivityTestSupport.seedPublicTimeline(activityRecorder, caseId, reportedAt, reviewAt);
 
 		Instant expiresAt = Instant.now().plusSeconds(7200);
 		evidenceRepository.save(pendingEvidence(caseId, "photo.jpg", expiresAt));
@@ -160,15 +152,17 @@ public class CitizenReportCaseDetailIntegrationTest {
 
 	private static EvidenceFileEntity pendingEvidence(UUID caseId, String fileName, Instant expiresAt) {
 		Instant now = Instant.now();
+		UUID evidenceId = UUID.randomUUID();
 		var entity = new EvidenceFileEntity();
-		entity.setId(UUID.randomUUID());
+		entity.setId(evidenceId);
+		entity.setFriendlyEvidenceId(fileName);
 		entity.setCaseId(caseId);
 		entity.setFileName(fileName);
 		entity.setFileType("image");
 		entity.setMimeType("image/jpeg");
 		entity.setFileSize(2048);
 		entity.setStorageBucket("evidence");
-		entity.setStorageKey("cases/" + caseId + "/" + fileName);
+		entity.setStorageKey("cases/" + caseId + "/" + evidenceId + "_" + fileName);
 		entity.setUploadStatus(EvidenceUploadStatus.PendingUpload);
 		entity.setUploadExpiresAt(expiresAt);
 		entity.setCreatedAt(now);
@@ -178,15 +172,17 @@ public class CitizenReportCaseDetailIntegrationTest {
 
 	private static EvidenceFileEntity uploadedEvidence(UUID caseId, String fileName) {
 		Instant now = Instant.now();
+		UUID evidenceId = UUID.randomUUID();
 		var entity = new EvidenceFileEntity();
-		entity.setId(UUID.randomUUID());
+		entity.setId(evidenceId);
+		entity.setFriendlyEvidenceId(fileName);
 		entity.setCaseId(caseId);
 		entity.setFileName(fileName);
 		entity.setFileType("video");
 		entity.setMimeType("video/mp4");
 		entity.setFileSize(4096);
 		entity.setStorageBucket("evidence");
-		entity.setStorageKey("cases/" + caseId + "/" + fileName);
+		entity.setStorageKey("cases/" + caseId + "/" + evidenceId + "_" + fileName);
 		entity.setUploadStatus(EvidenceUploadStatus.Uploaded);
 		entity.setUploadedAt(now);
 		entity.setCreatedAt(now);

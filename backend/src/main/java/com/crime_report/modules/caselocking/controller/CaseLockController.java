@@ -2,14 +2,21 @@ package com.crime_report.modules.caselocking.controller;
 
 import com.crime_report.modules.caselocking.business.command.AcquireCaseLockCommand;
 import com.crime_report.modules.caselocking.business.command.AcquireCaseLockHandler;
-import com.crime_report.modules.caselocking.business.command.AcquireCaseLockResult;
 import com.crime_report.modules.caselocking.business.command.HeartbeatCaseLockCommand;
 import com.crime_report.modules.caselocking.business.command.HeartbeatCaseLockHandler;
 import com.crime_report.modules.caselocking.business.command.ReleaseCaseLockCommand;
 import com.crime_report.modules.caselocking.business.command.ReleaseCaseLockHandler;
+import com.crime_report.modules.caselocking.business.query.GetCaseLockStatusQuery;
+import com.crime_report.modules.caselocking.business.query.GetCaseLockStatusQueryHandler;
+import com.crime_report.modules.caselocking.webmodels.CaseLockAcquireSuccessResponse;
+import com.crime_report.modules.caselocking.webmodels.CaseLockConflictResponse;
+import com.crime_report.modules.caselocking.webmodels.CaseLockStatusResponse;
 import com.crime_report.modules.caselocking.webmodels.LockOfficerRequest;
 import com.crime_report.modules.caselocking.webmodels.LockTokenRequest;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -18,30 +25,48 @@ import org.springframework.web.bind.annotation.RestController;
 
 import java.util.UUID;
 
-/**
- * HTTP gate: {@code SecurityConfig} requires internal roles for {@code /api/internal/**}.
- * No handler-level {@code @PreAuthorize} yet.
- */
 @RestController
 @RequestMapping("/api/internal/report-cases/{caseId}/lock")
 public class CaseLockController {
 
 	private final AcquireCaseLockHandler acquireHandler;
+	private final GetCaseLockStatusQueryHandler statusHandler;
 	private final HeartbeatCaseLockHandler heartbeatHandler;
 	private final ReleaseCaseLockHandler releaseHandler;
 
 	public CaseLockController(
 			AcquireCaseLockHandler acquireHandler,
+			GetCaseLockStatusQueryHandler statusHandler,
 			HeartbeatCaseLockHandler heartbeatHandler,
 			ReleaseCaseLockHandler releaseHandler) {
 		this.acquireHandler = acquireHandler;
+		this.statusHandler = statusHandler;
 		this.heartbeatHandler = heartbeatHandler;
 		this.releaseHandler = releaseHandler;
 	}
 
+	@GetMapping
+	public CaseLockStatusResponse status(@PathVariable UUID caseId) {
+		return statusHandler.handle(new GetCaseLockStatusQuery(caseId));
+	}
+
 	@PostMapping
-	public AcquireCaseLockResult acquire(@PathVariable UUID caseId, @RequestBody LockOfficerRequest request) {
-		return acquireHandler.handle(new AcquireCaseLockCommand(caseId, request.officerId()));
+	public ResponseEntity<?> acquire(@PathVariable UUID caseId, @RequestBody LockOfficerRequest request) {
+		var result = acquireHandler.handle(new AcquireCaseLockCommand(caseId, request.officerId()));
+		if (result.acquired()) {
+			return ResponseEntity.ok(new CaseLockAcquireSuccessResponse(
+					true,
+					result.lockToken(),
+					result.lockedByOfficerId()));
+		}
+		String officerName = result.lockedByOfficerId() != null
+				? acquireHandler.resolveOfficerName(result.lockedByOfficerId())
+				: null;
+		return ResponseEntity.status(HttpStatus.LOCKED).body(new CaseLockConflictResponse(
+				false,
+				result.lockedByOfficerId(),
+				officerName,
+				result.expiresAt()));
 	}
 
 	@PostMapping("/heartbeat")

@@ -3,9 +3,9 @@ import { Link, useNavigate } from 'react-router-dom';
 
 import { useAuth } from '@/features/auth/AuthProvider';
 import { ApiError } from '@/shared/api/types';
+import { AuthBrandPanel, AuthFormPanel } from '@/shared/layout/AuthBrandPanel';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
@@ -49,89 +49,57 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-muted/40 p-4">
-      <Card className="w-full max-w-lg">
-        <CardHeader>
-          <CardTitle>Đăng ký công dân</CardTitle>
-          <CardDescription>
-            Tạo tài khoản để gửi báo cáo tố giác
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form className="space-y-4" onSubmit={handleSubmit}>
-            {error && (
-              <Alert variant="destructive">
-                <AlertDescription>{error}</AlertDescription>
-              </Alert>
-            )}
-            <div className="space-y-2">
-              <Label htmlFor="fullName">Họ và tên</Label>
+    <div className="flex min-h-screen">
+      <AuthBrandPanel />
+      <AuthFormPanel>
+        <h2 className="mb-1.5 text-[22px] font-bold text-foreground">Đăng ký</h2>
+        <p className="mb-7 text-[13.5px] text-muted-foreground">
+          Tạo tài khoản để gửi báo cáo tố giác
+        </p>
+
+        <form className="flex flex-col gap-3.5" onSubmit={handleSubmit}>
+          {error && (
+            <Alert variant="destructive">
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          )}
+          {(
+            [
+              ['fullName', 'Họ và tên', 'text'],
+              ['username', 'Tên đăng nhập', 'text'],
+              ['email', 'Email', 'email'],
+              ['phoneNumber', 'Số điện thoại', 'tel'],
+              ['address', 'Địa chỉ (tuỳ chọn)', 'text'],
+              ['password', 'Mật khẩu', 'password'],
+            ] as const
+          ).map(([field, label, type]) => (
+            <div key={field}>
+              <Label htmlFor={field} className="mb-1.5 text-[12.5px] font-medium text-foreground/80">
+                {label}
+              </Label>
               <Input
-                id="fullName"
-                value={form.fullName}
-                onChange={(e) => updateField('fullName', e.target.value)}
-                required
+                id={field}
+                type={type}
+                value={form[field]}
+                onChange={(e) => updateField(field, e.target.value)}
+                className="h-10 bg-input-background"
+                required={field !== 'address'}
+                minLength={field === 'password' ? 8 : undefined}
               />
             </div>
-            <div className="space-y-2">
-              <Label htmlFor="username">Tên đăng nhập</Label>
-              <Input
-                id="username"
-                value={form.username}
-                onChange={(e) => updateField('username', e.target.value)}
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <Input
-                id="email"
-                type="email"
-                value={form.email}
-                onChange={(e) => updateField('email', e.target.value)}
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="phoneNumber">Số điện thoại</Label>
-              <Input
-                id="phoneNumber"
-                value={form.phoneNumber}
-                onChange={(e) => updateField('phoneNumber', e.target.value)}
-                required
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="address">Địa chỉ (tuỳ chọn)</Label>
-              <Input
-                id="address"
-                value={form.address}
-                onChange={(e) => updateField('address', e.target.value)}
-              />
-            </div>
-            <div className="space-y-2">
-              <Label htmlFor="password">Mật khẩu</Label>
-              <Input
-                id="password"
-                type="password"
-                value={form.password}
-                onChange={(e) => updateField('password', e.target.value)}
-                required
-                minLength={8}
-              />
-            </div>
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? 'Đang đăng ký…' : 'Đăng ký'}
-            </Button>
-            <p className="text-center text-sm text-muted-foreground">
-              Đã có tài khoản?{' '}
-              <Link className="text-primary underline" to="/login">
-                Đăng nhập
-              </Link>
-            </p>
-          </form>
-        </CardContent>
-      </Card>
+          ))}
+          <Button type="submit" className="mt-0.5 h-[42px] w-full" disabled={loading}>
+            {loading ? 'Đang đăng ký…' : 'Đăng ký'}
+          </Button>
+        </form>
+
+        <p className="mt-5 text-center text-[13px] text-muted-foreground">
+          Đã có tài khoản?{' '}
+          <Link className="font-semibold text-foreground hover:underline" to="/login">
+            Đăng nhập
+          </Link>
+        </p>
+      </AuthFormPanel>
     </div>
   );
 }

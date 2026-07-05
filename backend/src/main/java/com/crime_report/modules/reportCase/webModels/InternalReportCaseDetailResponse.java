@@ -20,17 +20,20 @@ public record InternalReportCaseDetailResponse(
 		String urgencyLevel,
 		String urgencyStatus,
 		NormalizedLocationResponse location,
-		UUID assignedUnitId,
-		UUID assignedOfficerId,
-		String assignedOfficerUsername,
-		String assignedUnitName,
+		UUID handlingUnitId,
+		UUID primaryOfficerId,
+		UUID receivingUnitId,
+		String primaryOfficerUsername,
+		String handlingUnitName,
 		int version,
 		EvidenceSummaryResponse evidenceSummary,
-		List<InternalStatusHistoryEntry> statusHistory,
-		List<EvidenceItem> evidence) {
+		List<CaseEventView> activityLog,
+		List<EvidenceItem> evidence,
+		List<CaseStaffMemberResponse> caseStaff) {
 
 	public record EvidenceItem(
 			UUID id,
+			String friendlyEvidenceId,
 			String fileName,
 			String mimeType,
 			String uploadStatus,

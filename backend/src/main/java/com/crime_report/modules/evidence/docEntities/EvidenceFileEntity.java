@@ -19,6 +19,9 @@ public class EvidenceFileEntity {
 	@Id
 	private UUID id;
 
+	@Column(name = "friendly_evidence_id", nullable = false, unique = true)
+	private String friendlyEvidenceId;
+
 	@Column(name = "case_id", nullable = false)
 	private UUID caseId;
 
@@ -80,6 +83,14 @@ public class EvidenceFileEntity {
 
 	public void setId(UUID id) {
 		this.id = id;
+	}
+
+	public String getFriendlyEvidenceId() {
+		return friendlyEvidenceId;
+	}
+
+	public void setFriendlyEvidenceId(String friendlyEvidenceId) {
+		this.friendlyEvidenceId = friendlyEvidenceId;
 	}
 
 	public UUID getCaseId() {

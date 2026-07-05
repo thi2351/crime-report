@@ -1,8 +1,8 @@
 -- Police units (H2-compatible — no PostGIS)
-INSERT INTO police_units (id, code, name, unit_type, province_code, ward_code, latitude, longitude, is_active, created_at, updated_at) VALUES
-    ('f0000001-0000-4000-8000-000000000001', 'UNIT-W7948', 'CAP Phường Bến Thành', 'WARD_POLICE',
+INSERT INTO police_units (id, code, name, unit_type, unit_level, parent_unit_id, province_code, ward_code, latitude, longitude, is_active, created_at, updated_at) VALUES
+    ('f0000001-0000-4000-8000-000000000001', 'UNIT-W7948', 'CAP Phường Bến Thành', 'GENERAL_POLICE', 'WARD', NULL,
      '12', '7948', 10.7720, 106.6979, TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
-    ('f0000001-0000-4000-8000-000000000002', 'UNIT-P12', 'CATP TP.HCM', 'PROVINCIAL_POLICE',
+    ('f0000001-0000-4000-8000-000000000002', 'UNIT-P12', 'CATP TP.HCM', 'GENERAL_POLICE', 'PROVINCE', NULL,
      '12', NULL, 10.7769, 106.6600, TRUE, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP);
 
 -- Link existing officer.demo jurisdiction to ward unit

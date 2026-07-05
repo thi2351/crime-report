@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.business.command;
 
+import com.crime_report.testsupport.UrgencyTestFixtures;
+
 import com.crime_report.modules.anonymity.docEntities.repository.ReporterIdentityJpaRepository;
 import com.crime_report.modules.anonymity.service.ReporterIdentityEncryptor;
 import com.crime_report.modules.anonymity.service.StubReporterIdentityEncryptor;
@@ -65,8 +67,9 @@ class SubmitReportCaseProfileIntegrationTest {
 			"12",
 			"7948",
 				"123 Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(),
+				true,
 				subjectLookupKey));
 
 		UUID reporterIdentityId = jdbc.queryForObject(

@@ -37,7 +37,11 @@ const NAV_BY_ROLE: Record<AppRole, NavItem[]> = {
     { label: 'Bảng điều hành', path: '/internal/dashboard' },
     { label: 'Hàng đợi vụ việc', path: '/internal/cases' },
   ],
-  admin: [{ label: 'Danh mục tội phạm', path: '/admin/categories' }],
+  admin: [
+    { label: 'Danh mục tội phạm', path: '/admin/categories' },
+    { label: 'Tiêu chí nguy cấp', path: '/admin/urgency-criteria' },
+    { label: 'Chấm điểm nguy cấp', path: '/admin/urgency-scoring' },
+  ],
 };
 
 function deriveRole(user: UserProfile): AppRole {

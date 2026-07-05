@@ -1,7 +1,12 @@
 package com.crime_report.modules.evidence.service;
 
+import java.io.InputStream;
+import java.time.Duration;
+import java.util.Optional;
+
 import com.crime_report.modules.evidence.config.S3EvidenceStorageProperties;
 import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
+
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.GetObjectRequest;
@@ -10,11 +15,6 @@ import software.amazon.awssdk.services.s3.model.NoSuchKeyException;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 import software.amazon.awssdk.services.s3.presigner.S3Presigner;
 import software.amazon.awssdk.services.s3.presigner.model.PresignedPutObjectRequest;
-
-import java.io.InputStream;
-import java.time.Duration;
-import java.util.Optional;
-import java.util.UUID;
 
 public class S3EvidenceStorageService implements EvidenceStorageService {
 
@@ -37,17 +37,11 @@ public class S3EvidenceStorageService implements EvidenceStorageService {
 	}
 
 	@Override
-	public String buildStorageKey(UUID caseId, UUID evidenceId, String fileName) {
-		return "cases/" + caseId + "/" + evidenceId + "/" + fileName;
-	}
-
-	@Override
-	public String createPresignedPutUrl(String storageKey, int expirySeconds, EvidenceUploaderType uploaderType) {
-		return createPresignedPutUrl(storageKey, expirySeconds);
-	}
-
-	@Override
-	public String createPresignedPutUrl(String storageKey, int expirySeconds) {
+	public String createPresignedPutUrl(
+			String storageKey,
+			String friendlyEvidenceId,
+			int expirySeconds,
+			EvidenceUploaderType uploaderType) {
 		try {
 			PutObjectRequest putRequest = PutObjectRequest.builder()
 					.bucket(bucket)

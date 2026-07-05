@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   createCategory,
@@ -10,39 +10,54 @@ import {
   type UpdateCategoryRequest,
   type UrgencyLevel,
 } from '@/features/admin/api/adminCategoryApi';
-import { ApiError } from '@/shared/api/types';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { cn } from '@/lib/utils';
+  listUrgencyCriteria,
+  type UrgencyCriterion,
+} from '@/features/admin/api/adminUrgencyCriteriaApi';
+import { ApiError } from '@/shared/api/types';
+import {
+  FilterableDataTable,
+  type FilterableColumn,
+} from '@/shared/components/FilterableDataTable';
+import {
+  AppAlert,
+  AppButton,
+  AppCheckbox,
+  AppChip,
+  AppPageHeader,
+  AppSectionCard,
+  AppSelect,
+  AppTextField,
+  AppTextarea,
+} from '@/shared/components/app';
 
 type FormState = {
   code: string;
   name: string;
   description: string;
   defaultUrgencyLevel: UrgencyLevel;
+  baseUrgencyScore: string;
   defaultDepartmentType: string;
   active: boolean;
+  enabledCriterionCodes: string[];
 };
 
 type FieldErrors = Record<string, string>;
 
-const EMPTY_FORM: FormState = {
+function defaultEnabledCodes(criteria: UrgencyCriterion[]): string[] {
+  return criteria.filter((criterion) => criterion.active).map((criterion) => criterion.code);
+}
+
+const EMPTY_FORM = (criteria: UrgencyCriterion[]): FormState => ({
   code: '',
   name: '',
   description: '',
   defaultUrgencyLevel: 'MEDIUM',
+  baseUrgencyScore: '',
   defaultDepartmentType: 'POLICE',
   active: true,
-};
+  enabledCriterionCodes: defaultEnabledCodes(criteria),
+});
 
 const FIELD_ERROR_CODE_MESSAGES: Record<string, string> = {
   duplicate: 'Mã danh mục đã tồn tại',
@@ -74,11 +89,12 @@ function extractApiError(err: unknown): {
 
 export function AdminCategoriesPage() {
   const [categories, setCategories] = useState<AdminCategory[]>([]);
+  const [urgencyCriteria, setUrgencyCriteria] = useState<UrgencyCriterion[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [form, setForm] = useState<FormState>(EMPTY_FORM);
+  const [form, setForm] = useState<FormState>(() => EMPTY_FORM([]));
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
@@ -87,16 +103,17 @@ export function AdminCategoriesPage() {
   const [rowError, setRowError] = useState<string | null>(null);
   const loadGenerationRef = useRef(0);
 
-  async function loadCategories() {
+  async function loadPageData() {
     const generation = ++loadGenerationRef.current;
     setLoading(true);
     setLoadError(null);
     try {
-      const data = await listCategories();
+      const [data, criteria] = await Promise.all([listCategories(), listUrgencyCriteria()]);
       if (generation !== loadGenerationRef.current) {
         return;
       }
       setCategories(data);
+      setUrgencyCriteria(criteria);
     } catch (err) {
       if (generation !== loadGenerationRef.current) {
         return;
@@ -110,15 +127,30 @@ export function AdminCategoriesPage() {
   }
 
   useEffect(() => {
-    void loadCategories();
+    void loadPageData();
     return () => {
       loadGenerationRef.current += 1;
     };
   }, []);
 
+  useEffect(() => {
+    if (editingId !== null || urgencyCriteria.length === 0) {
+      return;
+    }
+    setForm((prev) => {
+      if (prev.enabledCriterionCodes.length > 0) {
+        return prev;
+      }
+      return {
+        ...prev,
+        enabledCriterionCodes: defaultEnabledCodes(urgencyCriteria),
+      };
+    });
+  }, [urgencyCriteria, editingId]);
+
   function resetForm() {
     setEditingId(null);
-    setForm(EMPTY_FORM);
+    setForm(EMPTY_FORM(urgencyCriteria));
     setFormError(null);
     setFieldErrors({});
   }
@@ -130,12 +162,28 @@ export function AdminCategoriesPage() {
       name: category.name,
       description: category.description ?? '',
       defaultUrgencyLevel: category.defaultUrgencyLevel,
+      baseUrgencyScore: String(category.baseUrgencyScore),
       defaultDepartmentType: category.defaultDepartmentType,
       active: category.active,
+      enabledCriterionCodes: [...category.enabledCriterionCodes],
     });
     setFormError(null);
     setFieldErrors({});
   }
+
+  function toggleCriterionCode(code: string, checked: boolean) {
+    setForm((prev) => {
+      const next = new Set(prev.enabledCriterionCodes);
+      if (checked) {
+        next.add(code);
+      } else {
+        next.delete(code);
+      }
+      return { ...prev, enabledCriterionCodes: [...next] };
+    });
+  }
+
+  const activeCriteria = urgencyCriteria.filter((criterion) => criterion.active);
 
   async function handleSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -147,6 +195,8 @@ export function AdminCategoriesPage() {
     const trimmedName = form.name.trim();
     const trimmedDescription = form.description.trim();
     const trimmedDepartmentType = form.defaultDepartmentType.trim();
+    const parsedBaseScore = form.baseUrgencyScore.trim();
+    const baseUrgencyScore = parsedBaseScore === '' ? undefined : Number(parsedBaseScore);
 
     try {
       if (editingId) {
@@ -154,8 +204,10 @@ export function AdminCategoriesPage() {
           name: trimmedName,
           description: trimmedDescription ? trimmedDescription : undefined,
           defaultUrgencyLevel: form.defaultUrgencyLevel,
+          baseUrgencyScore,
           defaultDepartmentType: trimmedDepartmentType,
           active: form.active,
+          enabledCriterionCodes: form.enabledCriterionCodes,
         };
         await updateCategory(editingId, body);
       } else {
@@ -164,17 +216,19 @@ export function AdminCategoriesPage() {
           name: trimmedName,
           description: trimmedDescription ? trimmedDescription : undefined,
           defaultUrgencyLevel: form.defaultUrgencyLevel,
+          baseUrgencyScore,
           defaultDepartmentType: trimmedDepartmentType,
           active: form.active,
+          enabledCriterionCodes: form.enabledCriterionCodes,
         };
         await createCategory(body);
       }
       resetForm();
-      await loadCategories();
+      await loadPageData();
     } catch (err) {
-      const { detail, fieldErrors: fe } = extractApiError(err);
+      const { detail, fieldErrors: nextFieldErrors } = extractApiError(err);
       setFormError(detail);
-      setFieldErrors(fe);
+      setFieldErrors(nextFieldErrors);
     } finally {
       setSubmitting(false);
     }
@@ -192,7 +246,7 @@ export function AdminCategoriesPage() {
     setRowError(null);
     try {
       await updateCategory(category.id, { active: nextActive });
-      await loadCategories();
+      await loadPageData();
     } catch (err) {
       setRowError(extractApiError(err).detail);
     } finally {
@@ -202,277 +256,243 @@ export function AdminCategoriesPage() {
 
   const isEditing = editingId !== null;
 
+  const categoryColumns = useMemo((): FilterableColumn<AdminCategory>[] => {
+    return [
+      {
+        id: 'code',
+        label: 'Mã',
+        minWidth: 'min-w-[120px]',
+        cellClassName: 'font-mono text-xs',
+        render: (category) => category.code,
+      },
+      {
+        id: 'name',
+        label: 'Tên',
+        minWidth: 'min-w-[220px]',
+        render: (category) => category.name,
+      },
+      {
+        id: 'urgency',
+        label: 'Mức độ khẩn cấp',
+        minWidth: 'min-w-[160px]',
+        render: (category) => category.defaultUrgencyLevel,
+      },
+      {
+        id: 'score',
+        label: 'Điểm nền',
+        minWidth: 'min-w-[100px]',
+        render: (category) => category.baseUrgencyScore,
+      },
+      {
+        id: 'department',
+        label: 'Loại đơn vị',
+        minWidth: 'min-w-[150px]',
+        render: (category) => category.defaultDepartmentType,
+      },
+      {
+        id: 'status',
+        label: 'Trạng thái',
+        minWidth: 'min-w-[140px]',
+        render: (category) => (
+          <AppChip
+            label={category.active ? 'Đang hoạt động' : 'Vô hiệu hóa'}
+            color={category.active ? 'primary' : 'default'}
+            variant={category.active ? 'filled' : 'outlined'}
+          />
+        ),
+      },
+      {
+        id: 'actions',
+        label: 'Thao tác',
+        minWidth: 'min-w-[180px]',
+        render: (category) => (
+          <div className="flex gap-2">
+            <AppButton type="button" variant="outlined" onClick={() => startEdit(category)}>
+              Sửa
+            </AppButton>
+            <AppButton
+              type="button"
+              variant="text"
+              disabled={rowBusyId === category.id}
+              onClick={() => void toggleActive(category)}
+            >
+              {category.active ? 'Vô hiệu hóa' : 'Kích hoạt'}
+            </AppButton>
+          </div>
+        ),
+      },
+    ];
+  }, [rowBusyId]);
+
   return (
-      <div className="mx-auto max-w-5xl space-y-6 px-4 py-8">
-        <div>
-          <h1 className="text-2xl font-semibold text-primary">
-            Quản lý danh mục
-          </h1>
-          <p className="mt-1 text-muted-foreground">
-            Tạo và cập nhật danh mục tố giác phục vụ tiếp nhận hồ sơ.
-          </p>
-        </div>
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-8">
+      <AppPageHeader
+        title="Quản lý danh mục"
+        subtitle="Tạo và cập nhật danh mục tố giác phục vụ tiếp nhận hồ sơ."
+      />
 
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-xl">
-              {isEditing ? 'Cập nhật danh mục' : 'Thêm danh mục mới'}
-            </CardTitle>
-            <CardDescription>
-              {isEditing
-                ? 'Mã danh mục không thể thay đổi sau khi tạo.'
-                : 'Điền thông tin để tạo danh mục mới.'}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form className="space-y-4" onSubmit={handleSubmit}>
-              {formError && (
-                <Alert variant="destructive">
-                  <AlertDescription>{formError}</AlertDescription>
-                </Alert>
-              )}
+      <AppSectionCard
+        title={isEditing ? 'Cập nhật danh mục' : 'Thêm danh mục mới'}
+        description={
+          isEditing
+            ? 'Mã danh mục không thể thay đổi sau khi tạo.'
+            : 'Điền thông tin để tạo danh mục mới.'
+        }
+      >
+        <form className="space-y-4" onSubmit={handleSubmit}>
+          {formError ? <AppAlert severity="error">{formError}</AppAlert> : null}
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
-                  <Label htmlFor="code">Mã</Label>
-                  <Input
-                    id="code"
-                    value={form.code}
-                    onChange={(e) =>
-                      setForm((prev) => ({ ...prev, code: e.target.value }))
-                    }
-                    disabled={isEditing}
-                    required
+          <div className="grid gap-4 sm:grid-cols-2">
+            <AppTextField
+              id="code"
+              label="Mã"
+              value={form.code}
+              onChange={(event) =>
+                setForm((prev) => ({ ...prev, code: event.target.value }))
+              }
+              disabled={isEditing}
+              required
+              error={Boolean(fieldErrors.code)}
+              helperText={fieldErrors.code}
+            />
+
+            <AppTextField
+              id="name"
+              label="Tên"
+              value={form.name}
+              onChange={(event) =>
+                setForm((prev) => ({ ...prev, name: event.target.value }))
+              }
+              required
+              error={Boolean(fieldErrors.name)}
+              helperText={fieldErrors.name}
+            />
+
+            <AppSelect
+              label="Mức độ khẩn cấp"
+              value={form.defaultUrgencyLevel}
+              onChange={(value) =>
+                setForm((prev) => ({
+                  ...prev,
+                  defaultUrgencyLevel: value as UrgencyLevel,
+                }))
+              }
+              options={URGENCY_LEVELS.map((level) => ({ value: level, label: level }))}
+              errorText={fieldErrors.defaultUrgencyLevel}
+            />
+
+            <AppTextField
+              id="baseUrgencyScore"
+              label="Điểm nền nguy cấp"
+              type="number"
+              slotProps={{ htmlInput: { min: 0, max: 100 } }}
+              value={form.baseUrgencyScore}
+              onChange={(event) =>
+                setForm((prev) => ({ ...prev, baseUrgencyScore: event.target.value }))
+              }
+              helperText={fieldErrors.baseUrgencyScore ?? 'Cộng thêm điểm từ câu trả lời người dân (0–100).'}
+              error={Boolean(fieldErrors.baseUrgencyScore)}
+            />
+
+            <AppTextField
+              id="defaultDepartmentType"
+              label="Loại đơn vị"
+              value={form.defaultDepartmentType}
+              onChange={(event) =>
+                setForm((prev) => ({
+                  ...prev,
+                  defaultDepartmentType: event.target.value,
+                }))
+              }
+              required
+              error={Boolean(fieldErrors.defaultDepartmentType)}
+              helperText={fieldErrors.defaultDepartmentType}
+            />
+          </div>
+
+          <AppTextarea
+            id="description"
+            label="Mô tả"
+            value={form.description}
+            onChange={(event) =>
+              setForm((prev) => ({
+                ...prev,
+                description: event.target.value,
+              }))
+            }
+            minRows={3}
+            error={Boolean(fieldErrors.description)}
+            helperText={fieldErrors.description}
+          />
+
+          <div className="space-y-3">
+            <div>
+              <p className="text-xs font-semibold text-muted-foreground">Tiêu chí nguy cấp áp dụng</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Chọn câu hỏi hiển thị cho công dân khi chọn danh mục này.
+              </p>
+            </div>
+            {activeCriteria.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                Chưa có tiêu chí hoạt động. Thêm tại trang Tiêu chí nguy cấp.
+              </p>
+            ) : (
+              <div className="space-y-2 rounded-xl border border-border p-3">
+                {activeCriteria.map((criterion) => (
+                  <AppCheckbox
+                    key={criterion.code}
+                    checked={form.enabledCriterionCodes.includes(criterion.code)}
+                    onChange={(checked) => toggleCriterionCode(criterion.code, checked)}
+                    label={criterion.label}
+                    helperText={criterion.questionText}
                   />
-                  {fieldErrors.code && (
-                    <p className="text-sm text-destructive">
-                      {fieldErrors.code}
-                    </p>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="name">Tên</Label>
-                  <Input
-                    id="name"
-                    value={form.name}
-                    onChange={(e) =>
-                      setForm((prev) => ({ ...prev, name: e.target.value }))
-                    }
-                    required
-                  />
-                  {fieldErrors.name && (
-                    <p className="text-sm text-destructive">
-                      {fieldErrors.name}
-                    </p>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="defaultUrgencyLevel">Mức độ khẩn cấp</Label>
-                  <select
-                    id="defaultUrgencyLevel"
-                    className="flex h-12 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                    value={form.defaultUrgencyLevel}
-                    onChange={(e) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        defaultUrgencyLevel: e.target.value as UrgencyLevel,
-                      }))
-                    }
-                  >
-                    {URGENCY_LEVELS.map((level) => (
-                      <option key={level} value={level}>
-                        {level}
-                      </option>
-                    ))}
-                  </select>
-                  {fieldErrors.defaultUrgencyLevel && (
-                    <p className="text-sm text-destructive">
-                      {fieldErrors.defaultUrgencyLevel}
-                    </p>
-                  )}
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="defaultDepartmentType">Loại đơn vị</Label>
-                  <Input
-                    id="defaultDepartmentType"
-                    value={form.defaultDepartmentType}
-                    onChange={(e) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        defaultDepartmentType: e.target.value,
-                      }))
-                    }
-                    required
-                  />
-                  {fieldErrors.defaultDepartmentType && (
-                    <p className="text-sm text-destructive">
-                      {fieldErrors.defaultDepartmentType}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="description">Mô tả</Label>
-                <textarea
-                  id="description"
-                  className="flex min-h-20 w-full rounded-md border border-input bg-background px-3 py-2 text-base ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
-                  value={form.description}
-                  onChange={(e) =>
-                    setForm((prev) => ({
-                      ...prev,
-                      description: e.target.value,
-                    }))
-                  }
-                />
-                {fieldErrors.description && (
-                  <p className="text-sm text-destructive">
-                    {fieldErrors.description}
-                  </p>
-                )}
-              </div>
-
-              <div className="flex items-center gap-2">
-                <input
-                  id="active"
-                  type="checkbox"
-                  className="h-5 w-5 rounded border-input"
-                  checked={form.active}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, active: e.target.checked }))
-                  }
-                />
-                <Label htmlFor="active" className="text-base">
-                  Đang hoạt động
-                </Label>
-              </div>
-
-              <div className="flex gap-3">
-                <Button type="submit" disabled={submitting}>
-                  {submitting
-                    ? 'Đang lưu…'
-                    : isEditing
-                      ? 'Lưu thay đổi'
-                      : 'Tạo danh mục'}
-                </Button>
-                {isEditing && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={resetForm}
-                    disabled={submitting}
-                  >
-                    Hủy
-                  </Button>
-                )}
-              </div>
-            </form>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-xl">Danh sách danh mục</CardTitle>
-            <CardDescription>
-              Tất cả danh mục hiện có trong hệ thống.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            {rowError && (
-              <Alert variant="destructive">
-                <AlertDescription>{rowError}</AlertDescription>
-              </Alert>
-            )}
-
-            {loading && (
-              <p className="text-muted-foreground">Đang tải danh mục…</p>
-            )}
-
-            {!loading && loadError && (
-              <div className="space-y-3">
-                <Alert variant="destructive">
-                  <AlertDescription>{loadError}</AlertDescription>
-                </Alert>
-                <Button variant="outline" onClick={() => void loadCategories()}>
-                  Thử lại
-                </Button>
+                ))}
               </div>
             )}
+            {fieldErrors.enabledCriterionCodes ? (
+              <p className="text-sm text-destructive">{fieldErrors.enabledCriterionCodes}</p>
+            ) : null}
+          </div>
 
-            {!loading && !loadError && categories.length === 0 && (
-              <p className="text-muted-foreground">Chưa có danh mục nào.</p>
-            )}
+          <AppCheckbox
+            checked={form.active}
+            onChange={(checked) => setForm((prev) => ({ ...prev, active: checked }))}
+            label="Đang hoạt động"
+          />
 
-            {!loading && !loadError && categories.length > 0 && (
-              <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-left text-sm">
-                  <thead>
-                    <tr className="border-b text-muted-foreground">
-                      <th className="px-3 py-2 font-medium">Mã</th>
-                      <th className="px-3 py-2 font-medium">Tên</th>
-                      <th className="px-3 py-2 font-medium">Mức độ khẩn cấp</th>
-                      <th className="px-3 py-2 font-medium">Loại đơn vị</th>
-                      <th className="px-3 py-2 font-medium">Trạng thái</th>
-                      <th className="px-3 py-2 font-medium">Thao tác</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {categories.map((category) => (
-                      <tr key={category.id} className="border-b">
-                        <td className="px-3 py-2 font-mono">{category.code}</td>
-                        <td className="px-3 py-2">{category.name}</td>
-                        <td className="px-3 py-2">
-                          {category.defaultUrgencyLevel}
-                        </td>
-                        <td className="px-3 py-2">
-                          {category.defaultDepartmentType}
-                        </td>
-                        <td className="px-3 py-2">
-                          <span
-                            className={cn(
-                              'inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium',
-                              category.active
-                                ? 'bg-primary/10 text-primary'
-                                : 'bg-muted text-muted-foreground',
-                            )}
-                          >
-                            {category.active
-                              ? 'Đang hoạt động'
-                              : 'Vô hiệu hóa'}
-                          </span>
-                        </td>
-                        <td className="px-3 py-2">
-                          <div className="flex gap-2">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => startEdit(category)}
-                            >
-                              Sửa
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => void toggleActive(category)}
-                              disabled={rowBusyId === category.id}
-                            >
-                              {category.active ? 'Vô hiệu hóa' : 'Kích hoạt'}
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+          <div className="flex gap-3">
+            <AppButton type="submit" loading={submitting}>
+              {isEditing ? 'Lưu thay đổi' : 'Tạo danh mục'}
+            </AppButton>
+            {isEditing ? (
+              <AppButton type="button" variant="outlined" onClick={resetForm} disabled={submitting}>
+                Hủy
+              </AppButton>
+            ) : null}
+          </div>
+        </form>
+      </AppSectionCard>
+
+      <AppSectionCard
+        title="Danh sách danh mục"
+        description="Tất cả danh mục hiện có trong hệ thống."
+      >
+        {rowError ? <AppAlert severity="error">{rowError}</AppAlert> : null}
+        <FilterableDataTable
+          columns={categoryColumns}
+          data={categories}
+          rowKey={(category) => category.id}
+          loading={loading}
+          error={loadError}
+          onRetry={() => void loadPageData()}
+          retryLabel="Thử lại"
+          emptyMessage="Chưa có danh mục nào."
+          filteredEmptyMessage="Không có danh mục phù hợp."
+          hasUnfilteredData={categories.length > 0}
+          minTableWidth="min-w-[1120px]"
+          className={rowError ? 'mt-4' : undefined}
+        />
+      </AppSectionCard>
+    </div>
   );
 }

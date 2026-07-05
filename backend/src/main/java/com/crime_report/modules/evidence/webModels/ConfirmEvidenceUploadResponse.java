@@ -4,16 +4,15 @@ import com.crime_report.modules.evidence.business.command.ConfirmEvidenceUploadR
 import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
 
 import java.time.Instant;
-import java.util.UUID;
 
 public record ConfirmEvidenceUploadResponse(
-		UUID evidenceId,
+		String friendlyEvidenceId,
 		EvidenceUploadStatus uploadStatus,
 		Instant uploadedAt) {
 
 	public static ConfirmEvidenceUploadResponse from(ConfirmEvidenceUploadResult result) {
 		return new ConfirmEvidenceUploadResponse(
-				result.evidenceId(),
+				result.friendlyEvidenceId(),
 				result.uploadStatus(),
 				result.uploadedAt());
 	}

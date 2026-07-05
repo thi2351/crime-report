@@ -1,5 +1,10 @@
 package com.crime_report.modules.reportCase.business.command;
 
+import com.crime_report.testsupport.UrgencyTestFixtures;
+
+import com.crime_report.shared.exception.EvidenceErrors;
+import com.crime_report.shared.exception.ReportCaseErrors;
+
 import com.crime_report.modules.anonymity.service.StubSubjectLookupKeyDeriver;
 import com.crime_report.modules.auth.business.command.RegisterCitizenCommand;
 import com.crime_report.modules.auth.business.command.RegisterCitizenHandler;
@@ -117,8 +122,9 @@ class SubmitReportCaseIntegrationTest {
 			"12",
 			"7948",
 				"123 Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(),
+				true,
 				subjectLookupKey));
 
 		assertThat(result.caseCode()).matches("CASE-\\d{4}-[0-9A-Z]{8}");
@@ -134,8 +140,9 @@ class SubmitReportCaseIntegrationTest {
 				"12",
 				"7948",
 				"123 Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(),
+				true,
 				subjectLookupKey));
 		assertThat(secondResult.caseCode()).matches("CASE-\\d{4}-[0-9A-Z]{8}");
 		assertThat(secondResult.caseCode()).isNotEqualTo(result.caseCode());
@@ -152,17 +159,30 @@ class SubmitReportCaseIntegrationTest {
 				"SELECT reporter_identity_id FROM report_cases WHERE id = ?", UUID.class, result.caseId());
 		assertThat(reporterIdentityId).isNotNull();
 
+		java.sql.Timestamp acknowledgedAt = jdbc.queryForObject(
+				"SELECT anonymity_acknowledged_at FROM report_cases WHERE id = ?",
+				java.sql.Timestamp.class, result.caseId());
+		assertThat(acknowledgedAt).isNotNull();
+
 		// DB: citizen_case_links row binds the submitting citizen to the new case
 		Integer linkCount = jdbc.queryForObject(
 				"SELECT COUNT(*) FROM citizen_case_links WHERE subject_lookup_key = ? AND case_id = ?",
 				Integer.class, subjectLookupKey, result.caseId());
 		assertThat(linkCount).isEqualTo(1);
 
-		// DB: case_status_histories row records the initial NEW transition
-		Integer historyCount = jdbc.queryForObject(
-				"SELECT COUNT(*) FROM case_status_histories WHERE case_id = ? AND to_status = 'NEW'",
+		// DB: activity events record case submission
+		Integer submitEventCount = jdbc.queryForObject(
+				"SELECT COUNT(*) FROM case_events WHERE case_id = ? AND event_type = 'CASE_SUBMITTED'",
 				Integer.class, result.caseId());
-		assertThat(historyCount).isEqualTo(1);
+		assertThat(submitEventCount).isEqualTo(1);
+		Integer newStatusEventCount = jdbc.queryForObject(
+				"""
+				SELECT COUNT(*) FROM case_events
+				WHERE case_id = ? AND event_type = 'STATUS_CHANGED'
+				  AND payload LIKE '%"toStatus":"NEW"%'
+				""",
+				Integer.class, result.caseId());
+		assertThat(newStatusEventCount).isGreaterThanOrEqualTo(1);
 
 		String provinceCode = jdbc.queryForObject(
 				"SELECT province_code FROM report_cases WHERE id = ?", String.class, result.caseId());
@@ -170,6 +190,30 @@ class SubmitReportCaseIntegrationTest {
 		String wardCode = jdbc.queryForObject(
 				"SELECT ward_code FROM report_cases WHERE id = ?", String.class, result.caseId());
 		assertThat(wardCode).isEqualTo("7948");
+	}
+
+	@Test
+	void submitWithoutAnonymityAcknowledgment_throwsRequired() {
+		registerAndAuthenticate("submit.noanon", "submit.noanon@test.local");
+		int caseCountBefore = countReportCases();
+
+		assertThatThrownBy(() -> submitHandler.handle(new SubmitReportCaseCommand(
+				"SOCIAL_ORDER",
+				"Test",
+				null,
+				10.77,
+				106.69,
+				"12",
+				"7948",
+				"Test Street",
+				UrgencyTestFixtures.noAnswers(),
+				List.of(),
+				false,
+				"fake-key")))
+				.isInstanceOf(ValidatorException.class)
+				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
+						.contains(ReportCaseErrors.ANONYMITY_ACKNOWLEDGMENT_REQUIRED));
+		assertThat(countReportCases()).isEqualTo(caseCountBefore);
 	}
 
 	@Test
@@ -186,12 +230,13 @@ class SubmitReportCaseIntegrationTest {
 				"12",
 				"99999",
 				"Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(),
+				true,
 				"fake-key")))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
-						.contains(Errors.UNKNOWN_WARD_CODE));
+						.contains(ReportCaseErrors.UNKNOWN_WARD_CODE));
 		assertThat(countReportCases()).isEqualTo(caseCountBefore);
 	}
 
@@ -209,12 +254,13 @@ class SubmitReportCaseIntegrationTest {
 				" ",
 				"7948",
 				"Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(),
+				true,
 				"fake-key")))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
-						.contains(Errors.PROVINCE_CODE_REQUIRED));
+						.contains(ReportCaseErrors.PROVINCE_CODE_REQUIRED));
 		assertThat(countReportCases()).isEqualTo(caseCountBefore);
 	}
 
@@ -226,7 +272,7 @@ class SubmitReportCaseIntegrationTest {
 	void submitWithEvidenceFiles_returnsPresignedUrls() {
 		when(storageService.buildStorageKey(any(), any(), anyString())).thenReturn("cases/fake/key");
 		when(storageService.bucket()).thenReturn("evidence");
-		when(storageService.createPresignedPutUrl(anyString(), anyInt(), any()))
+		when(storageService.createPresignedPutUrl(anyString(), any(), anyInt(), any()))
 				.thenReturn("https://minio.test/fake-upload-url");
 
 		UUID userId = registerAndAuthenticate("submit.evidence", "submit.evidence@test.local");
@@ -241,14 +287,15 @@ class SubmitReportCaseIntegrationTest {
 			"12",
 			"7948",
 				"123 Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(new SubmitReportCaseCommand.EvidenceFileMetadata("photo.jpg", "image/jpeg", 102400L)),
+				true,
 				subjectLookupKey));
 
 		assertThat(result.evidenceUploadUrls()).hasSize(1);
 		assertThat(result.evidenceUploadUrls().get(0).uploadUrl())
 				.isEqualTo("https://minio.test/fake-upload-url");
-		assertThat(result.evidenceUploadUrls().get(0).evidenceId()).isNotBlank();
+		assertThat(result.evidenceUploadUrls().get(0).friendlyEvidenceId()).isNotBlank();
 
 		// DB: evidence_files row persisted with PendingUpload status
 		String uploadStatus = jdbc.queryForObject(
@@ -265,9 +312,9 @@ class SubmitReportCaseIntegrationTest {
 	@Test
 	void submitWithThreeEvidenceFiles_returnsThreePresignedUrls() {
 		when(storageService.buildStorageKey(any(), any(), anyString()))
-				.thenAnswer(inv -> "cases/" + inv.getArgument(0) + "/" + inv.getArgument(1) + "/" + inv.getArgument(2));
+				.thenAnswer(inv -> "cases/" + inv.getArgument(0) + "/" + inv.getArgument(1) + "_" + inv.getArgument(2));
 		when(storageService.bucket()).thenReturn("evidence");
-		when(storageService.createPresignedPutUrl(anyString(), anyInt(), any()))
+		when(storageService.createPresignedPutUrl(anyString(), any(), anyInt(), any()))
 				.thenAnswer(inv -> "https://storage.test/upload/" + inv.getArgument(0));
 
 		UUID userId = registerAndAuthenticate("submit.multi", "submit.multi@test.local");
@@ -282,16 +329,17 @@ class SubmitReportCaseIntegrationTest {
 				"12",
 				"7948",
 				"123 Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(
 						new SubmitReportCaseCommand.EvidenceFileMetadata("a.jpg", "image/jpeg", 1024),
 						new SubmitReportCaseCommand.EvidenceFileMetadata("b.mp4", "video/mp4", 2048),
 						new SubmitReportCaseCommand.EvidenceFileMetadata("c.pdf", "application/pdf", 4096)),
+				true,
 				subjectLookupKey));
 
 		assertThat(result.evidenceUploadUrls()).hasSize(3);
 		assertThat(result.evidenceUploadUrls())
-				.extracting(SubmitReportCaseResult.EvidenceUploadUrl::evidenceId)
+				.extracting(SubmitReportCaseResult.EvidenceUploadUrl::friendlyEvidenceId)
 				.doesNotHaveDuplicates();
 
 		Integer evidenceCount = jdbc.queryForObject(
@@ -323,13 +371,14 @@ class SubmitReportCaseIntegrationTest {
 				"12",
 				"7948",
 				"123 Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(new SubmitReportCaseCommand.EvidenceFileMetadata(
 						"huge.mp4", "video/mp4", 110_000_000L)),
+				true,
 				subjectLookupKey)))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
-						.contains(Errors.EVIDENCE_FILE_TOO_LARGE));
+						.contains(EvidenceErrors.EVIDENCE_FILE_TOO_LARGE));
 
 		assertThat(countReportCases()).isEqualTo(caseCountBefore);
 		assertThat(countPendingEvidence()).isEqualTo(evidenceCountBefore);
@@ -355,8 +404,9 @@ class SubmitReportCaseIntegrationTest {
 			"12",
 			"7948",
 				"123 Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(),
+				true,
 				"fake-lookup-key")))
 				.isInstanceOf(AuthenticationException.class);
 		assertThat(countReportCases()).isEqualTo(caseCountBefore);
@@ -393,7 +443,7 @@ class SubmitReportCaseIntegrationTest {
 	void submitWithEvidenceFiles_viaHttp_returnsPresignedUrls() throws Exception {
 		when(storageService.buildStorageKey(any(), any(), anyString())).thenReturn("cases/fake/key");
 		when(storageService.bucket()).thenReturn("evidence");
-		when(storageService.createPresignedPutUrl(anyString(), anyInt(), any()))
+		when(storageService.createPresignedPutUrl(anyString(), any(), anyInt(), any()))
 				.thenReturn("https://minio.test/fake-upload-url");
 
 		int caseCountBefore = countReportCases();
@@ -408,7 +458,7 @@ class SubmitReportCaseIntegrationTest {
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.evidenceUploadUrls").isArray())
 				.andExpect(jsonPath("$.evidenceUploadUrls.length()").value(1))
-				.andExpect(jsonPath("$.evidenceUploadUrls[0].evidenceId").isNotEmpty())
+				.andExpect(jsonPath("$.evidenceUploadUrls[0].friendlyEvidenceId").isNotEmpty())
 				.andExpect(jsonPath("$.evidenceUploadUrls[0].uploadUrl")
 						.value("https://minio.test/fake-upload-url"));
 
@@ -419,6 +469,23 @@ class SubmitReportCaseIntegrationTest {
 	// ---------------------------------------------------------------------------
 	// AC4 — Blank required request fields produce 400 via bean validation (@Valid on controller)
 	// ---------------------------------------------------------------------------
+
+	@Test
+	void submitWithoutAnonymityAcknowledgment_viaHttp_returns400() throws Exception {
+		int caseCountBefore = countReportCases();
+		var registered = registerHandler.handle(CitizenTestFixtures.registerCommand(
+				"submit.http.noanon", "submit.http.noanon@test.local"));
+
+		mockMvc.perform(post("/api/citizen/report-cases")
+						.header("Authorization", "Bearer " + registered.accessToken())
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(validSubmitJson().replace("\"anonymityAcknowledged\": true", "\"anonymityAcknowledged\": false")))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors[0].field").value("anonymityAcknowledged"))
+				.andExpect(jsonPath("$.errors[0].code").value("required"));
+
+		assertThat(countReportCases()).isEqualTo(caseCountBefore);
+	}
 
 	@Test
 	void submitWithBlankCategoryCode_viaHttp_returns400WithoutCreatingCase() throws Exception {
@@ -438,11 +505,8 @@ class SubmitReportCaseIntegrationTest {
 								  "provinceCode": "12",
 								  "wardCode": "7948",
 								  "addressText": "123 Test Street",
-								  "urgencyAnswers": {
-								    "hasWeapon": false,
-								    "isHappeningNow": false,
-								    "hasInjuredPeople": false
-								  }
+								  "urgencyAnswers": {},
+								  "anonymityAcknowledged": true
 								}
 								"""))
 				.andExpect(status().isBadRequest())
@@ -487,11 +551,8 @@ class SubmitReportCaseIntegrationTest {
 								  "provinceCode": "12",
 								  "wardCode": "7948",
 								  "addressText": "123 Test Street",
-								  "urgencyAnswers": {
-								    "hasWeapon": false,
-								    "isHappeningNow": false,
-								    "hasInjuredPeople": false
-								  }
+								  "urgencyAnswers": {},
+								  "anonymityAcknowledged": true
 								}
 								"""))
 				.andExpect(status().isBadRequest())
@@ -517,7 +578,8 @@ class SubmitReportCaseIntegrationTest {
 								  "longitude": 106.69,
 								  "provinceCode": "12",
 								  "wardCode": "7948",
-								  "addressText": "123 Test Street"
+								  "addressText": "123 Test Street",
+								  "anonymityAcknowledged": true
 								}
 								"""))
 				.andExpect(status().isBadRequest())
@@ -580,12 +642,13 @@ class SubmitReportCaseIntegrationTest {
 			"12",
 			"7948",
 				"Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(),
+				true,
 				"fake-key")))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
-						.contains(Errors.UNKNOWN_CRIME_CATEGORY));
+						.contains(ReportCaseErrors.UNKNOWN_CRIME_CATEGORY));
 		assertThat(countReportCases()).isEqualTo(caseCountBefore);
 	}
 
@@ -618,12 +681,13 @@ class SubmitReportCaseIntegrationTest {
 			"12",
 			"7948",
 				"Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(),
+				true,
 				"fake-key")))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
-						.contains(Errors.UNKNOWN_CRIME_CATEGORY));
+						.contains(ReportCaseErrors.UNKNOWN_CRIME_CATEGORY));
 		assertThat(countReportCases()).isEqualTo(caseCountBefore);
 	}
 
@@ -653,12 +717,13 @@ class SubmitReportCaseIntegrationTest {
 			"12",
 			"7948",
 				"Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(),
+				true,
 				"fake-key")))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
-						.contains(Errors.UNKNOWN_CRIME_CATEGORY));
+						.contains(ReportCaseErrors.UNKNOWN_CRIME_CATEGORY));
 		assertThat(countReportCases()).isEqualTo(caseCountBefore);
 	}
 
@@ -687,12 +752,13 @@ class SubmitReportCaseIntegrationTest {
 			"12",
 			"7948",
 				"Test Street",
-				new SubmitReportCaseCommand.UrgencyAnswers(false, false, false),
+				UrgencyTestFixtures.noAnswers(),
 				List.of(),
+				true,
 				subjectLookupKey)))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
-						.contains(Errors.CITIZEN_PROFILE_INCOMPLETE));
+						.contains(ReportCaseErrors.CITIZEN_PROFILE_INCOMPLETE));
 		assertThat(countReportCases()).isEqualTo(caseCountBefore);
 	}
 
@@ -727,12 +793,9 @@ class SubmitReportCaseIntegrationTest {
 				  "provinceCode": "12",
 				  "wardCode": "7948",
 				  "addressText": "123 Test Street",
-				  "urgencyAnswers": {
-				    "hasWeapon": false,
-				    "isHappeningNow": false,
-				    "hasInjuredPeople": false
-				  },
-				  "evidenceFiles": []
+				  "urgencyAnswers": {},
+				  "evidenceFiles": [],
+				  "anonymityAcknowledged": true
 				}
 				""";
 	}
@@ -747,18 +810,15 @@ class SubmitReportCaseIntegrationTest {
 				  "provinceCode": "12",
 				  "wardCode": "7948",
 				  "addressText": "123 Test Street",
-				  "urgencyAnswers": {
-				    "hasWeapon": false,
-				    "isHappeningNow": false,
-				    "hasInjuredPeople": false
-				  },
+				  "urgencyAnswers": {},
 				  "evidenceFiles": [
 				    {
 				      "fileName": "photo.jpg",
 				      "mimeType": "image/jpeg",
 				      "fileSize": 102400
 				    }
-				  ]
+				  ],
+				  "anonymityAcknowledged": true
 				}
 				""";
 	}

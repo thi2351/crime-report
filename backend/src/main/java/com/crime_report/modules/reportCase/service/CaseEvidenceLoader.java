@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.service;
 
+import com.crime_report.shared.exception.EvidenceErrors;
+
 import com.crime_report.modules.evidence.docEntities.EvidenceFileEntity;
 import com.crime_report.modules.evidence.docEntities.repository.EvidenceFileJpaRepository;
 import com.crime_report.shared.exception.Errors;
@@ -22,7 +24,7 @@ public class CaseEvidenceLoader {
 		try {
 			return evidenceRepository.findByCaseId(caseId);
 		} catch (DataAccessException ex) {
-			throw Errors.serviceUnavailable(Errors.EVIDENCE_METADATA_UNAVAILABLE);
+			throw Errors.serviceUnavailable(EvidenceErrors.EVIDENCE_METADATA_UNAVAILABLE);
 		}
 	}
 
@@ -30,7 +32,7 @@ public class CaseEvidenceLoader {
 		try {
 			return evidenceRepository.findByCaseIdAndVisibleToCitizenTrue(caseId);
 		} catch (DataAccessException ex) {
-			throw Errors.serviceUnavailable(Errors.EVIDENCE_METADATA_UNAVAILABLE);
+			throw Errors.serviceUnavailable(EvidenceErrors.EVIDENCE_METADATA_UNAVAILABLE);
 		}
 	}
 }

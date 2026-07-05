@@ -17,13 +17,27 @@ public interface EvidenceStorageService {
 		return locationLabel();
 	}
 
-	String buildStorageKey(UUID caseId, UUID evidenceId, String fileName);
-
-	default String createPresignedPutUrl(String storageKey, int expirySeconds) {
-		return createPresignedPutUrl(storageKey, expirySeconds, EvidenceUploaderType.CITIZEN);
+	static String storageObjectName(UUID evidenceId, String fileName) {
+		if (fileName == null || fileName.isBlank()) {
+			throw new IllegalArgumentException("fileName must not be blank");
+		}
+		String safeName = fileName.replace('\\', '_').replace('/', '_');
+		return evidenceId + "_" + safeName;
 	}
 
-	String createPresignedPutUrl(String storageKey, int expirySeconds, EvidenceUploaderType uploaderType);
+	default String buildStorageKey(UUID caseId, UUID evidenceId, String fileName) {
+		return "cases/" + caseId + "/" + storageObjectName(evidenceId, fileName);
+	}
+
+	default String createPresignedPutUrl(String storageKey, String friendlyEvidenceId, int expirySeconds) {
+		return createPresignedPutUrl(storageKey, friendlyEvidenceId, expirySeconds, EvidenceUploaderType.CITIZEN);
+	}
+
+	String createPresignedPutUrl(
+			String storageKey,
+			String friendlyEvidenceId,
+			int expirySeconds,
+			EvidenceUploaderType uploaderType);
 
 	Optional<StoredObjectMetadata> getObjectMetadata(String storageKey);
 

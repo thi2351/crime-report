@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.business.command;
 
+import com.crime_report.shared.exception.ReportCaseErrors;
+
 import java.util.UUID;
 
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -68,9 +70,9 @@ public class DecryptReporterIdentityHandler {
 		}
 
 		UUID reporterIdentityId = reportCaseRepository.findReporterIdentityIdByCaseId(command.caseId())
-				.orElseThrow(() -> Errors.notFound(Errors.REPORTER_IDENTITY_NOT_FOUND));
+				.orElseThrow(() -> Errors.notFound(ReportCaseErrors.REPORTER_IDENTITY_NOT_FOUND));
 		var identity = reporterIdentityRepository.findById(reporterIdentityId)
-				.orElseThrow(() -> Errors.notFound(Errors.REPORTER_IDENTITY_NOT_FOUND));
+				.orElseThrow(() -> Errors.notFound(ReportCaseErrors.REPORTER_IDENTITY_NOT_FOUND));
 
 		UUID reporterUserId = UUID.fromString(
 				encryptor.decrypt(identity.getEncryptedUserId(), identity.getEncryptionKeyId()));

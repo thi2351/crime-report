@@ -13,6 +13,6 @@ public record SubmitReportCaseResult(
 		String message,
 		List<EvidenceUploadUrl> evidenceUploadUrls) {
 
-	public record EvidenceUploadUrl(String evidenceId, String uploadUrl) {
+	public record EvidenceUploadUrl(String friendlyEvidenceId, String uploadUrl) {
 	}
 }
