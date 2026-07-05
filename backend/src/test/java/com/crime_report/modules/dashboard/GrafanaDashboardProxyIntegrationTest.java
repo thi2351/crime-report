@@ -104,7 +104,10 @@ class GrafanaDashboardProxyIntegrationTest {
 				.andExpect(jsonPath("$.wardId", is("7948")))
 				.andExpect(jsonPath("$.canChangeProvince", is(false)))
 				.andExpect(jsonPath("$.canChangeWard", is(false)))
-				.andExpect(jsonPath("$.iframeBasePath", is("/api/internal/dashboard/grafana")));
+				.andExpect(jsonPath("$.iframeBasePath", is("/api/internal/dashboard/grafana")))
+				.andExpect(jsonPath("$.iframePath", containsString("kiosk")))
+				.andExpect(jsonPath("$.iframePath", containsString("theme=light")))
+				.andExpect(jsonPath("$.iframePath", containsString("_dash.hideVariables=true")));
 	}
 
 	@Test
@@ -168,6 +171,24 @@ class GrafanaDashboardProxyIntegrationTest {
 				.andExpect(content().string(containsString("commander.ward.demo")))
 				.andExpect(content().string(containsString("var-provinceId=12")))
 				.andExpect(content().string(containsString("var-wardId=7948")));
+	}
+
+	@Test
+	void grafanaLiveEndpointReturns204WithoutProxying() throws Exception {
+		String token = loginToken("commander.ward.demo");
+
+		var sessionResult = mockMvc.perform(post("/api/internal/dashboard/grafana-session")
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{}"))
+				.andExpect(status().isNoContent())
+				.andReturn();
+
+		String cookie = sessionResult.getResponse().getCookie("GRAFANA_PROXY").getValue();
+
+		mockMvc.perform(get("/api/internal/dashboard/grafana/api/live/ws")
+						.cookie(new jakarta.servlet.http.Cookie("GRAFANA_PROXY", cookie)))
+				.andExpect(status().isNoContent());
 	}
 
 	@Test

@@ -5,6 +5,7 @@ import com.crime_report.modules.dashboard.service.GrafanaProxySessionService.Pro
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
@@ -23,8 +24,12 @@ public class GrafanaForwardService {
 			"connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
 			"te", "trailer", "transfer-encoding", "upgrade", "host", "content-length");
 
+	private static final Set<String> STRIPPED_RESPONSE_HEADERS = Set.of(
+			"x-frame-options", "content-security-policy", "content-security-policy-report-only");
+
 	private static final String VAR_PROVINCE = "var-provinceId";
 	private static final String VAR_WARD = "var-wardId";
+	private static final String GRAFANA_LIVE_PATH = "api/live/ws";
 	private static final String AUTH_PROXY_USER = "X-WEBAUTH-USER";
 	private static final String AUTH_PROXY_ROLE = "X-WEBAUTH-ROLE";
 
@@ -38,6 +43,9 @@ public class GrafanaForwardService {
 
 	public ResponseEntity<byte[]> forward(HttpServletRequest request, ProxySession session) throws IOException {
 		String suffix = extractSuffixPath(request);
+		if (isGrafanaLiveRequest(suffix)) {
+			return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
+		}
 		URI targetUri = buildTargetUri(suffix, request, session);
 		HttpMethod method = HttpMethod.valueOf(request.getMethod());
 		byte[] body = readRequestBody(request);
@@ -48,6 +56,8 @@ public class GrafanaForwardService {
 					copyRequestHeaders(request, headers);
 					headers.set(AUTH_PROXY_USER, session.username());
 					headers.set(AUTH_PROXY_ROLE, "Viewer");
+					headers.set("X-Forwarded-Host", request.getHeader("Host"));
+					headers.set("X-Forwarded-Proto", request.getScheme());
 				});
 		if (body != null && body.length > 0) {
 			spec.body(body);
@@ -80,7 +90,9 @@ public class GrafanaForwardService {
 	}
 
 	private URI buildTargetUri(String suffix, HttpServletRequest request, ProxySession session) {
-		UriComponentsBuilder builder = UriComponentsBuilder.fromPath("/" + suffix);
+		String subpath = normalizeBasePath(properties.publicProxyBasePath());
+		String grafanaPath = suffix.isBlank() ? subpath : subpath + "/" + suffix;
+		UriComponentsBuilder builder = UriComponentsBuilder.fromPath(grafanaPath);
 		Enumeration<String> paramNames = request.getParameterNames();
 		while (paramNames.hasMoreElements()) {
 			String name = paramNames.nextElement();
@@ -119,17 +131,73 @@ public class GrafanaForwardService {
 		}
 	}
 
-	private static HttpHeaders filterResponseHeaders(HttpHeaders upstream) {
+	private HttpHeaders filterResponseHeaders(HttpHeaders upstream) {
 		HttpHeaders filtered = new HttpHeaders();
+		String proxyBase = normalizeBasePath(properties.publicProxyBasePath());
 		upstream.forEach((name, values) -> {
-			if (HOP_BY_HOP.contains(name.toLowerCase())) {
+			String lower = name.toLowerCase();
+			if (HOP_BY_HOP.contains(lower)) {
 				return;
 			}
 			if (HttpHeaders.SET_COOKIE.equalsIgnoreCase(name)) {
 				return;
 			}
+			if (STRIPPED_RESPONSE_HEADERS.contains(lower)) {
+				return;
+			}
+			if (HttpHeaders.LOCATION.equalsIgnoreCase(name)) {
+				for (String value : values) {
+					filtered.add(HttpHeaders.LOCATION, rewriteLocation(value, proxyBase));
+				}
+				return;
+			}
 			filtered.addAll(name, values);
 		});
 		return filtered;
+	}
+
+	static String rewriteLocation(String location, String proxyBase) {
+		if (location == null || location.isBlank()) {
+			return location;
+		}
+		if (location.startsWith(proxyBase)) {
+			return location;
+		}
+		int schemeIdx = location.indexOf("://");
+		if (schemeIdx > 0) {
+			int pathStart = location.indexOf('/', schemeIdx + 3);
+			if (pathStart < 0) {
+				return proxyBase + "/";
+			}
+			String path = location.substring(pathStart);
+			if (path.startsWith(proxyBase)) {
+				return path;
+			}
+			if (path.equals("/")) {
+				return proxyBase + "/";
+			}
+			if (path.startsWith("/")) {
+				return proxyBase + path;
+			}
+			return location;
+		}
+		if (location.equals("/")) {
+			return proxyBase + "/";
+		}
+		if (location.startsWith("/")) {
+			return proxyBase + location;
+		}
+		return location;
+	}
+
+	private static String normalizeBasePath(String basePath) {
+		if (basePath.endsWith("/")) {
+			return basePath.substring(0, basePath.length() - 1);
+		}
+		return basePath;
+	}
+
+	private static boolean isGrafanaLiveRequest(String suffix) {
+		return GRAFANA_LIVE_PATH.equals(suffix) || suffix.startsWith(GRAFANA_LIVE_PATH + "/");
 	}
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { AppShell } from '@/shared/components/app';
 import { InternalMobileBar, InternalSidebar } from '@/shared/layout/InternalSidebar';
 
 type InternalShellProps = {
@@ -11,16 +12,17 @@ export function InternalShell({ children, variant = 'internal' }: InternalShellP
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="flex min-h-screen bg-canvas">
-      <InternalSidebar
-        variant={variant}
-        mobileOpen={mobileOpen}
-        onMobileClose={() => setMobileOpen(false)}
-      />
-      <div className="flex min-w-0 flex-1 flex-col">
-        <InternalMobileBar onOpen={() => setMobileOpen(true)} />
-        <main className="flex-1 overflow-y-auto">{children}</main>
-      </div>
-    </div>
+    <AppShell
+      sidebar={
+        <InternalSidebar
+          variant={variant}
+          mobileOpen={mobileOpen}
+          onMobileClose={() => setMobileOpen(false)}
+        />
+      }
+      mobileBar={<InternalMobileBar onOpen={() => setMobileOpen(true)} />}
+    >
+      {children}
+    </AppShell>
   );
 }

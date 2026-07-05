@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 
 import { useAuth } from '@/features/auth/AuthProvider';
 import {
@@ -13,22 +12,21 @@ import {
   type ProvinceItem,
   type WardItem,
 } from '@/features/report-case/api/locationApi';
-import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+  AppAlert,
+  AppButton,
+  AppEmptyState,
+  AppLoadingState,
+  AppPageHeader,
+  AppSectionCard,
+  AppSelect,
+} from '@/shared/components/app';
 
 const ALL_VALUE = '__all__';
 
 export function CommanderDashboardPage() {
   const { user } = useAuth();
-  const allowed =
-    user?.roles?.includes('COMMANDER') || user?.roles?.includes('ADMIN');
+  const allowed = user?.roles?.includes('COMMANDER') || user?.roles?.includes('ADMIN');
 
   const [config, setConfig] = useState<GrafanaEmbedConfig | null>(null);
   const [iframeSrc, setIframeSrc] = useState<string | null>(null);
@@ -40,7 +38,7 @@ export function CommanderDashboardPage() {
   const [error, setError] = useState<string | null>(null);
 
   const selectedProvince = useMemo(
-    () => provinces.find((p) => p.code === provinceCode),
+    () => provinces.find((province) => province.code === provinceCode),
     [provinces, provinceCode],
   );
 
@@ -49,8 +47,7 @@ export function CommanderDashboardPage() {
       setLoading(true);
       setError(null);
       try {
-        const provinceParam =
-          province && province !== ALL_VALUE ? province : undefined;
+        const provinceParam = province && province !== ALL_VALUE ? province : undefined;
         const wardParam = ward && ward !== ALL_VALUE ? ward : undefined;
         const embedConfig = await getGrafanaEmbedConfig(provinceParam, wardParam);
         await establishGrafanaProxySession({
@@ -93,19 +90,19 @@ export function CommanderDashboardPage() {
   if (!allowed) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center p-4">
-        <Card className="w-full max-w-md">
-          <CardHeader>
-            <CardTitle>Không có quyền truy cập</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <p className="text-muted-foreground">
-              Bảng điều hành chỉ dành cho chỉ huy và quản trị viên.
-            </p>
-            <Button variant="outline" asChild>
-              <Link to="/internal/cases">Về danh sách vụ việc</Link>
-            </Button>
-          </CardContent>
-        </Card>
+        <div className="w-full max-w-md">
+          <AppSectionCard title="Không có quyền truy cập">
+            <AppEmptyState
+              title="Bảng điều hành chỉ dành cho chỉ huy và quản trị viên."
+              description="Tài khoản hiện tại không có quyền xem dashboard điều phối."
+            />
+            <div className="mt-2">
+              <AppButton variant="outlined" href="/internal/cases">
+                Về danh sách vụ việc
+              </AppButton>
+            </div>
+          </AppSectionCard>
+        </div>
       </div>
     );
   }
@@ -124,75 +121,75 @@ export function CommanderDashboardPage() {
   };
 
   return (
-    <div className="flex h-[calc(100vh-4rem)] flex-col gap-4 p-4">
-      <div className="flex flex-wrap items-end gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold text-primary">Bảng điều hành</h1>
-          <p className="text-sm text-muted-foreground">
-            Thống kê vụ việc theo phạm vi quản lý của bạn
-          </p>
-        </div>
-        {config?.canChangeProvince && (
-          <div className="min-w-[200px]">
-            <label className="mb-1 block text-xs text-muted-foreground">Tỉnh/TP</label>
-            <Select value={provinceCode} onValueChange={onProvinceChange}>
-              <SelectTrigger>
-                <SelectValue placeholder="Toàn quốc" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL_VALUE}>Toàn quốc</SelectItem>
-                {provinces.map((p) => (
-                  <SelectItem key={p.code} value={p.code}>
-                    {p.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+    <div className="flex h-[calc(100vh-3.5rem)] flex-col px-4 py-4">
+      <AppPageHeader
+        title="Bảng điều hành"
+        subtitle="Thống kê vụ việc theo phạm vi quản lý của bạn"
+      />
+
+      <div className="mt-4 flex flex-wrap items-end gap-4">
+        {config?.canChangeProvince ? (
+          <div className="min-w-[220px] max-w-sm">
+            <AppSelect
+              label="Tỉnh/TP"
+              value={provinceCode}
+              onChange={onProvinceChange}
+              options={[
+                { value: ALL_VALUE, label: 'Toàn quốc' },
+                ...provinces.map((province) => ({
+                  value: province.code,
+                  label: province.name,
+                })),
+              ]}
+            />
           </div>
-        )}
-        {config?.canChangeWard && selectedProvince && (
-          <div className="min-w-[200px]">
-            <label className="mb-1 block text-xs text-muted-foreground">Phường/Xã</label>
-            <Select value={wardCode} onValueChange={onWardChange}>
-              <SelectTrigger>
-                <SelectValue placeholder="Cả tỉnh/TP" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL_VALUE}>Cả tỉnh/TP</SelectItem>
-                {wards.map((w) => (
-                  <SelectItem key={w.code} value={w.code}>
-                    {w.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+        ) : null}
+
+        {config?.canChangeWard && selectedProvince ? (
+          <div className="min-w-[220px] max-w-sm">
+            <AppSelect
+              label="Phường/Xã"
+              value={wardCode}
+              onChange={onWardChange}
+              options={[
+                { value: ALL_VALUE, label: 'Cả tỉnh/TP' },
+                ...wards.map((ward) => ({
+                  value: ward.code,
+                  label: ward.name,
+                })),
+              ]}
+            />
           </div>
-        )}
+        ) : null}
       </div>
 
-      {error && (
-        <Card>
-          <CardContent className="flex items-center justify-between py-4">
-            <p className="text-destructive">{error}</p>
-            <Button variant="outline" onClick={() => void loadDashboard()}>
+      {error ? (
+        <div className="mt-4">
+          <AppAlert severity="error">
+            {error}{' '}
+            <AppButton variant="text" color="error" onClick={() => void loadDashboard()}>
               Thử lại
-            </Button>
-          </CardContent>
-        </Card>
-      )}
+            </AppButton>
+          </AppAlert>
+        </div>
+      ) : null}
 
-      {loading && !iframeSrc && (
-        <p className="text-muted-foreground">Đang tải bảng điều hành…</p>
-      )}
+      {loading && !iframeSrc ? (
+        <div className="mt-6">
+          <AppLoadingState message="Đang tải bảng điều hành…" />
+        </div>
+      ) : null}
 
-      {iframeSrc && (
-        <iframe
-          title="Bảng điều hành"
-          src={iframeSrc}
-          className="min-h-0 flex-1 rounded-md border bg-background"
-          sandbox="allow-scripts allow-same-origin allow-forms"
-        />
-      )}
+      {iframeSrc ? (
+        <div className="mt-4 min-h-0 flex-1 overflow-hidden rounded-xl border border-border bg-card">
+          <iframe
+            title="Bảng điều hành"
+            src={iframeSrc}
+            className="min-h-0 h-full w-full border-0 bg-background"
+            sandbox="allow-scripts allow-same-origin allow-forms"
+          />
+        </div>
+      ) : null}
     </div>
   );
 }

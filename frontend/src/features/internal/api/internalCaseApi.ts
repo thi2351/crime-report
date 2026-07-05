@@ -146,6 +146,8 @@ export type ListInternalCasesParams = {
   categoryCode?: string | null;
   provinceCode?: string | null;
   wardCode?: string | null;
+  reportedFrom?: string | null;
+  reportedTo?: string | null;
   assignedToMe?: boolean;
   unitQueue?: boolean;
   queuePhase?: 'VERIFICATION' | 'INVESTIGATION';
@@ -165,6 +167,8 @@ export function listInternalCases(
   if (params.categoryCode) search.set('categoryCode', params.categoryCode);
   if (params.provinceCode) search.set('provinceCode', params.provinceCode);
   if (params.wardCode) search.set('wardCode', params.wardCode);
+  if (params.reportedFrom) search.set('reportedFrom', params.reportedFrom);
+  if (params.reportedTo) search.set('reportedTo', params.reportedTo);
   if (params.assignedToMe) search.set('assignedToMe', 'true');
   if (params.unitQueue) search.set('unitQueue', 'true');
   if (params.queuePhase) search.set('queuePhase', params.queuePhase);

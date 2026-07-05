@@ -40,18 +40,22 @@ WHERE unit_level = 'WARD'
   AND province_code = '12'
   AND parent_unit_id IS NULL;
 
--- On-duty investigators at specialized investigation offices (Story 11.5 demo path)
-INSERT INTO duty_shifts (
-    id, user_id, unit_id, role_on_duty, province_code, ward_code,
-    starts_at, ends_at, created_at
-) VALUES
-    ('e0000001-0000-4000-8000-000000000020',
-     'b0000001-0000-4000-8000-000000000018',
-     'f0000001-0000-4000-8000-000000000006',
-     'INVESTIGATOR', '12', NULL,
-     TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2027-01-01 00:00:00+00', CURRENT_TIMESTAMP),
-    ('e0000001-0000-4000-8000-000000000021',
-     'b0000001-0000-4000-8000-000000000017',
-     'f0000001-0000-4000-8000-000000000007',
-     'INVESTIGATOR', '12', NULL,
-     TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2027-01-01 00:00:00+00', CURRENT_TIMESTAMP);
+-- Reassign seeded province investigators to specialized offices instead of
+-- double-booking the same demo users across multiple units.
+UPDATE duty_shifts
+SET unit_id = 'f0000001-0000-4000-8000-000000000006',
+    province_code = '12',
+    ward_code = NULL
+WHERE user_id = 'b0000001-0000-4000-8000-000000000018'
+  AND role_on_duty = 'INVESTIGATOR'
+  AND starts_at = TIMESTAMPTZ '2026-01-01 00:00:00+00'
+  AND ends_at = TIMESTAMPTZ '2027-01-01 00:00:00+00';
+
+UPDATE duty_shifts
+SET unit_id = 'f0000001-0000-4000-8000-000000000007',
+    province_code = '12',
+    ward_code = NULL
+WHERE user_id = 'b0000001-0000-4000-8000-000000000017'
+  AND role_on_duty = 'INVESTIGATOR'
+  AND starts_at = TIMESTAMPTZ '2026-01-01 00:00:00+00'
+  AND ends_at = TIMESTAMPTZ '2027-01-01 00:00:00+00';

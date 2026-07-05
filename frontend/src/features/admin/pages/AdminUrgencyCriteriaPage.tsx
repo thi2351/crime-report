@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import {
   createUrgencyCriterion,
@@ -9,18 +9,19 @@ import {
   type UpdateUrgencyCriterionRequest,
 } from '@/features/admin/api/adminUrgencyCriteriaApi';
 import { ApiError } from '@/shared/api/types';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { cn } from '@/lib/utils';
+  FilterableDataTable,
+  type FilterableColumn,
+} from '@/shared/components/FilterableDataTable';
+import {
+  AppAlert,
+  AppButton,
+  AppCheckbox,
+  AppChip,
+  AppPageHeader,
+  AppSectionCard,
+  AppTextField,
+} from '@/shared/components/app';
 
 type FormState = {
   code: string;
@@ -168,241 +169,192 @@ export function AdminUrgencyCriteriaPage() {
 
   const isEditing = editingCode !== null;
 
+  const criteriaColumns = useMemo((): FilterableColumn<UrgencyCriterion>[] => {
+    return [
+      {
+        id: 'code',
+        label: 'Mã',
+        minWidth: 'min-w-[140px]',
+        cellClassName: 'font-mono text-xs',
+        render: (item) => item.code,
+      },
+      {
+        id: 'label',
+        label: 'Nhãn',
+        minWidth: 'min-w-[180px]',
+        render: (item) => item.label,
+      },
+      {
+        id: 'question',
+        label: 'Câu hỏi (citizen)',
+        minWidth: 'min-w-[260px]',
+        cellClassName: 'max-w-xs text-muted-foreground',
+        render: (item) => (
+          <span title={item.questionText}>{truncateText(item.questionText)}</span>
+        ),
+      },
+      {
+        id: 'weight',
+        label: 'Trọng số',
+        minWidth: 'min-w-[90px]',
+        render: (item) => item.weight,
+      },
+      {
+        id: 'sortOrder',
+        label: 'Thứ tự',
+        minWidth: 'min-w-[90px]',
+        render: (item) => item.sortOrder,
+      },
+      {
+        id: 'status',
+        label: 'Trạng thái',
+        minWidth: 'min-w-[120px]',
+        render: (item) => (
+          <AppChip
+            label={item.active ? 'Hoạt động' : 'Ngừng'}
+            color={item.active ? 'success' : 'default'}
+            variant={item.active ? 'filled' : 'outlined'}
+          />
+        ),
+      },
+      {
+        id: 'actions',
+        label: 'Thao tác',
+        minWidth: 'min-w-[180px]',
+        render: (item) => (
+          <div className="flex flex-wrap gap-2">
+            <AppButton type="button" variant="outlined" onClick={() => startEdit(item)}>
+              Sửa
+            </AppButton>
+            <AppButton
+              type="button"
+              variant="outlined"
+              disabled={rowBusyCode === item.code}
+              onClick={() => void toggleActive(item)}
+            >
+              {item.active ? 'Ngừng' : 'Kích hoạt'}
+            </AppButton>
+          </div>
+        ),
+      },
+    ];
+  }, [rowBusyCode]);
+
   return (
-    <div className="mx-auto max-w-5xl space-y-6 px-4 py-8">
-      <div>
-        <h1 className="text-2xl font-semibold text-primary">Tiêu chí nguy cấp</h1>
-        <p className="mt-1 text-muted-foreground">
-          Quản lý câu hỏi và trọng số chấm điểm nguy cấp cho công dân.
-        </p>
-      </div>
+    <div className="mx-auto max-w-6xl space-y-6 px-4 py-8">
+      <AppPageHeader
+        title="Tiêu chí nguy cấp"
+        subtitle="Quản lý câu hỏi và trọng số chấm điểm nguy cấp cho công dân."
+      />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-xl">
-            {isEditing ? 'Cập nhật tiêu chí' : 'Thêm tiêu chí mới'}
-          </CardTitle>
-          <CardDescription>
-            {isEditing
-              ? 'Mã tiêu chí không thể thay đổi sau khi tạo.'
-              : 'Mã dùng chữ in hoa và dấu gạch dưới, ví dụ NEAR_SCHOOL.'}
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form className="space-y-4" onSubmit={handleSubmit}>
-            {formError && (
-              <Alert variant="destructive">
-                <AlertDescription>{formError}</AlertDescription>
-              </Alert>
-            )}
+      <AppSectionCard
+        title={isEditing ? 'Cập nhật tiêu chí' : 'Thêm tiêu chí mới'}
+        description={
+          isEditing
+            ? 'Mã tiêu chí không thể thay đổi sau khi tạo.'
+            : 'Mã dùng chữ in hoa và dấu gạch dưới, ví dụ NEAR_SCHOOL.'
+        }
+      >
+        <form className="space-y-4" onSubmit={handleSubmit}>
+          {formError ? <AppAlert severity="error">{formError}</AppAlert> : null}
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="code">Mã</Label>
-                <Input
-                  id="code"
-                  value={form.code}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, code: e.target.value }))
-                  }
-                  disabled={isEditing}
-                  required
-                  placeholder="HAS_WEAPON"
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="label">Nhãn (admin)</Label>
-                <Input
-                  id="label"
-                  value={form.label}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, label: e.target.value }))
-                  }
-                  required
-                />
-                <p className="text-xs text-muted-foreground">
-                  Nhãn = quản trị nội bộ; không hiển thị cho công dân.
-                </p>
-              </div>
-              <div className="space-y-2 sm:col-span-2">
-                <Label htmlFor="questionText">Câu hỏi (công dân)</Label>
-                <Input
-                  id="questionText"
-                  value={form.questionText}
-                  onChange={(e) =>
-                    setForm((prev) => ({
-                      ...prev,
-                      questionText: e.target.value,
-                    }))
-                  }
-                  required
-                />
-                <p className="text-xs text-muted-foreground">
-                  Câu hỏi = hiển thị cho công dân trong biểu mẫu báo cáo.
-                </p>
-                {isEditing && DEFAULT_SEEDED_CODES.has(editingCode) && (
-                  <p className="text-xs text-muted-foreground">
-                    Tiêu chí mặc định — chỉnh câu hỏi sẽ cập nhật wizard ngay.
-                  </p>
-                )}
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="weight">Trọng số (0–100)</Label>
-                <Input
-                  id="weight"
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={form.weight}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, weight: e.target.value }))
-                  }
-                  required
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="sortOrder">Thứ tự hiển thị</Label>
-                <Input
-                  id="sortOrder"
-                  type="number"
-                  min={0}
-                  value={form.sortOrder}
-                  onChange={(e) =>
-                    setForm((prev) => ({ ...prev, sortOrder: e.target.value }))
-                  }
-                  required
-                />
-              </div>
-            </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <AppTextField
+              id="code"
+              label="Mã"
+              value={form.code}
+              onChange={(event) =>
+                setForm((prev) => ({ ...prev, code: event.target.value }))
+              }
+              disabled={isEditing}
+              required
+              placeholder="HAS_WEAPON"
+            />
+            <AppTextField
+              id="label"
+              label="Nhãn (admin)"
+              value={form.label}
+              onChange={(event) =>
+                setForm((prev) => ({ ...prev, label: event.target.value }))
+              }
+              helperText="Nhãn = quản trị nội bộ; không hiển thị cho công dân."
+              required
+            />
+            <AppTextField
+              id="questionText"
+              label="Câu hỏi (công dân)"
+              value={form.questionText}
+              onChange={(event) =>
+                setForm((prev) => ({ ...prev, questionText: event.target.value }))
+              }
+              helperText={
+                isEditing && editingCode && DEFAULT_SEEDED_CODES.has(editingCode)
+                  ? 'Tiêu chí mặc định — chỉnh câu hỏi sẽ cập nhật wizard ngay.'
+                  : 'Câu hỏi = hiển thị cho công dân trong biểu mẫu báo cáo.'
+              }
+              required
+              sx={{ gridColumn: { sm: 'span 2' } }}
+            />
+            <AppTextField
+              id="weight"
+              label="Trọng số (0–100)"
+              type="number"
+              slotProps={{ htmlInput: { min: 0, max: 100 } }}
+              value={form.weight}
+              onChange={(event) =>
+                setForm((prev) => ({ ...prev, weight: event.target.value }))
+              }
+              required
+            />
+            <AppTextField
+              id="sortOrder"
+              label="Thứ tự hiển thị"
+              type="number"
+              slotProps={{ htmlInput: { min: 0 } }}
+              value={form.sortOrder}
+              onChange={(event) =>
+                setForm((prev) => ({ ...prev, sortOrder: event.target.value }))
+              }
+              required
+            />
+          </div>
 
-            <div className="flex items-center gap-2">
-              <input
-                id="active"
-                type="checkbox"
-                className="h-5 w-5 rounded border-input"
-                checked={form.active}
-                onChange={(e) =>
-                  setForm((prev) => ({ ...prev, active: e.target.checked }))
-                }
-              />
-              <Label htmlFor="active" className="text-base">
-                Đang hoạt động
-              </Label>
-            </div>
+          <AppCheckbox
+            checked={form.active}
+            onChange={(checked) => setForm((prev) => ({ ...prev, active: checked }))}
+            label="Đang hoạt động"
+          />
 
-            <div className="flex gap-3">
-              <Button type="submit" disabled={submitting}>
-                {submitting
-                  ? 'Đang lưu…'
-                  : isEditing
-                    ? 'Lưu thay đổi'
-                    : 'Tạo tiêu chí'}
-              </Button>
-              {isEditing && (
-                <Button type="button" variant="outline" onClick={resetForm}>
-                  Hủy
-                </Button>
-              )}
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+          <div className="flex gap-3">
+            <AppButton type="submit" loading={submitting}>
+              {isEditing ? 'Lưu thay đổi' : 'Tạo tiêu chí'}
+            </AppButton>
+            {isEditing ? (
+              <AppButton type="button" variant="outlined" onClick={resetForm}>
+                Hủy
+              </AppButton>
+            ) : null}
+          </div>
+        </form>
+      </AppSectionCard>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-xl">Danh sách tiêu chí</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {loading && (
-            <p className="text-muted-foreground">Đang tải danh sách…</p>
-          )}
-          {!loading && loadError && (
-            <div className="space-y-3">
-              <Alert variant="destructive">
-                <AlertDescription>{loadError}</AlertDescription>
-              </Alert>
-              <Button variant="outline" onClick={() => void loadCriteria()}>
-                Thử lại
-              </Button>
-            </div>
-          )}
-          {!loading && !loadError && (
-            <>
-              {rowError && (
-                <Alert variant="destructive" className="mb-4">
-                  <AlertDescription>{rowError}</AlertDescription>
-                </Alert>
-              )}
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b text-left text-muted-foreground">
-                      <th className="pb-2 pr-4">Mã</th>
-                      <th className="pb-2 pr-4">Nhãn</th>
-                      <th className="pb-2 pr-4">Câu hỏi (citizen)</th>
-                      <th className="pb-2 pr-4">Trọng số</th>
-                      <th className="pb-2 pr-4">Thứ tự</th>
-                      <th className="pb-2 pr-4">Trạng thái</th>
-                      <th className="pb-2">Thao tác</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {criteria.map((item) => (
-                      <tr key={item.code} className="border-b last:border-0">
-                        <td className="py-3 pr-4 font-mono text-xs">
-                          {item.code}
-                        </td>
-                        <td className="py-3 pr-4">{item.label}</td>
-                        <td
-                          className="py-3 pr-4 max-w-xs text-muted-foreground"
-                          title={item.questionText}
-                        >
-                          {truncateText(item.questionText)}
-                        </td>
-                        <td className="py-3 pr-4">{item.weight}</td>
-                        <td className="py-3 pr-4">{item.sortOrder}</td>
-                        <td className="py-3 pr-4">
-                          <span
-                            className={cn(
-                              'rounded px-2 py-0.5 text-xs',
-                              item.active
-                                ? 'bg-green-100 text-green-800'
-                                : 'bg-muted text-muted-foreground',
-                            )}
-                          >
-                            {item.active ? 'Hoạt động' : 'Ngừng'}
-                          </span>
-                        </td>
-                        <td className="py-3">
-                          <div className="flex flex-wrap gap-2">
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              onClick={() => startEdit(item)}
-                            >
-                              Sửa
-                            </Button>
-                            <Button
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              disabled={rowBusyCode === item.code}
-                              onClick={() => void toggleActive(item)}
-                            >
-                              {item.active ? 'Ngừng' : 'Kích hoạt'}
-                            </Button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
-        </CardContent>
-      </Card>
+      <AppSectionCard title="Danh sách tiêu chí">
+        {rowError ? <AppAlert severity="error">{rowError}</AppAlert> : null}
+        <FilterableDataTable
+          columns={criteriaColumns}
+          data={criteria}
+          rowKey={(item) => item.code}
+          loading={loading}
+          error={loadError}
+          onRetry={() => void loadCriteria()}
+          retryLabel="Thử lại"
+          emptyMessage="Chưa có tiêu chí nào."
+          filteredEmptyMessage="Không có tiêu chí phù hợp."
+          hasUnfilteredData={criteria.length > 0}
+          minTableWidth="min-w-[1180px]"
+          className={rowError ? 'mt-4' : undefined}
+        />
+      </AppSectionCard>
     </div>
   );
 }

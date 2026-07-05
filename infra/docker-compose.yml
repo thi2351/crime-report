@@ -74,8 +74,11 @@ services:
       GF_AUTH_PROXY_HEADER_PROPERTY: username
       GF_AUTH_PROXY_AUTO_SIGN_UP: "true"
       GF_AUTH_PROXY_HEADERS_ENABLED: "true"
+      GF_AUTH_PROXY_ENABLE_LOGIN_TOKEN: "false"
       GF_SECURITY_ALLOW_EMBEDDING: "true"
-      GF_SERVER_ROOT_URL: http://localhost:3000/api/internal/dashboard/grafana
+      GF_SERVER_ROOT_URL: http://localhost:3001/api/internal/dashboard/grafana
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_LIVE_MAX_CONNECTIONS: "0"
       POSTGRES_USER: ${POSTGRES_USER:-app}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in infra/.env}
       POSTGRES_DB: ${POSTGRES_DB:-report_case_db}

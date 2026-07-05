@@ -35,27 +35,40 @@ INSERT INTO officer_jurisdictions (id, user_id, scope_level, province_code, ward
     ('c0000001-0000-4000-8000-000000000021', 'b0000001-0000-4000-8000-000000000018',
      'PROVINCE', '12', NULL, 'f0000001-0000-4000-8000-000000000006', CURRENT_TIMESTAMP);
 
-INSERT INTO duty_shifts (
-    id, user_id, unit_id, role_on_duty, province_code, ward_code,
-    starts_at, ends_at, created_at
-) VALUES
-    ('e0000001-0000-4000-8000-000000000026',
-     'b0000001-0000-4000-8000-000000000012',
-     'f0000001-0000-4000-8000-000000000008',
-     'INVESTIGATOR', '12', '7948',
-     TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2027-01-01 00:00:00+00', CURRENT_TIMESTAMP),
-    ('e0000001-0000-4000-8000-000000000023',
-     'b0000001-0000-4000-8000-000000000004',
-     'f0000001-0000-4000-8000-000000000009',
-     'INVESTIGATOR', '12', '2572',
-     TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2027-01-01 00:00:00+00', CURRENT_TIMESTAMP),
-    ('e0000001-0000-4000-8000-000000000024',
-     'b0000001-0000-4000-8000-000000000004',
-     'f0000001-0000-4000-8000-00000000000c',
-     'INVESTIGATOR', '12', '7692',
-     TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2027-01-01 00:00:00+00', CURRENT_TIMESTAMP),
-    ('e0000001-0000-4000-8000-000000000025',
-     'b0000001-0000-4000-8000-000000000003',
-     'f0000001-0000-4000-8000-00000000000d',
-     'INVESTIGATOR', '12', '524',
-     TIMESTAMPTZ '2026-01-01 00:00:00+00', TIMESTAMPTZ '2027-01-01 00:00:00+00', CURRENT_TIMESTAMP);
+-- Reassign one seeded investigator per ward to the dedicated investigation office
+-- rather than creating overlapping shifts on top of the general-police roster.
+UPDATE duty_shifts
+SET unit_id = 'f0000001-0000-4000-8000-000000000008',
+    province_code = '12',
+    ward_code = '7948'
+WHERE user_id = 'b0000001-0000-4000-8000-000000000012'
+  AND role_on_duty = 'INVESTIGATOR'
+  AND starts_at = TIMESTAMPTZ '2026-01-01 00:00:00+00'
+  AND ends_at = TIMESTAMPTZ '2027-01-01 00:00:00+00';
+
+UPDATE duty_shifts
+SET unit_id = 'f0000001-0000-4000-8000-000000000009',
+    province_code = '12',
+    ward_code = '2572'
+WHERE user_id = 'b0000001-0000-4000-8000-00000000001a'
+  AND role_on_duty = 'INVESTIGATOR'
+  AND starts_at = TIMESTAMPTZ '2026-01-01 00:00:00+00'
+  AND ends_at = TIMESTAMPTZ '2027-01-01 00:00:00+00';
+
+UPDATE duty_shifts
+SET unit_id = 'f0000001-0000-4000-8000-00000000000c',
+    province_code = '12',
+    ward_code = '7692'
+WHERE user_id = 'b0000001-0000-4000-8000-00000000001c'
+  AND role_on_duty = 'INVESTIGATOR'
+  AND starts_at = TIMESTAMPTZ '2026-01-01 00:00:00+00'
+  AND ends_at = TIMESTAMPTZ '2027-01-01 00:00:00+00';
+
+UPDATE duty_shifts
+SET unit_id = 'f0000001-0000-4000-8000-00000000000d',
+    province_code = '12',
+    ward_code = '524'
+WHERE user_id = 'b0000001-0000-4000-8000-00000000001e'
+  AND role_on_duty = 'INVESTIGATOR'
+  AND starts_at = TIMESTAMPTZ '2026-01-01 00:00:00+00'
+  AND ends_at = TIMESTAMPTZ '2027-01-01 00:00:00+00';

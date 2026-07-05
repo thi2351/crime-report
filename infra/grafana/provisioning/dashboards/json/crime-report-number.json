@@ -1,51 +1,1612 @@
 {
-  "uid": "ffqt9q8wsc1s0c",
-  "title": "crime-report-number",
-  "tags": ["crime-report"],
-  "timezone": "browser",
-  "schemaVersion": 39,
-  "version": 1,
-  "refresh": "30s",
-  "templating": {
+  "annotations": {
     "list": [
       {
-        "name": "provinceId",
-        "type": "textbox",
-        "query": "",
-        "current": { "text": "", "value": "" },
-        "hide": 2
-      },
-      {
-        "name": "wardId",
-        "type": "textbox",
-        "query": "",
-        "current": { "text": "", "value": "" },
-        "hide": 2
+        "builtIn": 1,
+        "datasource": {
+          "type": "grafana",
+          "uid": "-- Grafana --"
+        },
+        "enable": true,
+        "hide": true,
+        "iconColor": "rgba(0, 211, 255, 1)",
+        "name": "Annotations & Alerts",
+        "type": "dashboard"
       }
     ]
   },
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "id": 2,
+  "links": [],
   "panels": [
     {
-      "id": 1,
-      "title": "Total report cases (scoped)",
-      "type": "stat",
-      "gridPos": { "h": 4, "w": 8, "x": 0, "y": 0 },
-      "datasource": { "type": "postgres", "uid": "crime-report-pg" },
-      "targets": [
-        {
-          "refId": "A",
-          "format": "table",
-          "rawSql": "SELECT COUNT(*)::bigint AS value FROM report_cases rc WHERE ($provinceId = '' OR rc.province_code = $provinceId) AND ($wardId = '' OR rc.ward_code = $wardId)",
-          "datasource": { "type": "postgres", "uid": "crime-report-pg" }
-        }
-      ],
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "crime-report-pg"
+      },
       "fieldConfig": {
         "defaults": {
-          "color": { "mode": "palette-classic" }
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
         },
         "overrides": []
-      }
+      },
+      "gridPos": {
+        "h": 14,
+        "w": 15,
+        "x": 0,
+        "y": 0
+      },
+      "id": 2,
+      "options": {
+        "basemap": {
+          "config": {},
+          "name": "Layer 0",
+          "type": "default"
+        },
+        "controls": {
+          "mouseWheelZoom": true,
+          "showAttribution": true,
+          "showDebug": false,
+          "showMeasure": false,
+          "showScale": false,
+          "showZoom": true
+        },
+        "layers": [
+          {
+            "config": {
+              "blur": 9,
+              "radius": 5,
+              "weight": {
+                "fixed": 1,
+                "max": 1,
+                "min": 0
+              }
+            },
+            "location": {
+              "mode": "auto"
+            },
+            "name": "Layer 1",
+            "opacity": 1,
+            "tooltip": true,
+            "type": "heatmap"
+          }
+        ],
+        "tooltip": {
+          "mode": "details"
+        },
+        "view": {
+          "allLayers": true,
+          "id": "coords",
+          "lastOnly": false,
+          "lat": 10.775188,
+          "layer": "Layer 1",
+          "lon": 106.7077,
+          "zoom": 11.76
+        }
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH selected_range AS (\r\n  SELECT\r\n    GREATEST(\r\n      EXTRACT(EPOCH FROM ($__timeTo()::timestamptz - $__timeFrom()::timestamptz)) / 86400.0,\r\n      1\r\n    ) AS days\r\n)\r\nSELECT\r\n  ST_Y(rc.incident_location::geometry) AS latitude,\r\n  ST_X(rc.incident_location::geometry) AS longitude,\r\n  COUNT(*)::double precision * 30.0 / sr.days AS weight\r\nFROM report_cases rc\r\nCROSS JOIN selected_range sr\r\nWHERE rc.deleted_at IS NULL\r\n  AND rc.incident_location IS NOT NULL\r\n  AND (\r\n    '$provinceId' = '' OR '$provinceId' = 'all'\r\n    OR rc.province_code = '$provinceId'\r\n  )\r\n  AND (\r\n    '$wardId' = '' OR '$wardId' = 'all'\r\n    OR rc.ward_code = '$wardId'\r\n  )\r\n  AND $__timeFilter(rc.reported_at)\r\nGROUP BY latitude, longitude, sr.days;",
+          "refId": "A",
+          "sql": {
+            "columns": [
+              {
+                "parameters": [],
+                "type": "function"
+              }
+            ],
+            "groupBy": [
+              {
+                "property": {
+                  "type": "string"
+                },
+                "type": "groupBy"
+              }
+            ],
+            "limit": 50
+          }
+        }
+      ],
+      "title": "Mật độ tin báo trong địa bàn",
+      "type": "geomap"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "crime-report-pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "barAlignment": 0,
+            "barWidthFactor": 0.6,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "opacity",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "insertNulls": false,
+            "lineInterpolation": "linear",
+            "lineStyle": {
+              "fill": "solid"
+            },
+            "lineWidth": 2,
+            "pointSize": 5,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "showPoints": "auto",
+            "spanNulls": true,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 9,
+        "x": 15,
+        "y": 0
+      },
+      "id": 1,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        }
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "cfqt6sdl58tfkf"
+          },
+          "editorMode": "code",
+          "format": "time_series",
+          "rawQuery": true,
+          "rawSql": "WITH daily_category_cases AS (\r\n  SELECT\r\n    date_trunc('day', rc.reported_at AT TIME ZONE 'Asia/Ho_Chi_Minh') AS time,\r\n    cc.code AS metric,\r\n    COUNT(*)::double precision AS cases\r\n  FROM report_cases rc\r\n  JOIN crime_categories cc ON cc.id = rc.category_id\r\n  WHERE cc.deleted_at IS NULL\r\n    AND (\r\n      '$provinceId' = '' OR '$provinceId' = 'all'\r\n      OR rc.province_code = '$provinceId'\r\n    )\r\n    AND (\r\n      '$wardId' = '' OR '$wardId' = 'all'\r\n      OR rc.ward_code = '$wardId'\r\n    )\r\n    AND rc.deleted_at IS NULL\r\n    AND $__timeFilter(rc.reported_at)\r\n  GROUP BY 1, cc.code\r\n),\r\ndaily_total_cases AS (\r\n  SELECT\r\n    date_trunc('day', rc.reported_at AT TIME ZONE 'Asia/Ho_Chi_Minh') AS time,\r\n    'Total cases' AS metric,\r\n    COUNT(*)::double precision AS cases\r\n  FROM report_cases rc\r\n  WHERE rc.deleted_at IS NULL\r\n    AND (\r\n      '$provinceId' = '' OR '$provinceId' = 'all'\r\n      OR rc.province_code = '$provinceId'\r\n    )\r\n    AND (\r\n      '$wardId' = '' OR '$wardId' = 'all'\r\n      OR rc.ward_code = '$wardId'\r\n    )\r\n    AND $__timeFilter(rc.reported_at)\r\n  GROUP BY 1\r\n)\r\nSELECT time, metric, cases\r\nFROM daily_category_cases\r\nUNION ALL\r\nSELECT time, metric, cases\r\nFROM daily_total_cases\r\nORDER BY time, metric;",
+          "refId": "A",
+          "sql": {
+            "columns": [
+              {
+                "alias": "\"time\"",
+                "name": "COUNT",
+                "parameters": [
+                  {
+                    "name": "*",
+                    "type": "functionParameter"
+                  }
+                ],
+                "type": "function"
+              }
+            ],
+            "groupBy": [
+              {
+                "property": {
+                  "name": "id",
+                  "type": "string"
+                },
+                "type": "groupBy"
+              }
+            ],
+            "limit": 50
+          },
+          "table": "report_cases"
+        }
+      ],
+      "title": "Số lượng tin báo",
+      "transparent": true,
+      "type": "timeseries"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "crime-report-pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "displayName": "Số vụ việc báo cáo",
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 2,
+        "w": 5,
+        "x": 15,
+        "y": 8
+      },
+      "id": 3,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "last"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT COUNT(*)::double precision AS value\r\nFROM report_cases rc\r\nWHERE rc.deleted_at IS NULL\r\n  AND (\r\n    '$provinceId' = '' OR '$provinceId' = 'all'\r\n    OR rc.province_code = '$provinceId'\r\n  )\r\n  AND (\r\n    '$wardId' = '' OR '$wardId' = 'all'\r\n    OR rc.ward_code = '$wardId'\r\n  )\r\n  AND $__timeFilter(rc.reported_at);",
+          "refId": "Số vụ việc báo cáo trong ngày",
+          "sql": {
+            "columns": [
+              {
+                "parameters": [],
+                "type": "function"
+              }
+            ],
+            "groupBy": [
+              {
+                "property": {
+                  "type": "string"
+                },
+                "type": "groupBy"
+              }
+            ],
+            "limit": 50
+          }
+        }
+      ],
+      "title": "",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "crime-report-pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "displayName": "Trung bình ngày",
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 30
+              },
+              {
+                "color": "red",
+                "value": 50
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 2,
+        "w": 4,
+        "x": 20,
+        "y": 8
+      },
+      "id": 6,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "text": {},
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH selected_range AS (\r\n  SELECT\r\n    GREATEST(\r\n      EXTRACT(EPOCH FROM ($__timeTo()::timestamptz - $__timeFrom()::timestamptz)) / 86400.0,\r\n      1\r\n    ) AS days\r\n)\r\nSELECT\r\n  ROUND(\r\n    COUNT(*)::numeric / sr.days,\r\n    2\r\n  )::double precision AS value\r\nFROM report_cases rc\r\nCROSS JOIN selected_range sr\r\nWHERE rc.deleted_at IS NULL\r\n  AND (\r\n    '$provinceId' = '' OR '$provinceId' = 'all'\r\n    OR rc.province_code = '$provinceId'\r\n  )\r\n  AND (\r\n    '$wardId' = '' OR '$wardId' = 'all'\r\n    OR rc.ward_code = '$wardId'\r\n  )\r\n  AND $__timeFilter(rc.reported_at)\r\nGROUP BY sr.days;",
+          "refId": "A",
+          "sql": {
+            "columns": [
+              {
+                "parameters": [],
+                "type": "function"
+              }
+            ],
+            "groupBy": [
+              {
+                "property": {
+                  "type": "string"
+                },
+                "type": "groupBy"
+              }
+            ],
+            "limit": 50
+          }
+        }
+      ],
+      "title": "",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "crime-report-pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "displayName": "Số vụ việc bắt đầu xử lý",
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 2,
+        "w": 5,
+        "x": 15,
+        "y": 10
+      },
+      "id": 4,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT\r\n  COUNT(DISTINCT csh.case_id)::double precision AS value\r\nFROM case_status_histories csh\r\nJOIN report_cases rc ON rc.id = csh.case_id\r\nWHERE rc.deleted_at IS NULL\r\n  AND (\r\n    '$provinceId' = '' OR '$provinceId' = 'all'\r\n    OR rc.province_code = '$provinceId'\r\n  )\r\n  AND (\r\n    '$wardId' = '' OR '$wardId' = 'all'\r\n    OR rc.ward_code = '$wardId'\r\n  )\r\n  AND csh.to_status = 'VERIFYING'\r\n  AND $__timeFilter(csh.changed_at);",
+          "refId": "A",
+          "sql": {
+            "columns": [
+              {
+                "parameters": [],
+                "type": "function"
+              }
+            ],
+            "groupBy": [
+              {
+                "property": {
+                  "type": "string"
+                },
+                "type": "groupBy"
+              }
+            ],
+            "limit": 50
+          }
+        }
+      ],
+      "title": "",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "crime-report-pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "displayName": "Trung bình ngày",
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "#EAB839",
+                "value": 30
+              },
+              {
+                "color": "red",
+                "value": 50
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 2,
+        "w": 4,
+        "x": 20,
+        "y": 10
+      },
+      "id": 7,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH selected_range AS (\r\n  SELECT\r\n    GREATEST(\r\n      EXTRACT(EPOCH FROM ($__timeTo()::timestamptz - $__timeFrom()::timestamptz)) / 86400.0,\r\n      1\r\n    ) AS days\r\n)\r\nSELECT\r\n  ROUND(\r\n    COUNT(DISTINCT csh.case_id)::numeric / sr.days,\r\n    2\r\n  )::double precision AS value\r\nFROM case_status_histories csh\r\nJOIN report_cases rc ON rc.id = csh.case_id\r\nCROSS JOIN selected_range sr\r\nWHERE rc.deleted_at IS NULL\r\n  AND (\r\n    '$provinceId' = '' OR '$provinceId' = 'all'\r\n    OR rc.province_code = '$provinceId'\r\n  )\r\n  AND (\r\n    '$wardId' = '' OR '$wardId' = 'all'\r\n    OR rc.ward_code = '$wardId'\r\n  )\r\n  AND csh.to_status = 'VERIFYING'\r\n  AND $__timeFilter(csh.changed_at)\r\nGROUP BY sr.days;",
+          "refId": "A",
+          "sql": {
+            "columns": [
+              {
+                "parameters": [],
+                "type": "function"
+              }
+            ],
+            "groupBy": [
+              {
+                "property": {
+                  "type": "string"
+                },
+                "type": "groupBy"
+              }
+            ],
+            "limit": 50
+          }
+        }
+      ],
+      "title": "",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "crime-report-pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "displayName": "Số vụ việc hoàn thành xử lý",
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 2,
+        "w": 5,
+        "x": 15,
+        "y": 12
+      },
+      "id": 5,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT\r\n  COUNT(DISTINCT csh.case_id)::double precision AS value\r\nFROM case_status_histories csh\r\nJOIN report_cases rc ON rc.id = csh.case_id\r\nWHERE rc.deleted_at IS NULL\r\n  AND (\r\n    '$provinceId' = '' OR '$provinceId' = 'all'\r\n    OR rc.province_code = '$provinceId'\r\n  )\r\n  AND (\r\n    '$wardId' = '' OR '$wardId' = 'all'\r\n    OR rc.ward_code = '$wardId'\r\n  )\r\n  AND csh.to_status = 'RESOLVED'\r\n  AND $__timeFilter(csh.changed_at);",
+          "refId": "A",
+          "sql": {
+            "columns": [
+              {
+                "parameters": [],
+                "type": "function"
+              }
+            ],
+            "groupBy": [
+              {
+                "property": {
+                  "type": "string"
+                },
+                "type": "groupBy"
+              }
+            ],
+            "limit": 50
+          }
+        }
+      ],
+      "title": "",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "crime-report-pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "displayName": "Trung bình ngày",
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "#EAB839",
+                "value": 30
+              },
+              {
+                "color": "red",
+                "value": 50
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 2,
+        "w": 4,
+        "x": 20,
+        "y": 12
+      },
+      "id": 8,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH selected_range AS (\r\n  SELECT\r\n    GREATEST(\r\n      EXTRACT(EPOCH FROM ($__timeTo()::timestamptz - $__timeFrom()::timestamptz)) / 86400.0,\r\n      1\r\n    ) AS days\r\n)\r\nSELECT\r\n  ROUND(\r\n    COUNT(DISTINCT csh.case_id)::numeric / sr.days,\r\n    2\r\n  )::double precision AS value\r\nFROM case_status_histories csh\r\nJOIN report_cases rc ON rc.id = csh.case_id\r\nCROSS JOIN selected_range sr\r\nWHERE rc.deleted_at IS NULL\r\n  AND (\r\n    '$provinceId' = '' OR '$provinceId' = 'all'\r\n    OR rc.province_code = '$provinceId'\r\n  )\r\n  AND (\r\n    '$wardId' = '' OR '$wardId' = 'all'\r\n    OR rc.ward_code = '$wardId'\r\n  )\r\n  AND csh.to_status = 'RESOLVED'\r\n  AND $__timeFilter(csh.changed_at)\r\nGROUP BY sr.days;",
+          "refId": "A",
+          "sql": {
+            "columns": [
+              {
+                "parameters": [],
+                "type": "function"
+              }
+            ],
+            "groupBy": [
+              {
+                "property": {
+                  "type": "string"
+                },
+                "type": "groupBy"
+              }
+            ],
+            "limit": 50
+          }
+        }
+      ],
+      "title": "",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "crime-report-pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "fieldMinMax": false,
+          "mappings": [],
+          "min": 50,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "#EAB839",
+                "value": 50
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 5,
+        "x": 0,
+        "y": 14
+      },
+      "id": 9,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT\r\n  COUNT(*)::double precision AS value\r\nFROM report_cases rc\r\nWHERE rc.deleted_at IS NULL\r\n  AND (\r\n    '$provinceId' = '' OR '$provinceId' = 'all'\r\n    OR rc.province_code = '$provinceId'\r\n  )\r\n  AND (\r\n    '$wardId' = '' OR '$wardId' = 'all'\r\n    OR rc.ward_code = '$wardId'\r\n  )\r\n  AND rc.status NOT IN ('RESOLVED', 'SPAM')\r\n  AND rc.urgency_level IN ('CRITICAL', 'HIGH');",
+          "refId": "A",
+          "sql": {
+            "columns": [
+              {
+                "parameters": [],
+                "type": "function"
+              }
+            ],
+            "groupBy": [
+              {
+                "property": {
+                  "type": "string"
+                },
+                "type": "groupBy"
+              }
+            ],
+            "limit": 50
+          }
+        }
+      ],
+      "title": "Số vụ khẩn cấp đang mở",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "crime-report-pg"
+      },
+      "description": "Số vụ mới chưa bắt đầu xử lý trong vòng 24h ",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "min": 50,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "#EAB839",
+                "value": 50
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 5,
+        "x": 5,
+        "y": 14
+      },
+      "id": 10,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT\r\n  COUNT(*)::double precision AS value\r\nFROM report_cases rc\r\nWHERE rc.deleted_at IS NULL\r\n  AND (\r\n    '$provinceId' = '' OR '$provinceId' = 'all'\r\n    OR rc.province_code = '$provinceId'\r\n  )\r\n  AND (\r\n    '$wardId' = '' OR '$wardId' = 'all'\r\n    OR rc.ward_code = '$wardId'\r\n  )\r\n  AND rc.status = 'NEW'\r\n  AND rc.reported_at < now() - interval '24 hours';",
+          "refId": "A",
+          "sql": {
+            "columns": [
+              {
+                "parameters": [],
+                "type": "function"
+              }
+            ],
+            "groupBy": [
+              {
+                "property": {
+                  "type": "string"
+                },
+                "type": "groupBy"
+              }
+            ],
+            "limit": 50
+          }
+        }
+      ],
+      "title": "Số vụ mới chưa bắt đầu xử lý ",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "crime-report-pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "lineWidth": 1,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "min": -2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Giai đoạn"
+            },
+            "properties": []
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Số case"
+            },
+            "properties": []
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Trung bình (phút)"
+            },
+            "properties": []
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Trung vị (phút)"
+            },
+            "properties": []
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Trung bình (giờ)"
+            },
+            "properties": []
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 14,
+        "x": 10,
+        "y": 14
+      },
+      "id": 16,
+      "options": {
+        "barRadius": 0,
+        "barWidth": 0.97,
+        "fullHighlight": false,
+        "groupWidth": 0.7,
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "orientation": "auto",
+        "showValue": "auto",
+        "stacking": "none",
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH milestones AS (\r\n  SELECT\r\n    rc.id AS case_id,\r\n    rc.reported_at,\r\n    MIN(csh.changed_at) FILTER (WHERE csh.to_status = 'VERIFYING') AS verifying_at,\r\n    MIN(csh.changed_at) FILTER (WHERE csh.to_status = 'TRANSFERRED_TO_INVESTIGATION') AS transferred_at,\r\n    MIN(csh.changed_at) FILTER (WHERE csh.to_status = 'RESOLVED') AS resolved_at\r\n  FROM report_cases rc\r\n  LEFT JOIN case_status_histories csh ON csh.case_id = rc.id\r\n  WHERE rc.deleted_at IS NULL\r\n  AND (\r\n    '$provinceId' = '' OR '$provinceId' = 'all'\r\n    OR rc.province_code = '$provinceId'\r\n  )\r\n  AND (\r\n    '$wardId' = '' OR '$wardId' = 'all'\r\n    OR rc.ward_code = '$wardId'\r\n  )\r\n  GROUP BY rc.id, rc.reported_at\r\n),\r\ntransition_durations AS (\r\n  SELECT 'Mới -> Đang xác minh' AS transition_name, 1 AS sort_key,\r\n    verifying_at AS completed_at,\r\n    EXTRACT(EPOCH FROM (verifying_at - reported_at)) / 3600.0 AS duration_hours\r\n  FROM milestones\r\n  WHERE verifying_at IS NOT NULL AND verifying_at >= reported_at\r\n  UNION ALL\r\n  SELECT 'Đang xác minh -> Đang điều tra', 2, transferred_at,\r\n    EXTRACT(EPOCH FROM (transferred_at - verifying_at)) / 3600.0\r\n  FROM milestones\r\n  WHERE verifying_at IS NOT NULL AND transferred_at IS NOT NULL AND transferred_at >= verifying_at\r\n  UNION ALL\r\n  SELECT 'Đang xác minh -> Đã xử lý', 3, resolved_at,\r\n    EXTRACT(EPOCH FROM (resolved_at - verifying_at)) / 3600.0\r\n  FROM milestones\r\n  WHERE verifying_at IS NOT NULL AND resolved_at IS NOT NULL AND transferred_at IS NULL\r\n    AND resolved_at >= verifying_at\r\n  UNION ALL\r\n  SELECT 'Đang điều tra -> Đã xử lý', 4, resolved_at,\r\n    EXTRACT(EPOCH FROM (resolved_at - transferred_at)) / 3600.0\r\n  FROM milestones\r\n  WHERE transferred_at IS NOT NULL AND resolved_at IS NOT NULL AND resolved_at >= transferred_at\r\n),\r\nfiltered AS (\r\n  SELECT * FROM transition_durations WHERE $__timeFilter(completed_at)\r\n)\r\nSELECT\r\n  transition_name AS \"Giai đoạn\",\r\n  ROUND(AVG(duration_hours)::numeric, 2) AS \"Trung bình (giờ)\",\r\n  ROUND(percentile_cont(0.5) WITHIN GROUP (ORDER BY duration_hours)::numeric, 2) AS \"Trung vị (giờ)\"\r\nFROM filtered\r\nGROUP BY transition_name, sort_key\r\nORDER BY sort_key;",
+          "refId": "A",
+          "sql": {
+            "columns": [
+              {
+                "parameters": [],
+                "type": "function"
+              }
+            ],
+            "groupBy": [
+              {
+                "property": {
+                  "type": "string"
+                },
+                "type": "groupBy"
+              }
+            ],
+            "limit": 50
+          }
+        }
+      ],
+      "title": "Thời gian chuyển trạng thái",
+      "type": "barchart"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "crime-report-pg"
+      },
+      "description": "Kéo dài quá 48h",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "min": 20,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "#EAB839",
+                "value": 60
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 5,
+        "x": 0,
+        "y": 17
+      },
+      "id": 11,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH verifying_since AS (\r\n  SELECT\r\n    csh.case_id,\r\n    MAX(csh.changed_at) AS verifying_started_at\r\n  FROM case_status_histories csh\r\n  WHERE csh.to_status = 'VERIFYING'\r\n  GROUP BY csh.case_id\r\n)\r\nSELECT\r\n  COUNT(*)::double precision AS value\r\nFROM report_cases rc\r\nJOIN verifying_since vs ON vs.case_id = rc.id\r\nWHERE rc.deleted_at IS NULL\r\n  AND (\r\n    '$provinceId' = '' OR '$provinceId' = 'all'\r\n    OR rc.province_code = '$provinceId'\r\n  )\r\n  AND (\r\n    '$wardId' = '' OR '$wardId' = 'all'\r\n    OR rc.ward_code = '$wardId'\r\n  )\r\n  AND rc.status = 'VERIFYING'\r\n  AND vs.verifying_started_at < now() - interval '48 hours';",
+          "refId": "A",
+          "sql": {
+            "columns": [
+              {
+                "parameters": [],
+                "type": "function"
+              }
+            ],
+            "groupBy": [
+              {
+                "property": {
+                  "type": "string"
+                },
+                "type": "groupBy"
+              }
+            ],
+            "limit": 50
+          }
+        }
+      ],
+      "title": "Số vụ việc đang xác minh kéo dài",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "crime-report-pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 3,
+        "w": 5,
+        "x": 5,
+        "y": 17
+      },
+      "id": 13,
+      "options": {
+        "colorMode": "value",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "standard",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showPercentChange": false,
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT\r\n  COUNT(*)::double precision AS value\r\nFROM report_cases rc\r\nWHERE rc.deleted_at IS NULL\r\n  AND (\r\n    '$provinceId' = '' OR '$provinceId' = 'all'\r\n    OR rc.province_code = '$provinceId'\r\n  )\r\n  AND (\r\n    '$wardId' = '' OR '$wardId' = 'all'\r\n    OR rc.ward_code = '$wardId'\r\n  )\r\n  AND rc.status NOT IN ('RESOLVED', 'SPAM')\r\n  AND rc.primary_officer_id IS NULL;",
+          "refId": "A",
+          "sql": {
+            "columns": [
+              {
+                "parameters": [],
+                "type": "function"
+              }
+            ],
+            "groupBy": [
+              {
+                "property": {
+                  "type": "string"
+                },
+                "type": "groupBy"
+              }
+            ],
+            "limit": 50
+          }
+        }
+      ],
+      "title": "Vụ việc chưa phân công",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "crime-report-pg"
+      },
+      "description": "Đối với các vụ việc đang mở (đang xác minh, đang điều tra)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "lineWidth": 1,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 10,
+        "x": 0,
+        "y": 20
+      },
+      "id": 14,
+      "options": {
+        "barRadius": 0,
+        "barWidth": 0.97,
+        "fullHighlight": false,
+        "groupWidth": 0.7,
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "orientation": "auto",
+        "showValue": "auto",
+        "stacking": "none",
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT\r\n  CASE COALESCE(rc.urgency_level, 'UNKNOWN') \r\n    WHEN 'CRITICAL' THEN 'Khẩn cấp'\r\n    WHEN 'HIGH' THEN 'Cao' \r\n    WHEN 'MEDIUM' THEN 'Trung bình'\r\n    WHEN 'LOW' THEN 'Thấp' \r\n  END AS metric,\r\n  COUNT(*)::double precision AS value\r\nFROM report_cases rc\r\nWHERE rc.deleted_at IS NULL\r\n  AND (\r\n    '$provinceId' = '' OR '$provinceId' = 'all'\r\n    OR rc.province_code = '$provinceId'\r\n  )\r\n  AND (\r\n    '$wardId' = '' OR '$wardId' = 'all'\r\n    OR rc.ward_code = '$wardId'\r\n  )\r\n  AND rc.status NOT IN ('RESOLVED', 'SPAM')\r\nGROUP BY rc.urgency_level\r\nORDER BY\r\n  CASE rc.urgency_level\r\n    WHEN 'CRITICAL' THEN 1\r\n    WHEN 'HIGH' THEN 2\r\n    WHEN 'MEDIUM' THEN 3\r\n    WHEN 'LOW' THEN 4\r\n    ELSE 5\r\n  END;",
+          "refId": "A",
+          "sql": {
+            "columns": [
+              {
+                "parameters": [],
+                "type": "function"
+              }
+            ],
+            "groupBy": [
+              {
+                "property": {
+                  "type": "string"
+                },
+                "type": "groupBy"
+              }
+            ],
+            "limit": 50
+          }
+        }
+      ],
+      "title": "Phân phối mức khẩn cấp",
+      "type": "barchart"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "crime-report-pg"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "lineWidth": 1,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 14,
+        "x": 10,
+        "y": 22
+      },
+      "id": 17,
+      "options": {
+        "barRadius": 0,
+        "barWidth": 0.97,
+        "fullHighlight": false,
+        "groupWidth": 0.7,
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "orientation": "auto",
+        "showValue": "auto",
+        "stacking": "none",
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "WITH milestones AS (\r\n  SELECT\r\n    rc.id AS case_id,\r\n    rc.reported_at,\r\n    MIN(csh.changed_at) FILTER (WHERE csh.to_status = 'VERIFYING') AS verifying_at,\r\n    MIN(csh.changed_at) FILTER (WHERE csh.to_status = 'TRANSFERRED_TO_INVESTIGATION') AS transferred_at,\r\n    MIN(csh.changed_at) FILTER (WHERE csh.to_status = 'RESOLVED') AS resolved_at\r\n  FROM report_cases rc\r\n  LEFT JOIN case_status_histories csh ON csh.case_id = rc.id\r\n  WHERE rc.deleted_at IS NULL\r\n AND (\r\n    '$provinceId' = '' OR '$provinceId' = 'all'\r\n    OR rc.province_code = '$provinceId'\r\n  )\r\n  AND (\r\n    '$wardId' = '' OR '$wardId' = 'all'\r\n    OR rc.ward_code = '$wardId'\r\n  )\r\n  GROUP BY rc.id, rc.reported_at\r\n),\r\ntransition_durations AS (\r\n  SELECT 'Mới -> Đang xác minh' AS transition_name, 1 AS sort_key,\r\n    verifying_at AS completed_at,\r\n    EXTRACT(EPOCH FROM (verifying_at - reported_at)) / 3600.0 AS duration_hours\r\n  FROM milestones\r\n  WHERE verifying_at IS NOT NULL AND verifying_at >= reported_at\r\n  UNION ALL\r\n  SELECT 'Đang xác minh -> Đang điều tra', 2, transferred_at,\r\n    EXTRACT(EPOCH FROM (transferred_at - verifying_at)) / 3600.0\r\n  FROM milestones\r\n  WHERE verifying_at IS NOT NULL AND transferred_at IS NOT NULL AND transferred_at >= verifying_at\r\n  UNION ALL\r\n  SELECT 'Đang xác minh -> Đã xử lý', 3, resolved_at,\r\n    EXTRACT(EPOCH FROM (resolved_at - verifying_at)) / 3600.0\r\n  FROM milestones\r\n  WHERE verifying_at IS NOT NULL AND resolved_at IS NOT NULL AND transferred_at IS NULL\r\n    AND resolved_at >= verifying_at\r\n  UNION ALL\r\n  SELECT 'Đang điều tra -> Đã xử lý', 4, resolved_at,\r\n    EXTRACT(EPOCH FROM (resolved_at - transferred_at)) / 3600.0\r\n  FROM milestones\r\n  WHERE transferred_at IS NOT NULL AND resolved_at IS NOT NULL AND resolved_at >= transferred_at\r\n),\r\nfiltered AS (\r\n  SELECT * FROM transition_durations WHERE $__timeFilter(completed_at)\r\n)\r\nSELECT\r\n  transition_name AS \"Giai đoạn\",\r\n  COUNT(*)::bigint AS \"Số case\"\r\nFROM filtered\r\nGROUP BY transition_name, sort_key\r\nORDER BY sort_key;",
+          "refId": "A",
+          "sql": {
+            "columns": [
+              {
+                "parameters": [],
+                "type": "function"
+              }
+            ],
+            "groupBy": [
+              {
+                "property": {
+                  "type": "string"
+                },
+                "type": "groupBy"
+              }
+            ],
+            "limit": 50
+          }
+        }
+      ],
+      "title": "Số vụ việc được chuyển trạng thái",
+      "type": "barchart"
+    },
+    {
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "crime-report-pg"
+      },
+      "description": "Đối với các vụ việc đang mở (đang xác minh, đang điều tra)",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisBorderShow": false,
+            "axisCenteredZero": false,
+            "axisColorMode": "text",
+            "axisLabel": "",
+            "axisPlacement": "auto",
+            "fillOpacity": 80,
+            "gradientMode": "none",
+            "hideFrom": {
+              "legend": false,
+              "tooltip": false,
+              "viz": false
+            },
+            "lineWidth": 1,
+            "scaleDistribution": {
+              "type": "linear"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 6,
+        "w": 10,
+        "x": 0,
+        "y": 26
+      },
+      "id": 15,
+      "options": {
+        "barRadius": 0,
+        "barWidth": 0.97,
+        "fullHighlight": false,
+        "groupWidth": 0.7,
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "orientation": "auto",
+        "showValue": "auto",
+        "stacking": "none",
+        "tooltip": {
+          "mode": "single",
+          "sort": "none"
+        },
+        "xTickLabelRotation": 0,
+        "xTickLabelSpacing": 0
+      },
+      "pluginVersion": "11.4.0",
+      "targets": [
+        {
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT\r\n  CASE COALESCE(cc.code, 'UNKNOWN')\r\n    WHEN 'SOCIAL_ORDER' THEN 'Trật tự xã hội'\r\n    WHEN 'DRUGS' THEN 'Ma túy'\r\n    WHEN 'ECONOMIC' THEN 'Kinh tế'\r\n    WHEN 'CYBER' THEN 'An ninh mạng'\r\n    ELSE 'Không xác định'\r\n  END AS metric,\r\n  COUNT(*)::double precision AS value\r\nFROM report_cases rc\r\nLEFT JOIN crime_categories cc\r\n  ON cc.id = rc.category_id\r\n  AND cc.deleted_at IS NULL\r\nWHERE rc.deleted_at IS NULL\r\n  AND (\r\n    '$provinceId' = '' OR '$provinceId' = 'all'\r\n    OR rc.province_code = '$provinceId'\r\n  )\r\n  AND (\r\n    '$wardId' = '' OR '$wardId' = 'all'\r\n    OR rc.ward_code = '$wardId'\r\n  )\r\n  AND rc.status NOT IN ('RESOLVED', 'SPAM')\r\nGROUP BY 1\r\nORDER BY value DESC;",
+          "refId": "A",
+          "sql": {
+            "columns": [
+              {
+                "parameters": [],
+                "type": "function"
+              }
+            ],
+            "groupBy": [
+              {
+                "property": {
+                  "type": "string"
+                },
+                "type": "groupBy"
+              }
+            ],
+            "limit": 50
+          }
+        }
+      ],
+      "title": "Phân phối theo tính chất",
+      "type": "barchart"
     }
   ],
-  "time": { "from": "now-30d", "to": "now" }
+  "preload": false,
+  "schemaVersion": 40,
+  "tags": [],
+  "templating": {
+    "list": [
+      {
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "description": "Mã tỉnh của query",
+        "hide": 2,
+        "name": "provinceId",
+        "options": [],
+        "query": "",
+        "refresh": 1,
+        "regex": "",
+        "type": "query"
+      },
+      {
+        "current": {
+          "text": "",
+          "value": ""
+        },
+        "description": "Mã phường của query",
+        "hide": 2,
+        "name": "wardId",
+        "options": [],
+        "query": "",
+        "refresh": 1,
+        "regex": "",
+        "type": "query"
+      }
+    ]
+  },
+  "time": {
+    "from": "now-12h",
+    "to": "now"
+  },
+  "timepicker": {},
+  "timezone": "browser",
+  "title": "Crime report number",
+  "uid": "ffqt9q8wsc1s0c",
+  "version": 2,
+  "weekStart": ""
 }

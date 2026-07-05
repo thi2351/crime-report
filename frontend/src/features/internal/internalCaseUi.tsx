@@ -1,4 +1,5 @@
 import type { InternalCaseStatus, RoutingType } from '@/features/internal/api/internalCaseApi';
+import { AppStatusBadge } from '@/shared/components/app';
 
 const ASSIGNMENT_LABEL_SELF = 'Bạn';
 const ASSIGNMENT_LABEL_UNKNOWN_OFFICER = 'Cán bộ không xác định';
@@ -92,14 +93,7 @@ export function urgencyDotColor(level: string | null | undefined): string {
 }
 
 export function TintedStatusBadge({ badge }: { badge: TintedBadge }) {
-  return (
-    <span
-      className="inline-flex h-[17px] items-center rounded px-1.5 text-[10.5px] font-semibold whitespace-nowrap"
-      style={{ color: badge.color, backgroundColor: badge.bg }}
-    >
-      {badge.label}
-    </span>
-  );
+  return <AppStatusBadge label={badge.label} color={badge.color} backgroundColor={badge.bg} />;
 }
 
 export function urgencyLabel(level: string | null | undefined): string {

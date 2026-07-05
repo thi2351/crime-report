@@ -102,14 +102,7 @@ export default function App() {
             </RequirePermission>
           }
         />
-        <Route
-          path="/internal/schedule"
-          element={
-            <RequirePermission permission="unit_shift:modify">
-              <DutyShiftSchedulePage />
-            </RequirePermission>
-          }
-        />
+        <Route path="/internal/schedule" element={<DutyShiftSchedulePage />} />
       </Route>
 
       <Route

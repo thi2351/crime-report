@@ -57,12 +57,16 @@ public class DashboardController {
 				.build();
 	}
 
+	private static final String EMBED_VIEW_PARAMS =
+			"&kiosk&theme=light&_dash.hideVariables=true";
+
 	private GrafanaEmbedConfigResponse toEmbedConfig(ResolvedScope scope) {
 		String base = grafanaProperties.publicProxyBasePath();
 		String uid = grafanaProperties.dashboardUid();
 		String slug = grafanaProperties.dashboardSlug();
 		String iframePath = base + "/d/" + uid + "/" + slug
 				+ "?orgId=1"
+				+ EMBED_VIEW_PARAMS
 				+ "&var-provinceId=" + scope.provinceIdForGrafana()
 				+ "&var-wardId=" + scope.wardIdForGrafana();
 		return new GrafanaEmbedConfigResponse(

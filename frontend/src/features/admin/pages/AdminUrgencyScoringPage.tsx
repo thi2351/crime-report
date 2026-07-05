@@ -6,17 +6,13 @@ import {
   type UrgencyScoringConfig,
 } from '@/features/admin/api/adminUrgencyScoringApi';
 import { ApiError } from '@/shared/api/types';
-import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+  AppAlert,
+  AppButton,
+  AppPageHeader,
+  AppSectionCard,
+  AppTextField,
+} from '@/shared/components/app';
 
 type FormState = UrgencyScoringConfig;
 
@@ -81,113 +77,77 @@ export function AdminUrgencyScoringPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 px-4 py-8">
-      <div>
-        <h1 className="text-2xl font-semibold text-primary">
-          Cấu hình chấm điểm nguy cấp
-        </h1>
-        <p className="mt-1 text-muted-foreground">
-          Ngưỡng xếp hạng mức độ khẩn cấp. Trọng số tiêu chí được quản lý tại{' '}
-          <a href="/admin/urgency-criteria" className="text-primary underline">
-            Tiêu chí nguy cấp
-          </a>
-          .
-        </p>
-      </div>
+    <div className="mx-auto max-w-4xl space-y-6 px-4 py-8">
+      <AppPageHeader
+        title="Cấu hình chấm điểm nguy cấp"
+        subtitle="Ngưỡng xếp hạng mức độ khẩn cấp. Trọng số tiêu chí được quản lý tại Tiêu chí nguy cấp."
+      />
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-xl">Ngưỡng mức độ</CardTitle>
-          <CardDescription>
-            Điểm cuối = điểm nền danh mục + các tiêu chí được chọn. Mức độ được
-            xác định theo ngưỡng bên dưới.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          {loading && (
-            <p className="text-muted-foreground">Đang tải cấu hình…</p>
-          )}
+      <AppSectionCard
+        title="Ngưỡng mức độ"
+        description="Điểm cuối = điểm nền danh mục + các tiêu chí được chọn. Mức độ được xác định theo ngưỡng bên dưới."
+      >
+        {loading ? <p className="text-muted-foreground">Đang tải cấu hình…</p> : null}
 
-          {!loading && loadError && (
-            <div className="space-y-3">
-              <Alert variant="destructive">
-                <AlertDescription>{loadError}</AlertDescription>
-              </Alert>
-              <Button variant="outline" onClick={() => void loadConfig()}>
-                Thử lại
-              </Button>
+        {!loading && loadError ? (
+          <div className="space-y-3">
+            <AppAlert severity="error">{loadError}</AppAlert>
+            <AppButton variant="outlined" onClick={() => void loadConfig()}>
+              Thử lại
+            </AppButton>
+          </div>
+        ) : null}
+
+        {!loading && !loadError ? (
+          <form className="space-y-6" onSubmit={handleSubmit}>
+            {saveError ? <AppAlert severity="error">{saveError}</AppAlert> : null}
+            {saveSuccess ? <AppAlert severity="success">Đã lưu cấu hình.</AppAlert> : null}
+
+            <div className="grid gap-4 sm:grid-cols-3">
+              <AppTextField
+                id="thresholdCritical"
+                label="CRITICAL"
+                type="number"
+                slotProps={{ htmlInput: { min: 0, max: 100 } }}
+                value={form.thresholdCritical}
+                onChange={(event) =>
+                  updateField('thresholdCritical', Number(event.target.value))
+                }
+                required
+              />
+              <AppTextField
+                id="thresholdHigh"
+                label="HIGH"
+                type="number"
+                slotProps={{ htmlInput: { min: 0, max: 100 } }}
+                value={form.thresholdHigh}
+                onChange={(event) =>
+                  updateField('thresholdHigh', Number(event.target.value))
+                }
+                required
+              />
+              <AppTextField
+                id="thresholdMedium"
+                label="MEDIUM"
+                type="number"
+                slotProps={{ htmlInput: { min: 0, max: 100 } }}
+                value={form.thresholdMedium}
+                onChange={(event) =>
+                  updateField('thresholdMedium', Number(event.target.value))
+                }
+                required
+              />
             </div>
-          )}
+            <p className="text-xs text-muted-foreground">
+              LOW: từ 0 điểm. Ngưỡng phải giảm dần: CRITICAL &gt; HIGH &gt; MEDIUM.
+            </p>
 
-          {!loading && !loadError && (
-            <form className="space-y-6" onSubmit={handleSubmit}>
-              {saveError && (
-                <Alert variant="destructive">
-                  <AlertDescription>{saveError}</AlertDescription>
-                </Alert>
-              )}
-              {saveSuccess && (
-                <Alert>
-                  <AlertDescription>Đã lưu cấu hình.</AlertDescription>
-                </Alert>
-              )}
-
-              <div className="grid gap-4 sm:grid-cols-3">
-                <div className="space-y-2">
-                  <Label htmlFor="thresholdCritical">CRITICAL</Label>
-                  <Input
-                    id="thresholdCritical"
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={form.thresholdCritical}
-                    onChange={(e) =>
-                      updateField('thresholdCritical', Number(e.target.value))
-                    }
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="thresholdHigh">HIGH</Label>
-                  <Input
-                    id="thresholdHigh"
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={form.thresholdHigh}
-                    onChange={(e) =>
-                      updateField('thresholdHigh', Number(e.target.value))
-                    }
-                    required
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="thresholdMedium">MEDIUM</Label>
-                  <Input
-                    id="thresholdMedium"
-                    type="number"
-                    min={0}
-                    max={100}
-                    value={form.thresholdMedium}
-                    onChange={(e) =>
-                      updateField('thresholdMedium', Number(e.target.value))
-                    }
-                    required
-                  />
-                </div>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                LOW: từ 0 điểm. Ngưỡng phải giảm dần: CRITICAL &gt; HIGH &gt;
-                MEDIUM.
-              </p>
-
-              <Button type="submit" disabled={submitting}>
-                {submitting ? 'Đang lưu…' : 'Lưu cấu hình'}
-              </Button>
-            </form>
-          )}
-        </CardContent>
-      </Card>
+            <AppButton type="submit" loading={submitting}>
+              Lưu cấu hình
+            </AppButton>
+          </form>
+        ) : null}
+      </AppSectionCard>
     </div>
   );
 }

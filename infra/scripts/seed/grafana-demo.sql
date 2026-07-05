@@ -527,6 +527,16 @@ BEGIN
                 v_shift_starts := v_month_start + make_interval(hours => v_slot * 8 + 6);
                 v_shift_ends := v_month_end;
 
+                IF EXISTS (
+                    SELECT 1
+                    FROM duty_shifts existing
+                    WHERE existing.user_id = v_officer
+                      AND existing.starts_at < v_shift_ends
+                      AND existing.ends_at > v_shift_starts
+                ) THEN
+                    CONTINUE;
+                END IF;
+
                 INSERT INTO duty_shifts (
                     id, user_id, unit_id, role_on_duty, province_code, ward_code,
                     starts_at, ends_at, created_at
@@ -873,6 +883,16 @@ BEGIN
             v_officer := v_investigators[v_ward_idx];
         END IF;
 
+        IF EXISTS (
+            SELECT 1
+            FROM duty_shifts existing
+            WHERE existing.user_id = v_officer
+              AND existing.starts_at < v_shift_ends
+              AND existing.ends_at > v_shift_starts
+        ) THEN
+            CONTINUE;
+        END IF;
+
         INSERT INTO duty_shifts (
             id, user_id, unit_id, role_on_duty, province_code, ward_code,
             starts_at, ends_at, created_at
@@ -996,7 +1016,11 @@ BEGIN
     END LOOP;
 
     metric := 'duty_shifts_inserted';
-    value := v_shift_counter;
+    value := (
+        SELECT COUNT(*)
+        FROM duty_shifts
+        WHERE id >= v_shift_prefix
+    );
     RETURN NEXT;
 
     metric := 'report_cases_inserted';
