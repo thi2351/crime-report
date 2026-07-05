@@ -85,14 +85,22 @@ export function AppSelect({
   ...props
 }: AppSelectProps) {
   const labelId = props.id ? `${props.id}-label` : undefined;
+  // With displayEmpty the box always renders content (placeholder or the
+  // selected label), so the label must stay shrunk or it overlaps that text.
+  const shrinkLabel = displayEmpty ? true : undefined;
 
   return (
     <FormControl fullWidth={fullWidth} error={Boolean(errorText)} size={size}>
-      {label ? <InputLabel id={labelId}>{label}</InputLabel> : null}
+      {label ? (
+        <InputLabel id={labelId} shrink={shrinkLabel}>
+          {label}
+        </InputLabel>
+      ) : null}
       <Select
         labelId={labelId}
         value={value}
         label={label}
+        notched={shrinkLabel}
         displayEmpty={displayEmpty}
         onChange={(event) => onChange(event.target.value)}
         renderValue={(selected) => {

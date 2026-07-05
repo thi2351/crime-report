@@ -179,11 +179,12 @@ export function DispatchRosterPage() {
   const [deleteTarget, setDeleteTarget] = useState<DutyShift | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  // Load provinces if cascading selectors are shown
+  // Load provinces if cascading selectors are shown (ward selector also needs
+  // the province list to resolve the auto-set province code to its numeric id)
   useEffect(() => {
-    if (!showProvinceSelector) return;
+    if (!showProvinceSelector && !showWardSelector) return;
     listProvinces().then(setProvinces).catch(() => {});
-  }, [showProvinceSelector]);
+  }, [showProvinceSelector, showWardSelector]);
 
   // Auto-set province for province-scope users so wards can load
   useEffect(() => {
@@ -424,7 +425,7 @@ export function DispatchRosterPage() {
       />
 
       {canManage && (
-        <div className="mb-4 flex flex-wrap items-end gap-3">
+        <div className="mt-4 mb-4 flex flex-wrap items-end gap-3">
           {showProvinceSelector && (
             <div className="min-w-[200px] max-w-xs">
               <AppSelect
@@ -549,29 +550,38 @@ export function DispatchRosterPage() {
               </>
             }
           >
-            <div className="space-y-3">
+            <div className="space-y-4">
               {!editingShift && (
                 <>
-                  <AppSelect
-                    label={COPY.officerLabel}
-                    value={form.userId}
-                    onChange={(value) =>
-                      setForm((f) => ({ ...f, userId: value, manualUserId: '' }))
-                    }
-                    placeholder={COPY.officerPlaceholder}
-                    options={officerOptions.map((officer) => ({
-                      value: officer.userId,
-                      label: officer.displayName,
-                    }))}
-                  />
-                  <AppTextField
-                    placeholder={COPY.officerUuidHint}
-                    value={form.manualUserId}
-                    onChange={(e) =>
-                      setForm((f) => ({ ...f, manualUserId: e.target.value, userId: '' }))
-                    }
-                    disabled={submitting}
-                  />
+                  <div className="space-y-2">
+                    <AppSelect
+                      label={COPY.officerLabel}
+                      value={form.userId}
+                      onChange={(value) =>
+                        setForm((f) => ({ ...f, userId: value, manualUserId: '' }))
+                      }
+                      placeholder={COPY.officerPlaceholder}
+                      options={officerOptions.map((officer) => ({
+                        value: officer.userId,
+                        label: officer.displayName,
+                      }))}
+                    />
+                    <div className="flex items-center gap-2">
+                      <span className="h-px flex-1 bg-border" />
+                      <span className="text-[11px] font-medium uppercase text-muted-foreground">
+                        Hoặc
+                      </span>
+                      <span className="h-px flex-1 bg-border" />
+                    </div>
+                    <AppTextField
+                      placeholder={COPY.officerUuidHint}
+                      value={form.manualUserId}
+                      onChange={(e) =>
+                        setForm((f) => ({ ...f, manualUserId: e.target.value, userId: '' }))
+                      }
+                      disabled={submitting}
+                    />
+                  </div>
                   <AppSelect
                     label={COPY.roleLabel}
                     value={form.roleOnDuty}
@@ -592,24 +602,30 @@ export function DispatchRosterPage() {
                 </>
               )}
 
-              <AppTextField
-                id="shift-start"
-                type="datetime-local"
-                label={COPY.startLabel}
-                value={form.startsAt}
-                onChange={(e) => setForm((f) => ({ ...f, startsAt: e.target.value }))}
-                disabled={submitting}
-                slotProps={{ inputLabel: { shrink: true } }}
-              />
-              <AppTextField
-                id="shift-end"
-                type="datetime-local"
-                label={COPY.endLabel}
-                value={form.endsAt}
-                onChange={(e) => setForm((f) => ({ ...f, endsAt: e.target.value }))}
-                disabled={submitting}
-                slotProps={{ inputLabel: { shrink: true } }}
-              />
+              <div className="flex flex-col gap-4 sm:flex-row sm:gap-3">
+                <div className="flex-1">
+                  <AppTextField
+                    id="shift-start"
+                    type="datetime-local"
+                    label={COPY.startLabel}
+                    value={form.startsAt}
+                    onChange={(e) => setForm((f) => ({ ...f, startsAt: e.target.value }))}
+                    disabled={submitting}
+                    slotProps={{ inputLabel: { shrink: true } }}
+                  />
+                </div>
+                <div className="flex-1">
+                  <AppTextField
+                    id="shift-end"
+                    type="datetime-local"
+                    label={COPY.endLabel}
+                    value={form.endsAt}
+                    onChange={(e) => setForm((f) => ({ ...f, endsAt: e.target.value }))}
+                    disabled={submitting}
+                    slotProps={{ inputLabel: { shrink: true } }}
+                  />
+                </div>
+              </div>
 
               {formError ? <AppAlert severity="error">{formError}</AppAlert> : null}
             </div>
