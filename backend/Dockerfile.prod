@@ -1,23 +1,20 @@
-# Production backend image — AWS S3 evidence storage.
-# Build: docker build -f Dockerfile.prod -t crime-report-backend:prod .
-#
-# Required at runtime (do not bake secrets into the image):
-#   SPRING_DATASOURCE_URL, SPRING_DATASOURCE_USERNAME, SPRING_DATASOURCE_PASSWORD
-#   SPRING_DATA_REDIS_HOST
-#   APP_EVIDENCE_STORAGE_S3_REGION, APP_EVIDENCE_STORAGE_S3_BUCKET
-#   JWT_SECRET, ANONYMITY_DEK
-# AWS credentials via IAM role or AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY
-
 FROM eclipse-temurin:17-jdk-alpine AS build
+
 WORKDIR /app
+
 COPY mvnw pom.xml ./
 COPY .mvn .mvn
+
+RUN sed -i 's/\r$//' mvnw && chmod +x mvnw
 RUN ./mvnw dependency:go-offline -B
+
 COPY src ./src
 RUN ./mvnw package -DskipTests -B
 
 FROM eclipse-temurin:17-jre-alpine
+
 WORKDIR /app
+
 COPY --from=build /app/target/*.jar app.jar
 
 ENV SPRING_PROFILES_ACTIVE=prod \
@@ -29,4 +26,5 @@ RUN addgroup -S app && adduser -S app -G app \
 USER app
 
 EXPOSE 8080
+
 ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-jar", "app.jar"]
