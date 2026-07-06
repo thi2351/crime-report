@@ -116,6 +116,28 @@ public class CaseEventJdbcRepository {
 				caseId);
 	}
 
+	public List<CaseEvent> findUnpublished(int limit) {
+		return jdbc.query(
+				"""
+				SELECT id, case_id, event_type, actor_kind, actor_user_id, actor_unit_id, actor_role,
+				       actor_label, source, severity, summary, payload, previous_state, new_state,
+				       visibility, is_visible_to_case_team, created_at
+				FROM case_events
+				WHERE published_at IS NULL
+				ORDER BY created_at ASC, id ASC
+				LIMIT ?
+				""",
+				ROW_MAPPER,
+				limit);
+	}
+
+	public void markPublished(UUID id, Instant publishedAt) {
+		jdbc.update(
+				"UPDATE case_events SET published_at = ? WHERE id = ?",
+				Timestamp.from(publishedAt),
+				id);
+	}
+
 	private static Instant toInstant(Timestamp timestamp) {
 		return timestamp == null ? null : timestamp.toInstant();
 	}

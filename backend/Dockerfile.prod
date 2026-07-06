@@ -15,16 +15,25 @@ FROM eclipse-temurin:17-jre-alpine
 
 WORKDIR /app
 
-COPY --from=build /app/target/*.jar app.jar
+RUN apk add --no-cache dumb-init wget \
+    && addgroup -S app \
+    && adduser -S app -G app -h /app \
+    && mkdir -p /tmp \
+    && chown -R app:app /app /tmp
+
+COPY --from=build --chown=app:app /app/target/*.jar /app/app.jar
 
 ENV SPRING_PROFILES_ACTIVE=prod \
-    APP_EVIDENCE_STORAGE_MODE=s3
-
-RUN addgroup -S app && adduser -S app -G app \
-    && chown -R app:app /app
+    APP_EVIDENCE_STORAGE_MODE=s3 \
+    SERVER_PORT=8080 \
+    JAVA_OPTS="" \
+    JAVA_TOOL_OPTIONS="-XX:+UseContainerSupport -Djava.io.tmpdir=/tmp -Djava.security.egd=file:/dev/./urandom"
 
 USER app
 
 EXPOSE 8080
 
-ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-jar", "app.jar"]
+HEALTHCHECK --interval=30s --timeout=5s --start-period=45s --retries=5 \
+    CMD wget -qO- "http://127.0.0.1:${SERVER_PORT}/actuator/health" > /dev/null || exit 1
+
+ENTRYPOINT ["dumb-init", "--", "sh", "-c", "exec java $JAVA_OPTS -jar /app/app.jar --server.port=${SERVER_PORT}"]

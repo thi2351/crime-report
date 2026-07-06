@@ -1,6 +1,16 @@
 import { useEffect, useMemo, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
-import { FileText, Gauge, LayoutGrid, ListChecks, LogOut, Menu, Users, X } from 'lucide-react';
+import {
+  FileText,
+  Gauge,
+  LayoutDashboard,
+  LayoutGrid,
+  ListChecks,
+  LogOut,
+  Menu,
+  Users,
+  X,
+} from 'lucide-react';
 import {
   AppBar,
   Box,
@@ -205,6 +215,18 @@ export function InternalSidebar({
             ? undefined
             : COPY.operationsHeader,
         },
+        {
+          to: '/internal/dashboard',
+          label: COPY.dashboard,
+          icon: <LayoutDashboard size={14} />,
+          show:
+            (user?.roles?.includes('ADMIN') ?? false) ||
+            (user?.roles?.includes('COMMANDER') ?? false),
+          sectionLabel:
+            adminPermissions.includes('report_case:read') || adminPermissions.includes('unit_shift:read')
+              ? undefined
+              : COPY.operationsHeader,
+        },
       ] satisfies NavigationItem[];
     }
 
@@ -226,7 +248,7 @@ export function InternalSidebar({
       {
         to: '/internal/dashboard',
         label: COPY.dashboard,
-        icon: <LayoutGrid size={14} />,
+        icon: <LayoutDashboard size={14} />,
         show: role === 'commander' || permissions.includes('report_case:read'),
       },
     ] satisfies NavigationItem[];

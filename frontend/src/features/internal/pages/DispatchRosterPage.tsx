@@ -26,6 +26,7 @@ import { DutyShiftLiveDashboard } from '@/features/internal/components/DutyShift
 import { DutyShiftWeekCalendar } from '@/features/internal/components/DutyShiftWeekCalendar';
 import { useMyDutyShift } from '@/features/internal/hooks/useMyDutyShift';
 import { useUnitDutyShifts } from '@/features/internal/hooks/useUnitDutyShifts';
+import { useLiveNotifications } from '@/features/internal/hooks/useLiveNotifications';
 import {
   dutyShiftErrorMessage,
   dutyShiftRoleLabel,
@@ -265,6 +266,12 @@ export function DispatchRosterPage() {
   useEffect(() => {
     void loadDispatchMatrix();
   }, [loadDispatchMatrix]);
+
+  // Live push (Story 21.4b): reflects the same event stream as the officer queue so the
+  // dashboard doesn't rely on a manual refetch after mutations to notice unrelated changes.
+  useLiveNotifications(() => {
+    void loadDispatchMatrix();
+  });
 
   useEffect(() => {
     if (!unitId || !canManage) {

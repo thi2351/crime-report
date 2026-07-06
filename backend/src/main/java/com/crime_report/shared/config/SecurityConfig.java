@@ -13,6 +13,7 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
 import com.crime_report.modules.dashboard.security.GrafanaProxyCookieAuthenticationFilter;
+import com.crime_report.modules.reportCase.security.SseTokenQueryParamFilter;
 
 @Configuration
 @EnableWebSecurity
@@ -21,12 +22,15 @@ public class SecurityConfig {
 
 	private final JwtAuthenticationConverter jwtAuthenticationConverter;
 	private final GrafanaProxyCookieAuthenticationFilter grafanaProxyCookieAuthenticationFilter;
+	private final SseTokenQueryParamFilter sseTokenQueryParamFilter;
 
 	public SecurityConfig(
 			JwtAuthenticationConverter jwtAuthenticationConverter,
-			GrafanaProxyCookieAuthenticationFilter grafanaProxyCookieAuthenticationFilter) {
+			GrafanaProxyCookieAuthenticationFilter grafanaProxyCookieAuthenticationFilter,
+			SseTokenQueryParamFilter sseTokenQueryParamFilter) {
 		this.jwtAuthenticationConverter = jwtAuthenticationConverter;
 		this.grafanaProxyCookieAuthenticationFilter = grafanaProxyCookieAuthenticationFilter;
+		this.sseTokenQueryParamFilter = sseTokenQueryParamFilter;
 	}
 
 	@Bean
@@ -47,6 +51,7 @@ public class SecurityConfig {
 								"DUTY_OFFICER", "INVESTIGATOR", "DISPATCHER", "COMMANDER", "ADMIN")
 						.anyRequest().denyAll())
 				.addFilterBefore(grafanaProxyCookieAuthenticationFilter, BearerTokenAuthenticationFilter.class)
+				.addFilterBefore(sseTokenQueryParamFilter, BearerTokenAuthenticationFilter.class)
 				.oauth2ResourceServer(oauth2 -> oauth2
 						.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)))
 				.exceptionHandling(ex -> ex

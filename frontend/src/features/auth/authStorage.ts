@@ -3,6 +3,14 @@ import type { UserProfile } from '@/shared/api/types';
 const ACCESS_TOKEN_KEY = 'accessToken';
 const REFRESH_TOKEN_KEY = 'refreshToken';
 const USER_KEY = 'user';
+export const AUTH_SESSION_CHANGED_EVENT = 'auth-session-changed';
+
+function emitSessionChanged(): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  window.dispatchEvent(new Event(AUTH_SESSION_CHANGED_EVENT));
+}
 
 export function getAccessToken(): string | null {
   return sessionStorage.getItem(ACCESS_TOKEN_KEY);
@@ -36,12 +44,14 @@ export function saveSession(
     sessionStorage.removeItem(REFRESH_TOKEN_KEY);
   }
   sessionStorage.setItem(USER_KEY, JSON.stringify(user));
+  emitSessionChanged();
 }
 
 export function clearSession(): void {
   sessionStorage.removeItem(ACCESS_TOKEN_KEY);
   sessionStorage.removeItem(REFRESH_TOKEN_KEY);
   sessionStorage.removeItem(USER_KEY);
+  emitSessionChanged();
 }
 
 export { resolvePostLoginRoute, resolveLoginDestination } from '@/features/auth/userRouting';

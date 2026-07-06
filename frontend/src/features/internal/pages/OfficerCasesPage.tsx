@@ -19,6 +19,7 @@ import { canResolveRouting } from '@/features/internal/internalCaseAccess';
 import { DutyShiftChip } from '@/features/internal/components/DutyShiftChip';
 import { useMyDutyShift } from '@/features/internal/hooks/useMyDutyShift';
 import { usePendingRoutingRequests } from '@/features/internal/hooks/usePendingRoutingRequests';
+import { useLiveNotifications } from '@/features/internal/hooks/useLiveNotifications';
 import { listPublicCategories, type PublicCategory } from '@/features/report-case/api/reportCaseApi';
 import { listProvinces, listWards, type ProvinceItem, type WardItem } from '@/features/report-case/api/locationApi';
 import { getStoredUser } from '@/features/auth/authStorage';
@@ -334,6 +335,12 @@ export function OfficerCasesPage() {
     window.addEventListener('focus', onFocus);
     return () => window.removeEventListener('focus', onFocus);
   }, []);
+
+  // Primary update mechanism: live push (Story 21.4b). The window-focus refetch above
+  // remains as a fallback in case the SSE connection was briefly down.
+  useLiveNotifications(() => {
+    setRetryKey((k) => k + 1);
+  });
 
   useEffect(() => {
     if (queueTab === null) return;
