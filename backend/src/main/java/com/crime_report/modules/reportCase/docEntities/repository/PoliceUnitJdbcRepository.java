@@ -17,6 +17,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+/**
+ * province_code/ward_code equality filters below cast the column to {@code ::varchar}: the columns
+ * are INTEGER in Postgres (V28) but JDBC binds the incoming String param as varchar, so a bare
+ * {@code =} has no matching operator. Casting the column keeps this working against the H2 test
+ * schema too, where these columns are still VARCHAR.
+ */
 @Repository
 public class PoliceUnitJdbcRepository {
 
@@ -49,12 +55,12 @@ public class PoliceUnitJdbcRepository {
 		StringBuilder sql = new StringBuilder("""
 				SELECT %s
 				FROM police_units
-				WHERE is_active = TRUE AND province_code = ?
+				WHERE is_active = TRUE AND province_code::varchar = ?
 				""".formatted(UNIT_SELECT));
 		List<Object> params = new ArrayList<>();
 		params.add(provinceCode);
 		if (wardCode != null && !wardCode.isBlank()) {
-			sql.append(" AND (ward_code IS NULL OR ward_code = ?)");
+			sql.append(" AND (ward_code IS NULL OR ward_code::varchar = ?)");
 			params.add(wardCode);
 		}
 		sql.append(" ORDER BY name");
@@ -67,7 +73,7 @@ public class PoliceUnitJdbcRepository {
 				SELECT %s
 				FROM police_units
 				WHERE is_active = TRUE
-				  AND province_code = ?
+				  AND province_code::varchar = ?
 				  AND ward_code IS NOT NULL
 				  AND unit_level = 'WARD'
 				  AND unit_type = 'GENERAL_POLICE'
@@ -85,7 +91,7 @@ public class PoliceUnitJdbcRepository {
 				SELECT %s
 				FROM police_units
 				WHERE is_active = TRUE
-				  AND province_code = ?
+				  AND province_code::varchar = ?
 				  AND unit_level = 'PROVINCE'
 				  AND unit_type = 'GENERAL_POLICE'
 				ORDER BY name
@@ -102,8 +108,8 @@ public class PoliceUnitJdbcRepository {
 				SELECT %s
 				FROM police_units
 				WHERE is_active = TRUE
-				  AND province_code = ?
-				  AND ward_code = ?
+				  AND province_code::varchar = ?
+				  AND ward_code::varchar = ?
 				  AND unit_level = 'WARD'
 				  AND unit_type = 'GENERAL_POLICE'
 				LIMIT 1
@@ -149,8 +155,8 @@ public class PoliceUnitJdbcRepository {
 				SELECT %s
 				FROM police_units
 				WHERE is_active = TRUE
-				  AND province_code = ?
-				  AND ward_code = ?
+				  AND province_code::varchar = ?
+				  AND ward_code::varchar = ?
 				  AND unit_level = 'WARD'
 				  AND unit_type = 'INVESTIGATION_OFFICE'
 				LIMIT 1
@@ -172,7 +178,7 @@ public class PoliceUnitJdbcRepository {
 				WHERE pucc.category_id = ?
 				  AND pu.is_active = TRUE
 				  AND pu.unit_type = 'INVESTIGATION_OFFICE'
-				  AND pu.province_code = ?
+				  AND pu.province_code::varchar = ?
 				ORDER BY pu.unit_level DESC, pu.name
 				""",
 				UNIT_ROW_MAPPER,

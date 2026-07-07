@@ -31,19 +31,25 @@ public final class JurisdictionMatcher {
 		return false;
 	}
 
+	/**
+	 * {@code ::varchar} casts: province_code/ward_code are INTEGER in Postgres (V28) but the JDBC
+	 * driver binds the incoming String param typed as varchar, so a bare {@code =} has no matching
+	 * operator (int vs varchar). Casting the column side keeps this working identically against the
+	 * H2 test schema, where these columns are still VARCHAR.
+	 */
 	public static String sqlPredicate(String tableAlias, Jurisdiction jurisdiction, java.util.List<Object> params) {
 		if ("ALL".equalsIgnoreCase(jurisdiction.scopeLevel())) {
 			return "1=1";
 		}
 		String prefix = tableAlias + ".";
-		StringBuilder predicate = new StringBuilder("(" + prefix + "province_code = ?");
+		StringBuilder predicate = new StringBuilder("(" + prefix + "province_code::varchar = ?");
 		params.add(jurisdiction.provinceCode());
 		if ("PROVINCE".equalsIgnoreCase(jurisdiction.scopeLevel())) {
 			predicate.append(")");
 			return predicate.toString();
 		}
 		if (jurisdiction.wardCode() != null && !jurisdiction.wardCode().isBlank()) {
-			predicate.append(" AND ").append(prefix).append("ward_code = ?)");
+			predicate.append(" AND ").append(prefix).append("ward_code::varchar = ?)");
 			params.add(jurisdiction.wardCode());
 		} else {
 			predicate.append(")");

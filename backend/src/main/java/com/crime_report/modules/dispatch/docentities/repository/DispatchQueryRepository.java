@@ -55,15 +55,17 @@ public class DispatchQueryRepository {
 	private static final String ACTIVE_SHIFT_WINDOW =
 			"ds.starts_at <= CURRENT_TIMESTAMP AND CURRENT_TIMESTAMP < ds.ends_at";
 
+	// ::varchar: province_code/ward_code are INTEGER in Postgres but JDBC binds these String params
+	// as varchar (no bare int=varchar operator); the cast also keeps H2's VARCHAR columns working.
 	private static final String ELIGIBLE_SHIFT_PREDICATE = """
-		WHERE ds.province_code = ?
-		  AND ds.ward_code = ?
+		WHERE ds.province_code::varchar = ?
+		  AND ds.ward_code::varchar = ?
 		  AND ds.role_on_duty = 'DUTY_OFFICER'
 		"""
 			+ " AND " + ACTIVE_SHIFT_WINDOW;
 
 	private static final String ELIGIBLE_PROVINCE_SHIFT_PREDICATE = """
-		WHERE ds.province_code = ?
+		WHERE ds.province_code::varchar = ?
 		  AND ds.ward_code IS NULL
 		  AND ds.role_on_duty = 'DUTY_OFFICER'
 		"""

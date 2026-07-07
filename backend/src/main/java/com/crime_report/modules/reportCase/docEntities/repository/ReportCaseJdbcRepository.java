@@ -633,11 +633,13 @@ public class ReportCaseJdbcRepository {
 			params.add(filter.categoryCode());
 		}
 		if (filter.provinceCode() != null) {
-			where.append(" AND rc.province_code = ?");
+			// ::varchar: province_code is INTEGER in Postgres but JDBC binds this String param as
+			// varchar (no bare int=varchar operator); the cast also keeps H2's VARCHAR column working.
+			where.append(" AND rc.province_code::varchar = ?");
 			params.add(filter.provinceCode());
 		}
 		if (filter.wardCode() != null) {
-			where.append(" AND rc.ward_code = ?");
+			where.append(" AND rc.ward_code::varchar = ?");
 			params.add(filter.wardCode());
 		}
 		if (filter.reportedFrom() != null) {

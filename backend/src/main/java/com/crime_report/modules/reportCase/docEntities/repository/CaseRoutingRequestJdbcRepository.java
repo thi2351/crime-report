@@ -181,7 +181,7 @@ public class CaseRoutingRequestJdbcRepository {
 				 WHERE crr.status = ?
 				   AND crr.routing_type = ?
 				   AND tu2.ward_code IS NULL
-				   AND tu2.province_code IN ("""
+				   AND tu2.province_code::varchar IN ("""
 						+ placeholders
 						+ ") ORDER BY crr.created_at DESC",
 				ROW_MAPPER,
