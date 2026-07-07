@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
-import ReactQuill from 'react-quill';
+import ReactQuill from 'react-quill-new';
 import { History, Loader2, Plus } from 'lucide-react';
 import { toast } from 'sonner';
 import DOMPurify from 'dompurify';
-import 'react-quill/dist/quill.snow.css';
+import 'react-quill-new/dist/quill.snow.css';
 
 import type { InternalCaseDetail } from '@/features/internal/api/internalCaseApi';
 import {
