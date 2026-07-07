@@ -24,7 +24,14 @@ public class DispatchQueryRepository {
 			rs.getInt("open_count"));
 
 	private static final String OPEN_CASE_LOAD_PREDICATE = """
-		    WHERE rc.primary_officer_id = ds.user_id
+		    WHERE EXISTS (
+		              SELECT 1
+		              FROM case_assignments ca
+		              WHERE ca.case_id = rc.id
+		                AND ca.user_id = ds.user_id
+		                AND ca.assignment_role = 'PRIMARY'
+		                AND ca.removed_at IS NULL
+		          )
 		      AND rc.province_code = ds.province_code
 		      AND rc.ward_code = ds.ward_code
 		      AND rc.status IN ('NEW', 'VERIFYING')
@@ -32,7 +39,14 @@ public class DispatchQueryRepository {
 		""";
 
 	private static final String OPEN_CASE_LOAD_PROVINCE_PREDICATE = """
-		    WHERE rc.primary_officer_id = ds.user_id
+		    WHERE EXISTS (
+		              SELECT 1
+		              FROM case_assignments ca
+		              WHERE ca.case_id = rc.id
+		                AND ca.user_id = ds.user_id
+		                AND ca.assignment_role = 'PRIMARY'
+		                AND ca.removed_at IS NULL
+		          )
 		      AND rc.province_code = ds.province_code
 		      AND rc.status IN ('NEW', 'VERIFYING')
 		      AND rc.deleted_at IS NULL
@@ -56,7 +70,14 @@ public class DispatchQueryRepository {
 			+ " AND " + ACTIVE_SHIFT_WINDOW;
 
 	private static final String INVESTIGATION_OPEN_CASE_LOAD_PREDICATE = """
-		    WHERE rc.primary_officer_id = ds.user_id
+		    WHERE EXISTS (
+		              SELECT 1
+		              FROM case_assignments ca
+		              WHERE ca.case_id = rc.id
+		                AND ca.user_id = ds.user_id
+		                AND ca.assignment_role = 'PRIMARY'
+		                AND ca.removed_at IS NULL
+		          )
 		      AND rc.handling_unit_id = ds.unit_id
 		      AND rc.status = 'TRANSFERRED_TO_INVESTIGATION'
 		      AND rc.deleted_at IS NULL

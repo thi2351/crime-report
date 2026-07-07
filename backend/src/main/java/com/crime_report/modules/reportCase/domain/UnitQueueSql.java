@@ -9,8 +9,26 @@ public final class UnitQueueSql {
 	}
 
 	public static final String UNASSIGNED_AT_HANDLING_UNIT_LIST =
-			" AND rc.primary_officer_id IS NULL AND rc.handling_unit_id = ?";
+			"""
+			 AND rc.handling_unit_id = ?
+			 AND NOT EXISTS (
+			     SELECT 1
+			     FROM case_assignments ca
+			     WHERE ca.case_id = rc.id
+			       AND ca.assignment_role = 'PRIMARY'
+			       AND ca.removed_at IS NULL
+			 )
+			""";
 
 	public static final String UNASSIGNED_AT_HANDLING_UNIT_UPDATE =
-			" AND primary_officer_id IS NULL AND handling_unit_id = ?";
+			"""
+			 AND handling_unit_id = ?
+			 AND NOT EXISTS (
+			     SELECT 1
+			     FROM case_assignments ca
+			     WHERE ca.case_id = report_cases.id
+			       AND ca.assignment_role = 'PRIMARY'
+			       AND ca.removed_at IS NULL
+			 )
+			""";
 }

@@ -6,7 +6,14 @@ package com.crime_report.modules.dispatch.docentities.repository;
 final class DutyShiftOpenCaseLoadSql {
 
 	private static final String WARD_DUTY_OFFICER_LOAD = """
-		    WHERE rc.primary_officer_id = ds.user_id
+		    WHERE EXISTS (
+		              SELECT 1
+		              FROM case_assignments ca
+		              WHERE ca.case_id = rc.id
+		                AND ca.user_id = ds.user_id
+		                AND ca.assignment_role = 'PRIMARY'
+		                AND ca.removed_at IS NULL
+		          )
 		      AND rc.province_code = ds.province_code
 		      AND rc.ward_code = ds.ward_code
 		      AND rc.status IN ('NEW', 'VERIFYING')
@@ -14,14 +21,28 @@ final class DutyShiftOpenCaseLoadSql {
 		""";
 
 	private static final String PROVINCE_DUTY_OFFICER_LOAD = """
-		    WHERE rc.primary_officer_id = ds.user_id
+		    WHERE EXISTS (
+		              SELECT 1
+		              FROM case_assignments ca
+		              WHERE ca.case_id = rc.id
+		                AND ca.user_id = ds.user_id
+		                AND ca.assignment_role = 'PRIMARY'
+		                AND ca.removed_at IS NULL
+		          )
 		      AND rc.province_code = ds.province_code
 		      AND rc.status IN ('NEW', 'VERIFYING')
 		      AND rc.deleted_at IS NULL
 		""";
 
 	private static final String INVESTIGATOR_LOAD = """
-		    WHERE rc.primary_officer_id = ds.user_id
+		    WHERE EXISTS (
+		              SELECT 1
+		              FROM case_assignments ca
+		              WHERE ca.case_id = rc.id
+		                AND ca.user_id = ds.user_id
+		                AND ca.assignment_role = 'PRIMARY'
+		                AND ca.removed_at IS NULL
+		          )
 		      AND rc.handling_unit_id = ds.unit_id
 		      AND rc.status = 'TRANSFERRED_TO_INVESTIGATION'
 		      AND rc.deleted_at IS NULL

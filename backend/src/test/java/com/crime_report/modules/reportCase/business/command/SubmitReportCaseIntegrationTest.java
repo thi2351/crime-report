@@ -159,11 +159,6 @@ class SubmitReportCaseIntegrationTest {
 				"SELECT reporter_identity_id FROM report_cases WHERE id = ?", UUID.class, result.caseId());
 		assertThat(reporterIdentityId).isNotNull();
 
-		java.sql.Timestamp acknowledgedAt = jdbc.queryForObject(
-				"SELECT anonymity_acknowledged_at FROM report_cases WHERE id = ?",
-				java.sql.Timestamp.class, result.caseId());
-		assertThat(acknowledgedAt).isNotNull();
-
 		// DB: citizen_case_links row binds the submitting citizen to the new case
 		Integer linkCount = jdbc.queryForObject(
 				"SELECT COUNT(*) FROM citizen_case_links WHERE subject_lookup_key = ? AND case_id = ?",

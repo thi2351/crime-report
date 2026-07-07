@@ -230,9 +230,11 @@ class CaseRoutingRequestIntegrationTest {
 
 		Long visible = jdbc.queryForObject(
 				"""
-				SELECT COUNT(*) FROM report_cases rc
-				WHERE rc.id = ?
-				  AND rc.primary_officer_id = ?
+				SELECT COUNT(*) FROM case_assignments ca
+				WHERE ca.case_id = ?
+				  AND ca.user_id = ?
+				  AND ca.assignment_role = 'PRIMARY'
+				  AND ca.removed_at IS NULL
 				""",
 				Long.class,
 				caseId,
@@ -252,8 +254,8 @@ class CaseRoutingRequestIntegrationTest {
 				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
 				    province_code, ward_code, address_text,
-				    handling_unit_id, primary_officer_id, receiving_unit_id, auto_assigned, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				    handling_unit_id, receiving_unit_id, auto_assigned, version, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				"RC-ROUTE-INV",
@@ -272,12 +274,12 @@ class CaseRoutingRequestIntegrationTest {
 				"7948",
 				"Test",
 				UNIT_W7948,
-				investigatorId,
 				UNIT_W7948,
 				false,
 				1,
 				Timestamp.from(now),
 				Timestamp.from(now));
+		CaseStaffTestFixtures.seedPrimaryStaff(jdbc, caseId, investigatorId);
 
 		authenticate("investigator.demo");
 
@@ -303,8 +305,8 @@ class CaseRoutingRequestIntegrationTest {
 				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
 				    province_code, ward_code, address_text,
-				    handling_unit_id, primary_officer_id, receiving_unit_id, auto_assigned, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				    handling_unit_id, receiving_unit_id, auto_assigned, version, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				"RC-ROUTE-INV-ACCEPT",
@@ -323,12 +325,12 @@ class CaseRoutingRequestIntegrationTest {
 				"7948",
 				"Test",
 				UNIT_W7948,
-				investigatorId,
 				UNIT_W7948,
 				false,
 				1,
 				Timestamp.from(now),
 				Timestamp.from(now));
+		CaseStaffTestFixtures.seedPrimaryStaff(jdbc, caseId, investigatorId);
 
 		authenticate("investigator.demo");
 
@@ -348,7 +350,6 @@ class CaseRoutingRequestIntegrationTest {
 	@Test
 	void commanderInitiatesTransferInJurisdiction() {
 		UUID caseId = insertVerifyingCase("RC-ROUTE-CMD", OFFICER_7948, "12", "7948", 1);
-		CaseStaffTestFixtures.seedPrimaryStaff(jdbc, caseId, OFFICER_7948);
 		authenticate("commander.ward.demo");
 
 		var targets = routingTargetUnitsHandler.handle(caseId);
@@ -390,8 +391,8 @@ class CaseRoutingRequestIntegrationTest {
 				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
 				    province_code, ward_code, address_text,
-				    handling_unit_id, primary_officer_id, receiving_unit_id, auto_assigned, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				    handling_unit_id, receiving_unit_id, auto_assigned, version, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
@@ -410,12 +411,12 @@ class CaseRoutingRequestIntegrationTest {
 				ward,
 				"Test",
 				ward.equals("7948") ? UNIT_W7948 : UNIT_W524,
-				officerId,
 				ward.equals("7948") ? UNIT_W7948 : UNIT_W524,
 				false,
 				version,
 				Timestamp.from(now),
 				Timestamp.from(now));
+		CaseStaffTestFixtures.seedPrimaryStaff(jdbc, caseId, officerId);
 		return caseId;
 	}
 
@@ -439,8 +440,15 @@ class CaseRoutingRequestIntegrationTest {
 	}
 
 	private UUID loadOfficerId(UUID caseId) {
-		return jdbc.queryForObject(
-				"SELECT primary_officer_id FROM report_cases WHERE id = ?", UUID.class, caseId);
+		var ids = jdbc.query(
+				"""
+				SELECT user_id
+				FROM case_assignments
+				WHERE case_id = ? AND assignment_role = 'PRIMARY' AND removed_at IS NULL
+				""",
+				(rs, rowNum) -> rs.getObject("user_id", UUID.class),
+				caseId);
+		return ids.isEmpty() ? null : ids.get(0);
 	}
 
 	private String loadCaseStatus(UUID caseId) {

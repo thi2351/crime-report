@@ -273,8 +273,8 @@ class TransferToInvestigationIntegrationTest {
 				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
 				    province_code, ward_code, address_text,
-				    handling_unit_id, primary_officer_id, receiving_unit_id, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				    handling_unit_id, receiving_unit_id, version, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
@@ -293,7 +293,6 @@ class TransferToInvestigationIntegrationTest {
 				"7948",
 				"Test address",
 				WARD_UNIT_ID,
-				OFFICER_DEMO_ID,
 				WARD_UNIT_ID,
 				version,
 				Timestamp.from(reportedAt),
@@ -312,8 +311,14 @@ class TransferToInvestigationIntegrationTest {
 	}
 
 	private UUID loadPrimaryOfficerId(UUID caseId) {
-		return jdbc.queryForObject(
-				"SELECT primary_officer_id FROM report_cases WHERE id = ?", UUID.class, caseId);
+		return jdbc.query(
+				"""
+				SELECT user_id
+				FROM case_assignments
+				WHERE case_id = ? AND assignment_role = 'PRIMARY' AND removed_at IS NULL
+				""",
+				rs -> rs.next() ? rs.getObject("user_id", UUID.class) : null,
+				caseId);
 	}
 
 	private UUID loadReceivingUnitId(UUID caseId) {

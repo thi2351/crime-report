@@ -1,5 +1,6 @@
 package com.crime_report.testsupport;
 
+import com.crime_report.modules.reportCase.domain.CaseAssignmentRole;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 
@@ -63,9 +64,9 @@ public final class QueuedCaseTestFixtures {
 				    status, has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
 				    province_code, ward_code, address_text,
-				    handling_unit_id, primary_officer_id, receiving_unit_id,
+				    handling_unit_id, receiving_unit_id,
 				    auto_assigned, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
@@ -84,12 +85,14 @@ public final class QueuedCaseTestFixtures {
 				wardCode,
 				"Test address",
 				handlingUnitId,
-				primaryOfficerId,
 				receivingUnitId,
 				false,
 				1,
 				Timestamp.from(now),
 				Timestamp.from(now));
+		if (primaryOfficerId != null) {
+			seedPrimaryAssignment(jdbc, caseId, primaryOfficerId, now);
+		}
 		return caseId;
 	}
 
@@ -110,8 +113,8 @@ public final class QueuedCaseTestFixtures {
 				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
 				    province_code, ward_code, address_text,
-				    handling_unit_id, primary_officer_id, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				    handling_unit_id, version, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
@@ -130,10 +133,28 @@ public final class QueuedCaseTestFixtures {
 				"7948",
 				"Test address",
 				handlingUnitId,
-				primaryOfficerId,
 				1,
 				Timestamp.from(reportedAt),
 				Timestamp.from(reportedAt));
+		if (primaryOfficerId != null) {
+			seedPrimaryAssignment(jdbc, caseId, primaryOfficerId, reportedAt);
+		}
 		return caseId;
+	}
+
+	private static void seedPrimaryAssignment(
+			JdbcTemplate jdbc, UUID caseId, UUID primaryOfficerId, Instant createdAt) {
+		jdbc.update(
+				"""
+				INSERT INTO case_assignments (
+				    id, case_id, user_id, assignment_role, added_by_user_id, created_at
+				) VALUES (?, ?, ?, ?, ?, ?)
+				""",
+				UUID.randomUUID(),
+				caseId,
+				primaryOfficerId,
+				CaseAssignmentRole.PRIMARY.name(),
+				primaryOfficerId,
+				Timestamp.from(createdAt));
 	}
 }
