@@ -14,6 +14,8 @@ spring:
     redis:
       host: ${SPRING_DATA_REDIS_HOST}
       port: ${SPRING_DATA_REDIS_PORT:6379}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS}
 
 app:
   jwt:
@@ -30,3 +32,8 @@ app:
     key-id: ${ANONYMITY_KEY_ID}
     dek: ${ANONYMITY_DEK}
     subject-lookup-pepper: ${SUBJECT_LOOKUP_PEPPER}
+  grafana:
+    internal-url: ${GRAFANA_INTERNAL_URL:http://localhost:3001}                                                                                                              
+    public-proxy-base-path: /api/internal/dashboard/grafana                                                                                                                  
+    dashboard-uid: ${GRAFANA_DASHBOARD_UID:ffqt9q8wsc1s0c}                                                                                                                   
+    dashboard-slug: crime-report-number  

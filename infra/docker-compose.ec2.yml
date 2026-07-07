@@ -1,0 +1,109 @@
+name: crime-report
+
+# EC2 deployment variant of docker-compose.yml.
+# Differences from the local/demo compose file:
+#   - postgres/redis no longer publish ports to the host (nothing outside the
+#     Docker network needs to reach them directly; publishing 5432/6379 on a
+#     real host exposes the DB/cache to the internet unless the security
+#     group blocks them).
+#   - GF_SERVER_ROOT_URL points at the EC2 public DNS name instead of localhost.
+#
+# Usage (run from infra/, same .env file as local):
+#   docker compose -f docker-compose.ec2.yml up --build -d
+#
+# ⚠ Grafana's admin UI (port 3001) is still published here, matching local
+# dev behavior. It defaults to admin/admin unless GRAFANA_ADMIN_USER /
+# GRAFANA_ADMIN_PASSWORD are set in .env — set a real password in .env
+# before relying on this, since 3001 is reachable from the public internet.
+
+services:
+  backend-api:
+    build:
+      context: ../backend
+      dockerfile: Dockerfile.dev
+    image: crime-report-backend:dev
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-report_case_db}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-app}
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?set in infra/.env}
+      SPRING_DATA_REDIS_HOST: redis
+      JWT_SECRET: ${JWT_SECRET:?set in infra/.env}
+      ANONYMITY_DEK: ${ANONYMITY_DEK:?set in infra/.env}
+      SUBJECT_LOOKUP_PEPPER: ${SUBJECT_LOOKUP_PEPPER:?set in infra/.env}
+      GRAFANA_INTERNAL_URL: http://grafana:3000
+    volumes:
+      - evidence_data:/data/evidence
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+      grafana:
+        condition: service_started
+
+  postgres:
+    image: postgis/postgis:16-3.4
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-report_case_db}
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in infra/.env}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    # No host port publish — only backend-api/grafana (same Docker network) need this.
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-app} -d ${POSTGRES_DB:-report_case_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  redis:
+    image: redis:7
+    # No host port publish — only backend-api (same Docker network) needs this.
+
+  frontend:
+    build: ../frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      backend-api:
+        condition: service_started
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    ports:
+      - "3001:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_PROXY_ENABLED: "true"
+      GF_AUTH_PROXY_HEADER_NAME: X-WEBAUTH-USER
+      GF_AUTH_PROXY_HEADER_PROPERTY: username
+      GF_AUTH_PROXY_AUTO_SIGN_UP: "true"
+      GF_AUTH_PROXY_HEADERS_ENABLED: "true"
+      GF_AUTH_PROXY_ENABLE_LOGIN_TOKEN: "false"
+      GF_SECURITY_ALLOW_EMBEDDING: "true"
+      GF_SERVER_ROOT_URL: http://ec2-47-128-80-246.ap-southeast-1.compute.amazonaws.com:3001/api/internal/dashboard/grafana
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_LIVE_MAX_CONNECTIONS: "0"
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set in infra/.env}
+      POSTGRES_DB: ${POSTGRES_DB:-report_case_db}
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  pg_data:
+  evidence_data:
+  grafana_data:
