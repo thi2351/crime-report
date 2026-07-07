@@ -11,8 +11,13 @@ import org.springframework.stereotype.Component;
 
 import javax.sql.DataSource;
 
+/**
+ * H2-only: populates the hand-maintained H2 schema mirror. Excluded under {@code postgres-it}
+ * (see {@link AbstractPostgresIntegrationTest}), which runs against a real Postgres container
+ * where Flyway — not this script — owns the schema.
+ */
 @Component
-@Profile("test")
+@Profile("test & !postgres-it")
 @Order(100)
 public class TestReportCaseSchemaRunner implements ApplicationRunner {
 

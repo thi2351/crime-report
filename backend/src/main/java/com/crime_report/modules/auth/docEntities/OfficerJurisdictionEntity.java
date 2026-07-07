@@ -1,7 +1,6 @@
 package com.crime_report.modules.auth.docEntities;
 
 import jakarta.persistence.Column;
-import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
@@ -22,14 +21,12 @@ public class OfficerJurisdictionEntity {
 	@Column(name = "scope_level", nullable = false)
 	private String scopeLevel;
 
-	@Convert(converter = IntegerCodeConverter.class)
 	@Column(name = "province_code")
 	private String provinceCode;
 
 	@Column(name = "district_code")
 	private String districtCode;
 
-	@Convert(converter = IntegerCodeConverter.class)
 	@Column(name = "ward_code")
 	private String wardCode;
 

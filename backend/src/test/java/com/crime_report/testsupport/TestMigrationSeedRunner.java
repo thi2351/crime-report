@@ -13,8 +13,14 @@ import javax.sql.DataSource;
 
 import com.crime_report.modules.auth.docEntities.repository.RoleJpaRepository;
 
+/**
+ * H2-only: re-applies migrations/seeds H2's {@code ddl-auto: create-drop} wipes on every context
+ * reload. Excluded under {@code postgres-it} (see {@link AbstractPostgresIntegrationTest}), which
+ * runs against a real Postgres container where Flyway already applied these for real — running
+ * this too would duplicate-insert into tables with unique constraints.
+ */
 @Component
-@Profile("test")
+@Profile("test & !postgres-it")
 @Order(200)
 public class TestMigrationSeedRunner implements ApplicationRunner {
 
