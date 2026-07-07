@@ -117,7 +117,6 @@ public class SubmitReportCaseHandler {
 						reporterIdentityId,
 						1,
 						now,
-						now,
 						now));
 
 		citizenCaseLinkRepository.insert(command.subjectLookupKey(), caseId, now);

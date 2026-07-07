@@ -43,8 +43,6 @@ public class EvidenceFileEntity {
 	@Column(name = "storage_key", nullable = false)
 	private String storageKey;
 
-	private String checksum;
-
 	@Enumerated(EnumType.STRING)
 	@Column(name = "upload_status", nullable = false)
 	private EvidenceUploadStatus uploadStatus;
@@ -54,9 +52,6 @@ public class EvidenceFileEntity {
 
 	@Column(name = "confirmed_at")
 	private Instant confirmedAt;
-
-	@Column(name = "last_reconciled_at")
-	private Instant lastReconciledAt;
 
 	@Column(name = "uploaded_at")
 	private Instant uploadedAt;
@@ -149,14 +144,6 @@ public class EvidenceFileEntity {
 		this.storageKey = storageKey;
 	}
 
-	public String getChecksum() {
-		return checksum;
-	}
-
-	public void setChecksum(String checksum) {
-		this.checksum = checksum;
-	}
-
 	public EvidenceUploadStatus getUploadStatus() {
 		return uploadStatus;
 	}
@@ -179,14 +166,6 @@ public class EvidenceFileEntity {
 
 	public void setConfirmedAt(Instant confirmedAt) {
 		this.confirmedAt = confirmedAt;
-	}
-
-	public Instant getLastReconciledAt() {
-		return lastReconciledAt;
-	}
-
-	public void setLastReconciledAt(Instant lastReconciledAt) {
-		this.lastReconciledAt = lastReconciledAt;
 	}
 
 	public Instant getUploadedAt() {

@@ -6,6 +6,7 @@ import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.modules.reportCase.service.InternalReportCaseListFilterValidator;
 import com.crime_report.shared.exception.ValidatorException;
+import com.crime_report.testsupport.CaseStaffTestFixtures;
 import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
 import org.junit.jupiter.api.Test;
@@ -245,8 +246,8 @@ class GetInternalReportCasesIntegrationTest {
 				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
 				    province_code, ward_code, address_text,
-				    primary_officer_id, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				    version, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
@@ -264,10 +265,10 @@ class GetInternalReportCasesIntegrationTest {
 				provinceCode,
 				wardCode,
 				"Test address",
-				officerId,
 				1,
 				Timestamp.from(reportedAt),
 				Timestamp.from(reportedAt));
+		CaseStaffTestFixtures.seedPrimaryStaff(jdbc, caseId, officerId);
 	}
 
 	private void insertReportCase(

@@ -72,7 +72,7 @@ public class ReportCaseJdbcRepository {
 				    urgency_answers,
 				    province_code, ward_code, address_text,
 				    incident_location, reporter_identity_id, version,
-				    anonymity_acknowledged_at, created_at, updated_at
+				    created_at, updated_at
 				) VALUES (
 				    ?, ?, ?, ?,
 				    ?, ?, ?,
@@ -81,7 +81,7 @@ public class ReportCaseJdbcRepository {
 				    ?::jsonb,
 				    ?, ?, ?,
 				    ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?, ?,
-				    ?, ?, ?
+				    ?, ?
 				)
 				""",
 				row.id(),
@@ -105,7 +105,6 @@ public class ReportCaseJdbcRepository {
 				row.latitude(),
 				row.reporterIdentityId(),
 				row.version(),
-				row.anonymityAcknowledgedAt() == null ? null : Timestamp.from(row.anonymityAcknowledgedAt()),
 				Timestamp.from(row.createdAt()),
 				Timestamp.from(row.updatedAt()));
 	}
@@ -129,7 +128,7 @@ public class ReportCaseJdbcRepository {
 				    urgency_answers,
 				    province_code, ward_code, address_text,
 				    incident_location, reporter_identity_id, version,
-				    anonymity_acknowledged_at, created_at, updated_at
+				    created_at, updated_at
 				) VALUES (
 				    ?, ?, ?, ?,
 				    ?, ?, ?,
@@ -138,7 +137,7 @@ public class ReportCaseJdbcRepository {
 				    ?::jsonb,
 				    ?, ?, ?,
 				    ST_SetSRID(ST_MakePoint(?, ?), 4326)::geography, ?, ?,
-				    ?, ?, ?
+				    ?, ?
 				)
 				ON CONFLICT (case_code) DO NOTHING
 				RETURNING case_code
@@ -165,7 +164,6 @@ public class ReportCaseJdbcRepository {
 				row.latitude(),
 				row.reporterIdentityId(),
 				row.version(),
-				row.anonymityAcknowledgedAt() == null ? null : Timestamp.from(row.anonymityAcknowledgedAt()),
 				Timestamp.from(row.createdAt()),
 				Timestamp.from(row.updatedAt()));
 		return codes.stream().findFirst();
@@ -211,7 +209,7 @@ public class ReportCaseJdbcRepository {
 				    urgency_answers,
 				    province_code, ward_code, address_text,
 				    reporter_identity_id, version,
-				    anonymity_acknowledged_at, created_at, updated_at
+				    created_at, updated_at
 				) VALUES (
 				    ?, ?, ?, ?,
 				    ?, ?, ?,
@@ -219,7 +217,7 @@ public class ReportCaseJdbcRepository {
 				    ?, ?, ?,
 				    ?,
 				    ?, ?, ?,
-				    ?, ?, ?,
+				    ?, ?,
 				    ?, ?
 				)
 				""",
@@ -242,7 +240,6 @@ public class ReportCaseJdbcRepository {
 				row.addressText(),
 				row.reporterIdentityId(),
 				row.version(),
-				row.anonymityAcknowledgedAt() == null ? null : Timestamp.from(row.anonymityAcknowledgedAt()),
 				Timestamp.from(row.createdAt()),
 				Timestamp.from(row.updatedAt()));
 	}
@@ -259,14 +256,18 @@ public class ReportCaseJdbcRepository {
 	public Optional<ReportCaseRow> findById(UUID id) {
 		var rows = jdbc.query(
 				"""
-				SELECT id, case_code, category_id, description,
-				       occurred_at, reported_at, status,
-				       has_weapon, is_happening_now, has_injured_people,
-				       urgency_score, urgency_level, urgency_status, urgency_answers,
-				       province_code, ward_code, address_text,
-				       handling_unit_id, primary_officer_id, receiving_unit_id, version, created_at
-				FROM report_cases
-				WHERE id = ? AND deleted_at IS NULL
+				SELECT rc.id, rc.case_code, rc.category_id, rc.description,
+				       rc.occurred_at, rc.reported_at, rc.status,
+				       rc.has_weapon, rc.is_happening_now, rc.has_injured_people,
+				       rc.urgency_score, rc.urgency_level, rc.urgency_status, rc.urgency_answers,
+				       rc.province_code, rc.ward_code, rc.address_text,
+				       rc.handling_unit_id, pca.user_id AS primary_officer_id, rc.receiving_unit_id, rc.version, rc.created_at
+				FROM report_cases rc
+				LEFT JOIN case_assignments pca
+				  ON pca.case_id = rc.id
+				 AND pca.assignment_role = 'PRIMARY'
+				 AND pca.removed_at IS NULL
+				WHERE rc.id = ? AND rc.deleted_at IS NULL
 				""",
 				ROW_MAPPER,
 				id);
@@ -280,14 +281,18 @@ public class ReportCaseJdbcRepository {
 	public ReportCaseRow requireByCaseCode(String caseCode) {
 		var rows = jdbc.query(
 				"""
-				SELECT id, case_code, category_id, description,
-				       occurred_at, reported_at, status,
-				       has_weapon, is_happening_now, has_injured_people,
-				       urgency_score, urgency_level, urgency_status, urgency_answers,
-				       province_code, ward_code, address_text,
-				       handling_unit_id, primary_officer_id, receiving_unit_id, version, created_at
-				FROM report_cases
-				WHERE case_code = ? AND deleted_at IS NULL
+				SELECT rc.id, rc.case_code, rc.category_id, rc.description,
+				       rc.occurred_at, rc.reported_at, rc.status,
+				       rc.has_weapon, rc.is_happening_now, rc.has_injured_people,
+				       rc.urgency_score, rc.urgency_level, rc.urgency_status, rc.urgency_answers,
+				       rc.province_code, rc.ward_code, rc.address_text,
+				       rc.handling_unit_id, pca.user_id AS primary_officer_id, rc.receiving_unit_id, rc.version, rc.created_at
+				FROM report_cases rc
+				LEFT JOIN case_assignments pca
+				  ON pca.case_id = rc.id
+				 AND pca.assignment_role = 'PRIMARY'
+				 AND pca.removed_at IS NULL
+				WHERE rc.case_code = ? AND rc.deleted_at IS NULL
 				""",
 				ROW_MAPPER,
 				caseCode);
@@ -390,7 +395,7 @@ public class ReportCaseJdbcRepository {
 		int updated = jdbc.update(
 				"""
 				UPDATE report_cases
-				SET status = ?, handling_unit_id = ?, primary_officer_id = NULL, auto_assigned = FALSE,
+				SET status = ?, handling_unit_id = ?, auto_assigned = FALSE,
 				    version = version + 1, updated_at = ?
 				WHERE id = ? AND status = ? AND deleted_at IS NULL
 				""",
@@ -413,14 +418,22 @@ public class ReportCaseJdbcRepository {
 				"""
 				UPDATE report_cases
 				SET handling_unit_id = ?,
-				    primary_officer_id = NULL,
 				    receiving_unit_id = COALESCE(receiving_unit_id, ?),
 				    status = ?,
 				    auto_assigned = FALSE,
 				    version = version + 1,
 				    updated_at = ?
 				WHERE id = ? AND deleted_at IS NULL
-				  AND (handling_unit_id IS DISTINCT FROM ? OR primary_officer_id IS NOT NULL)
+				  AND (
+				        handling_unit_id IS DISTINCT FROM ?
+				        OR EXISTS (
+				            SELECT 1
+				            FROM case_assignments ca
+				            WHERE ca.case_id = report_cases.id
+				              AND ca.assignment_role = 'PRIMARY'
+				              AND ca.removed_at IS NULL
+				        )
+				  )
 				""",
 				targetUnitId,
 				targetUnitId,
@@ -441,7 +454,6 @@ public class ReportCaseJdbcRepository {
 				UPDATE report_cases
 				SET handling_unit_id = ?,
 				    ward_code = ?,
-				    primary_officer_id = NULL,
 				    auto_assigned = FALSE,
 				    status = ?,
 				    version = version + 1,
@@ -470,8 +482,7 @@ public class ReportCaseJdbcRepository {
 			return jdbc.update(
 					"""
 					UPDATE report_cases
-					SET primary_officer_id = ?,
-					    status = ?,
+					SET status = ?,
 					    auto_assigned = FALSE,
 					    version = version + 1,
 					    updated_at = ?
@@ -482,7 +493,6 @@ public class ReportCaseJdbcRepository {
 					+ """
 					  AND deleted_at IS NULL
 					""",
-					officerId,
 					newStatus.name(),
 					Timestamp.from(occurredAt),
 					caseId,
@@ -492,8 +502,7 @@ public class ReportCaseJdbcRepository {
 		return jdbc.update(
 				"""
 				UPDATE report_cases
-				SET primary_officer_id = ?,
-				    auto_assigned = FALSE,
+				SET auto_assigned = FALSE,
 				    version = version + 1,
 				    updated_at = ?
 				WHERE id = ?
@@ -503,7 +512,6 @@ public class ReportCaseJdbcRepository {
 				+ """
 				  AND deleted_at IS NULL
 				""",
-				officerId,
 				Timestamp.from(occurredAt),
 				caseId,
 				requiredStatus.name(),
@@ -514,13 +522,11 @@ public class ReportCaseJdbcRepository {
 		return jdbc.update(
 				"""
 				UPDATE report_cases
-				SET primary_officer_id = ?,
-				    auto_assigned = FALSE,
+				SET auto_assigned = FALSE,
 				    version = version + 1,
 				    updated_at = ?
 				WHERE id = ? AND version = ? AND deleted_at IS NULL
 				""",
-				officerId,
 				Timestamp.from(updatedAt),
 				caseId,
 				expectedVersion);
@@ -643,7 +649,7 @@ public class ReportCaseJdbcRepository {
 			params.add(Timestamp.from(filter.reportedTo()));
 		}
 		if (filter.primaryOfficerId() != null) {
-			where.append(" AND rc.primary_officer_id = ?");
+			where.append(" AND pca.user_id = ?");
 			params.add(filter.primaryOfficerId());
 		}
 		if (filter.unitQueue()) {
@@ -713,7 +719,7 @@ public class ReportCaseJdbcRepository {
 				       rc.has_weapon, rc.is_happening_now, rc.has_injured_people,
 				       rc.urgency_score, rc.urgency_level, rc.urgency_status, rc.urgency_answers,
 				       rc.province_code, rc.ward_code, rc.address_text,
-				       rc.handling_unit_id, rc.primary_officer_id, rc.receiving_unit_id, rc.version, rc.created_at,
+				       rc.handling_unit_id, pca.user_id AS primary_officer_id, rc.receiving_unit_id, rc.version, rc.created_at,
 				       cc.code AS category_code, cc.name AS category_name
 				""";
 	}
@@ -725,7 +731,7 @@ public class ReportCaseJdbcRepository {
 				       rc.has_weapon, rc.is_happening_now, rc.has_injured_people,
 				       rc.urgency_score, rc.urgency_level, rc.urgency_status, rc.urgency_answers,
 				       rc.province_code, rc.ward_code, rc.address_text,
-				       rc.handling_unit_id, rc.primary_officer_id, rc.receiving_unit_id, rc.version, rc.created_at,
+				       rc.handling_unit_id, pca.user_id AS primary_officer_id, rc.receiving_unit_id, rc.version, rc.created_at,
 				       cc.code AS category_code, cc.name AS category_name,
 				       au.username AS primary_officer_username,
 				       pu.name AS handling_unit_name
@@ -736,7 +742,11 @@ public class ReportCaseJdbcRepository {
 		return """
 				 FROM report_cases rc
 				 INNER JOIN crime_categories cc ON cc.id = rc.category_id
-				 LEFT JOIN users au ON au.id = rc.primary_officer_id
+				 LEFT JOIN case_assignments pca
+				   ON pca.case_id = rc.id
+				  AND pca.assignment_role = 'PRIMARY'
+				  AND pca.removed_at IS NULL
+				 LEFT JOIN users au ON au.id = pca.user_id
 				 LEFT JOIN police_units pu ON pu.id = rc.handling_unit_id
 				""";
 	}
@@ -746,6 +756,10 @@ public class ReportCaseJdbcRepository {
 				 FROM report_cases rc
 				 INNER JOIN citizen_case_links ccl ON ccl.case_id = rc.id
 				 INNER JOIN crime_categories cc ON cc.id = rc.category_id
+				 LEFT JOIN case_assignments pca
+				   ON pca.case_id = rc.id
+				  AND pca.assignment_role = 'PRIMARY'
+				  AND pca.removed_at IS NULL
 				""";
 	}
 
@@ -810,7 +824,6 @@ public class ReportCaseJdbcRepository {
 			double latitude,
 			UUID reporterIdentityId,
 			int version,
-			Instant anonymityAcknowledgedAt,
 			Instant createdAt,
 			Instant updatedAt) {
 	}

@@ -21,6 +21,7 @@ import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.modules.reportCase.service.CaseActivityRecorder;
 import com.crime_report.testsupport.CaseActivityTestSupport;
+import com.crime_report.testsupport.CaseStaffTestFixtures;
 import com.crime_report.shared.exception.ValidatorException;
 import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
@@ -227,8 +228,8 @@ class GetInternalReportCaseDetailIntegrationTest {
 				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
 				    province_code, ward_code, address_text,
-				    handling_unit_id, primary_officer_id, receiving_unit_id, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				    handling_unit_id, receiving_unit_id, version, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
@@ -247,11 +248,13 @@ class GetInternalReportCaseDetailIntegrationTest {
 				wardCode,
 				"Test address",
 				assignedUnitId,
-				assignedOfficerId,
 				assignedUnitId,
 				1,
 				Timestamp.from(reportedAt),
 				Timestamp.from(reportedAt));
+		if (assignedOfficerId != null) {
+			CaseStaffTestFixtures.seedPrimaryStaff(jdbc, caseId, assignedOfficerId);
+		}
 	}
 
 	private static EvidenceFileEntity pendingEvidence(UUID caseId, String fileName, Instant expiresAt) {

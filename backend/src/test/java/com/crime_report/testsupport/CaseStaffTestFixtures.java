@@ -18,10 +18,6 @@ public final class CaseStaffTestFixtures {
 	public static void seedPrimaryStaff(JdbcTemplate jdbc, UUID caseId, UUID officerId) {
 		Instant now = Instant.now();
 		jdbc.update(
-				"UPDATE report_cases SET primary_officer_id = ? WHERE id = ?",
-				officerId,
-				caseId);
-		jdbc.update(
 				"""
 				INSERT INTO case_assignments (
 				    id, case_id, user_id, assignment_role, added_by_user_id, created_at

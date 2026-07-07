@@ -228,8 +228,8 @@ class CommanderCaseStaffOverrideIntegrationTest {
 				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
 				    province_code, ward_code, address_text,
-				    handling_unit_id, primary_officer_id, receiving_unit_id, auto_assigned, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				    handling_unit_id, receiving_unit_id, auto_assigned, version, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
@@ -248,7 +248,6 @@ class CommanderCaseStaffOverrideIntegrationTest {
 				ward,
 				"Test",
 				handlingUnitId,
-				null,
 				handlingUnitId,
 				false,
 				1,
@@ -264,7 +263,10 @@ class CommanderCaseStaffOverrideIntegrationTest {
 
 	private UUID primaryOfficerId(UUID caseId) {
 		return jdbc.queryForObject(
-				"SELECT primary_officer_id FROM report_cases WHERE id = ?",
+				"""
+				SELECT user_id FROM case_assignments
+				WHERE case_id = ? AND assignment_role = 'PRIMARY' AND removed_at IS NULL
+				""",
 				UUID.class,
 				caseId);
 	}
