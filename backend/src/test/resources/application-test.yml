@@ -13,6 +13,11 @@ spring:
       - org.springframework.boot.autoconfigure.data.redis.DataRedisAutoConfiguration
       - org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration
 
+logging:
+  level:
+    root: WARN
+    com.crime_report: INFO
+
 app:
   evidence:
     storage:
