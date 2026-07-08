@@ -37,6 +37,7 @@ public class GetInternalReportCasesQueryHandler {
 				(offset, limit) -> reportCaseRepository.findForOfficer(
 						user,
 						query.filter(),
+						query.sortKey(),
 						query.sortDirection(),
 						offset,
 						limit));

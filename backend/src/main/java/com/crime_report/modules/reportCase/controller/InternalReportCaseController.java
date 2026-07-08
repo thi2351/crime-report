@@ -117,6 +117,7 @@ public class InternalReportCaseController {
 	public PageResponse<InternalReportCaseSummaryResponse> list(
 			@RequestParam(defaultValue = "0") int page,
 			@RequestParam(defaultValue = "20") int size,
+			@RequestParam(required = false) String sortKey,
 			@RequestParam(defaultValue = "desc") String sortDirection,
 			@RequestParam(required = false) String status,
 			@RequestParam(required = false) String urgencyLevel,
@@ -130,7 +131,7 @@ public class InternalReportCaseController {
 			@RequestParam(required = false) Boolean unitQueue,
 			@RequestParam(required = false) String queuePhase) {
 		var query = filterValidator.validateAndBuild(
-				page, size, sortDirection, status, urgencyLevel, categoryCode, provinceCode, wardCode,
+				page, size, sortKey, sortDirection, status, urgencyLevel, categoryCode, provinceCode, wardCode,
 				reportedFrom, reportedTo, assignedToMe, search, unitQueue, queuePhase);
 		return listHandler.handle(query);
 	}

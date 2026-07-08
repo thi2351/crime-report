@@ -7,6 +7,7 @@ import com.crime_report.modules.auth.domain.CurrentUser;
 import com.crime_report.modules.auth.service.JurisdictionMatcher;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.modules.reportCase.domain.InternalReportCaseListFilter;
+import com.crime_report.modules.reportCase.domain.InternalReportCaseSortKey;
 import com.crime_report.modules.reportCase.domain.PublicCaseStatus;
 import com.crime_report.modules.reportCase.domain.PublicStatusMapper;
 import com.crime_report.modules.reportCase.domain.ReportCaseRow;
@@ -49,6 +50,17 @@ public class ReportCaseJdbcRepository {
 					rs.getString("category_name"),
 					null,
 					null);
+
+	private static final String STATUS_SORT_EXPRESSION = buildStatusSortExpression();
+
+	private static String buildStatusSortExpression() {
+		StringBuilder sql = new StringBuilder("CASE rc.status");
+		InternalCaseStatus[] values = InternalCaseStatus.values();
+		for (int i = 0; i < values.length; i++) {
+			sql.append(" WHEN '").append(values[i].name()).append("' THEN ").append(i);
+		}
+		return sql.append(" END").toString();
+	}
 
 	private final JdbcTemplate jdbc;
 
@@ -586,6 +598,7 @@ public class ReportCaseJdbcRepository {
 	public List<ReportCaseWithCategoryRow> findForOfficer(
 			CurrentUser user,
 			InternalReportCaseListFilter filter,
+			InternalReportCaseSortKey sortKey,
 			SortDirection sortDirection,
 			int offset,
 			int limit) {
@@ -595,7 +608,7 @@ public class ReportCaseJdbcRepository {
 		params.add(offset);
 		String orderBy = filter.unitQueueSort()
 				? " ORDER BY COALESCE(rc.urgency_score, 0) DESC, rc.reported_at ASC"
-				: " ORDER BY rc.reported_at " + sortDirection.toSqlKeyword();
+				: buildOrderBy(sortKey, sortDirection);
 		return jdbc.query(
 				listSelectSql()
 						+ officerListQuery.fromClause()
@@ -604,6 +617,23 @@ public class ReportCaseJdbcRepository {
 						+ " LIMIT ? OFFSET ?",
 				LIST_ROW_MAPPER,
 				params.toArray());
+	}
+
+	/** {@code reportedAt} is always the DESC tie-breaker for every other sort key. */
+	private static String buildOrderBy(InternalReportCaseSortKey sortKey, SortDirection sortDirection) {
+		String direction = sortDirection.toSqlKeyword();
+		if (sortKey == InternalReportCaseSortKey.REPORTED_AT) {
+			return " ORDER BY rc.reported_at " + direction;
+		}
+		String primaryColumn = switch (sortKey) {
+			case CASE_CODE -> "rc.case_code";
+			case URGENCY -> "rc.urgency_score";
+			case STATUS -> STATUS_SORT_EXPRESSION;
+			case CATEGORY -> "cc.name";
+			case PRIMARY_OFFICER -> "au.username";
+			case REPORTED_AT -> throw new IllegalStateException("handled above");
+		};
+		return " ORDER BY " + primaryColumn + " " + direction + ", rc.reported_at DESC";
 	}
 
 	private static OfficerListQuery buildOfficerListQuery(CurrentUser user, InternalReportCaseListFilter filter) {

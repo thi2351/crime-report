@@ -95,7 +95,7 @@ class GetInternalReportCasesDispatchIntegrationTest {
 		authenticateOfficer();
 
 		var unitQueueQuery = filterValidator.validateAndBuild(
-				0, 20, "desc", null, null, null, null, null, null, null, null, null, true, null);
+				0, 20, null, "desc", null, null, null, null, null, null, null, null, null, true, null);
 		var unitQueuePage = listHandler.handle(unitQueueQuery);
 
 		assertThat(unitQueuePage.content())
@@ -107,7 +107,7 @@ class GetInternalReportCasesDispatchIntegrationTest {
 				});
 
 		var assignedQuery = filterValidator.validateAndBuild(
-				0, 20, "desc", null, null, null, null, null, null, null, true, null, null, null);
+				0, 20, null, "desc", null, null, null, null, null, null, null, true, null, null, null);
 		var assignedPage = listHandler.handle(assignedQuery);
 
 		assertThat(assignedPage.content()).noneMatch(row -> row.id().equals(caseId));

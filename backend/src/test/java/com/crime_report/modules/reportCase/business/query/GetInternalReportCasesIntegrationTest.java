@@ -55,7 +55,7 @@ class GetInternalReportCasesIntegrationTest {
 		insertReportCase(inScopeCaseId, "RC-IN-SCOPE", "12", "7948", now);
 		insertReportCase(outOfScopeCaseId, "RC-OUT-SCOPE", "11", "267", now);
 
-		var query = filterValidator.validateAndBuild(0, 20, "desc", null, null, null, null, null, null, null, null, null, null, null);
+		var query = filterValidator.validateAndBuild(0, 20, null, "desc", null, null, null, null, null, null, null, null, null, null, null);
 		var page = listHandler.handle(query);
 
 		assertThat(page.content()).extracting(r -> r.caseCode()).contains("RC-IN-SCOPE");
@@ -63,11 +63,100 @@ class GetInternalReportCasesIntegrationTest {
 	}
 
 	@Test
+	void sortOrderIsGlobalAcrossPagesNotJustWithinPage() {
+		authenticateOfficer();
+
+		Instant t1 = Instant.parse("2026-04-01T08:00:00Z");
+		Instant t2 = Instant.parse("2026-04-01T09:00:00Z");
+		Instant t3 = Instant.parse("2026-04-01T10:00:00Z");
+		Instant t4 = Instant.parse("2026-04-01T11:00:00Z");
+		String marker = "SORT_PAGE_MARKER";
+
+		insertReportCase(UUID.randomUUID(), "RC-SORT-3", "12", "7948",
+				InternalCaseStatus.NEW.name(), CATEGORY_ID, t3, marker);
+		insertReportCase(UUID.randomUUID(), "RC-SORT-1", "12", "7948",
+				InternalCaseStatus.NEW.name(), CATEGORY_ID, t1, marker);
+		insertReportCase(UUID.randomUUID(), "RC-SORT-4", "12", "7948",
+				InternalCaseStatus.NEW.name(), CATEGORY_ID, t4, marker);
+		insertReportCase(UUID.randomUUID(), "RC-SORT-2", "12", "7948",
+				InternalCaseStatus.NEW.name(), CATEGORY_ID, t2, marker);
+
+		var page0 = listHandler.handle(filterValidator.validateAndBuild(
+				0, 2, "reportedAt", "asc", null, null, null, null, null, null, null, null, marker, null, null));
+		var page1 = listHandler.handle(filterValidator.validateAndBuild(
+				1, 2, "reportedAt", "asc", null, null, null, null, null, null, null, null, marker, null, null));
+
+		assertThat(page0.content()).extracting(r -> r.caseCode())
+				.containsExactly("RC-SORT-1", "RC-SORT-2");
+		assertThat(page1.content()).extracting(r -> r.caseCode())
+				.containsExactly("RC-SORT-3", "RC-SORT-4");
+	}
+
+	@Test
+	void sortByStatusUsesWorkflowOrderNotAlphabetical() {
+		authenticateOfficer();
+		String marker = "SORT_STATUS_MARKER";
+		Instant now = Instant.parse("2026-04-01T10:00:00Z");
+
+		insertReportCase(UUID.randomUUID(), "RC-STATUS-RESOLVED", "12", "7948",
+				InternalCaseStatus.RESOLVED.name(), CATEGORY_ID, now, marker);
+		insertReportCase(UUID.randomUUID(), "RC-STATUS-VERIFYING", "12", "7948",
+				InternalCaseStatus.VERIFYING.name(), CATEGORY_ID, now, marker);
+
+		var page = listHandler.handle(filterValidator.validateAndBuild(
+				0, 20, "status", "asc", null, null, null, null, null, null, null, null, marker, null, null));
+
+		assertThat(page.content()).extracting(r -> r.caseCode())
+				.containsExactly("RC-STATUS-VERIFYING", "RC-STATUS-RESOLVED");
+	}
+
+	@Test
+	void sortByUrgencyUsesScoreNotAlphabeticalLabel() {
+		authenticateOfficer();
+		String marker = "SORT_URGENCY_MARKER";
+		Instant now = Instant.parse("2026-04-01T10:00:00Z");
+
+		UUID lowId = UUID.randomUUID();
+		UUID criticalId = UUID.randomUUID();
+		insertReportCase(lowId, "RC-URGENCY-LOW", "12", "7948",
+				InternalCaseStatus.NEW.name(), CATEGORY_ID, now, marker);
+		insertReportCase(criticalId, "RC-URGENCY-CRITICAL", "12", "7948",
+				InternalCaseStatus.NEW.name(), CATEGORY_ID, now, marker);
+		jdbc.update("UPDATE report_cases SET urgency_score = ?, urgency_level = ? WHERE id = ?", 10, "LOW", lowId);
+		jdbc.update("UPDATE report_cases SET urgency_score = ?, urgency_level = ? WHERE id = ?", 90, "CRITICAL", criticalId);
+
+		var page = listHandler.handle(filterValidator.validateAndBuild(
+				0, 20, "urgency", "asc", null, null, null, null, null, null, null, null, marker, null, null));
+
+		assertThat(page.content()).extracting(r -> r.caseCode())
+				.containsExactly("RC-URGENCY-LOW", "RC-URGENCY-CRITICAL");
+	}
+
+	@Test
+	void sortByNonTimeColumnBreaksTiesByReportedAtDesc() {
+		authenticateOfficer();
+		String marker = "SORT_TIEBREAK_MARKER";
+		Instant older = Instant.parse("2026-04-01T08:00:00Z");
+		Instant newer = Instant.parse("2026-04-01T09:00:00Z");
+
+		insertReportCase(UUID.randomUUID(), "RC-TIE-OLDER", "12", "7948",
+				InternalCaseStatus.NEW.name(), CATEGORY_ID, older, marker);
+		insertReportCase(UUID.randomUUID(), "RC-TIE-NEWER", "12", "7948",
+				InternalCaseStatus.NEW.name(), CATEGORY_ID, newer, marker);
+
+		var page = listHandler.handle(filterValidator.validateAndBuild(
+				0, 20, "status", "asc", null, null, null, null, null, null, null, null, marker, null, null));
+
+		assertThat(page.content()).extracting(r -> r.caseCode())
+				.containsExactly("RC-TIE-NEWER", "RC-TIE-OLDER");
+	}
+
+	@Test
 	void invalidCategoryReturns400() {
 		authenticateOfficer();
 
 		assertThatThrownBy(() -> filterValidator.validateAndBuild(
-				0, 20, "desc", null, null, "NOT_A_CATEGORY", null, null, null, null, null, null, null, null))
+				0, 20, null, "desc", null, null, "NOT_A_CATEGORY", null, null, null, null, null, null, null, null))
 				.isInstanceOf(ValidatorException.class);
 	}
 
@@ -82,7 +171,7 @@ class GetInternalReportCasesIntegrationTest {
 		insertReportCase(inScopeCaseId, "RC-DIST-IN", "12", "7948", now);
 		insertReportCase(outOfScopeCaseId, "RC-DIST-OUT", "11", "267", now);
 
-		var query = filterValidator.validateAndBuild(0, 20, "desc", null, null, null, null, null, null, null, null, null, null, null);
+		var query = filterValidator.validateAndBuild(0, 20, null, "desc", null, null, null, null, null, null, null, null, null, null, null);
 		var page = listHandler.handle(query);
 
 		assertThat(page.content()).extracting(r -> r.caseCode()).contains("RC-DIST-IN");
@@ -102,7 +191,7 @@ class GetInternalReportCasesIntegrationTest {
 		insertReportCase(ward2572, "RC-PROV-LIST-2572", "12", "2572", now);
 		insertReportCase(otherProvince, "RC-PROV-LIST-OUT", "11", "267", now);
 
-		var query = filterValidator.validateAndBuild(0, 20, "desc", null, null, null, null, null, null, null, null, null, null, null);
+		var query = filterValidator.validateAndBuild(0, 20, null, "desc", null, null, null, null, null, null, null, null, null, null, null);
 		var page = listHandler.handle(query);
 
 		assertThat(page.content()).extracting(r -> r.caseCode()).contains("RC-PROV-LIST-7948", "RC-PROV-LIST-2572");
@@ -121,7 +210,7 @@ class GetInternalReportCasesIntegrationTest {
 		insertReportCase(province11, "RC-NAT-11", "11", "267", now);
 
 		var query = filterValidator.validateAndBuild(
-				0, 20, "desc", null, null, null, null, null, null, null, null, "RC-NAT", null, null);
+				0, 20, null, "desc", null, null, null, null, null, null, null, null, "RC-NAT", null, null);
 		var page = listHandler.handle(query);
 	}
 
@@ -147,7 +236,7 @@ class GetInternalReportCasesIntegrationTest {
 		insertReportCase(socialCaseId, "RC-CAT-SOCIAL", "12", "7948", InternalCaseStatus.NEW.name(), CATEGORY_ID, now);
 
 		var query = filterValidator.validateAndBuild(
-				0, 20, "desc", null, null, "SOCIAL_ORDER", null, null, null, null, null, null, null, null);
+				0, 20, null, "desc", null, null, "SOCIAL_ORDER", null, null, null, null, null, null, null, null);
 		var page = listHandler.handle(query);
 
 		assertThat(page.content()).extracting(r -> r.caseCode()).contains("RC-CAT-SOCIAL");
@@ -166,7 +255,7 @@ class GetInternalReportCasesIntegrationTest {
 		insertReportCase(ward2572, "RC-WARD-2572", "12", "2572", now);
 
 		var query = filterValidator.validateAndBuild(
-				0, 20, "desc", null, null, null, "12", "7948", null, null, null, null, null, null);
+				0, 20, null, "desc", null, null, null, "12", "7948", null, null, null, null, null, null);
 		var page = listHandler.handle(query);
 
 		assertThat(page.content()).extracting(r -> r.caseCode()).contains("RC-WARD-7948");
@@ -178,7 +267,7 @@ class GetInternalReportCasesIntegrationTest {
 		authenticateOfficer();
 
 		assertThatThrownBy(() -> filterValidator.validateAndBuild(
-				0, 20, "desc", null, null, null, "12", "2572", null, null, null, null, null, null))
+				0, 20, null, "desc", null, null, null, "12", "2572", null, null, null, null, null, null))
 				.isInstanceOf(ValidatorException.class);
 	}
 
@@ -207,7 +296,7 @@ class GetInternalReportCasesIntegrationTest {
 				"Unrelated description");
 
 		var query = filterValidator.validateAndBuild(
-				0, 20, "desc", null, null, null, null, null, null, null, null, "UNIQUE_KEYWORD", null, null);
+				0, 20, null, "desc", null, null, null, null, null, null, null, null, "UNIQUE_KEYWORD", null, null);
 		var page = listHandler.handle(query);
 
 		assertThat(page.content()).extracting(r -> r.caseCode()).contains("RC-SEARCH-UNIQUE");
@@ -225,7 +314,7 @@ class GetInternalReportCasesIntegrationTest {
 		insertAssignedReportCase(UUID.randomUUID(), "RC-OTHER", "12", "7948", otherOfficerId, now);
 
 		var query = filterValidator.validateAndBuild(
-				0, 20, "desc", null, null, null, null, null, null, null, true, null, null, null);
+				0, 20, null, "desc", null, null, null, null, null, null, null, true, null, null, null);
 		var page = listHandler.handle(query);
 
 		assertThat(page.content()).extracting(r -> r.caseCode()).contains("RC-MINE");

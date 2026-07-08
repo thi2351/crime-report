@@ -114,6 +114,9 @@ public final class ReportCaseErrors {
 	public static final ErrorItem INVALID_SORT_DIRECTION =
 			new ErrorItem("sortDirection", "invalid", "Sort direction must be asc or desc.");
 
+	public static final ErrorItem INVALID_SORT_KEY =
+			new ErrorItem("sortKey", "invalid", "Unsupported sort key.");
+
 	public static final ErrorItem INVALID_REPORTED_RANGE =
 			new ErrorItem("reportedTo", "invalid", "reportedFrom must be before or equal to reportedTo.");
 

@@ -152,6 +152,8 @@ export type ListInternalCasesParams = {
   unitQueue?: boolean;
   queuePhase?: 'VERIFICATION' | 'INVESTIGATION';
   search?: string | null;
+  sortKey?: 'caseCode' | 'urgency' | 'status' | 'category' | 'reportedAt' | 'primaryOfficer';
+  sortDirection?: 'asc' | 'desc';
 };
 
 export function listInternalCases(
@@ -160,8 +162,9 @@ export function listInternalCases(
   const search = new URLSearchParams({
     page: String(params.page ?? 0),
     size: String(params.size ?? 20),
-    sortDirection: 'desc',
+    sortDirection: params.sortDirection ?? 'desc',
   });
+  if (params.sortKey) search.set('sortKey', params.sortKey);
   if (params.status) search.set('status', params.status);
   if (params.urgencyLevel) search.set('urgencyLevel', params.urgencyLevel);
   if (params.categoryCode) search.set('categoryCode', params.categoryCode);

@@ -71,6 +71,7 @@ class InternalReportCaseListFilterValidatorTest {
 		var query = validator.validateAndBuild(
 				0,
 				20,
+				null,
 				"desc",
 				"NEW",
 				"HIGH",
@@ -92,7 +93,7 @@ class InternalReportCaseListFilterValidatorTest {
 	@Test
 	void rejectsInvalidStatus() {
 		assertThatThrownBy(() -> validator.validateAndBuild(
-				0, 20, "desc", "NOT_A_STATUS", null, null, null, null, null, null, null, null, null, null))
+				0, 20, null, "desc", "NOT_A_STATUS", null, null, null, null, null, null, null, null, null, null))
 				.isInstanceOf(ValidatorException.class);
 	}
 
@@ -101,7 +102,7 @@ class InternalReportCaseListFilterValidatorTest {
 		when(categoryRepository.findByCode("BOGUS")).thenReturn(Optional.empty());
 
 		assertThatThrownBy(() -> validator.validateAndBuild(
-				0, 20, "desc", null, null, "BOGUS", null, null, null, null, null, null, null, null))
+				0, 20, null, "desc", null, null, "BOGUS", null, null, null, null, null, null, null, null))
 				.isInstanceOf(ValidatorException.class);
 	}
 
@@ -110,6 +111,7 @@ class InternalReportCaseListFilterValidatorTest {
 		assertThatThrownBy(() -> validator.validateAndBuild(
 				0,
 				20,
+				null,
 				"desc",
 				null,
 				null,
@@ -128,35 +130,42 @@ class InternalReportCaseListFilterValidatorTest {
 	@Test
 	void rejectsInvalidSortDirection() {
 		assertThatThrownBy(() -> validator.validateAndBuild(
-				0, 20, "sideways", null, null, null, null, null, null, null, null, null, null, null))
+				0, 20, null, "sideways", null, null, null, null, null, null, null, null, null, null, null))
+				.isInstanceOf(ValidatorException.class);
+	}
+
+	@Test
+	void rejectsInvalidSortKey() {
+		assertThatThrownBy(() -> validator.validateAndBuild(
+				0, 20, "bogusColumn", "desc", null, null, null, null, null, null, null, null, null, null, null))
 				.isInstanceOf(ValidatorException.class);
 	}
 
 	@Test
 	void rejectsUnitQueueWithAssignedToMe() {
 		assertThatThrownBy(() -> validator.validateAndBuild(
-				0, 20, "desc", null, null, null, null, null, null, null, true, null, true, null))
+				0, 20, null, "desc", null, null, null, null, null, null, null, true, null, true, null))
 				.isInstanceOf(ValidatorException.class);
 	}
 
 	@Test
 	void rejectsQueuePhaseWithoutUnitQueue() {
 		assertThatThrownBy(() -> validator.validateAndBuild(
-				0, 20, "desc", null, null, null, null, null, null, null, null, null, null, "VERIFICATION"))
+				0, 20, null, "desc", null, null, null, null, null, null, null, null, null, null, "VERIFICATION"))
 				.isInstanceOf(ValidatorException.class);
 	}
 
 	@Test
 	void rejectsInvalidQueuePhase() {
 		assertThatThrownBy(() -> validator.validateAndBuild(
-				0, 20, "desc", null, null, null, null, null, null, null, null, null, true, "NOT_A_PHASE"))
+				0, 20, null, "desc", null, null, null, null, null, null, null, null, null, true, "NOT_A_PHASE"))
 				.isInstanceOf(ValidatorException.class);
 	}
 
 	@Test
 	void unitQueueForcesVerificationStatusAndResolvesUnit() {
 		var query = validator.validateAndBuild(
-				0, 20, "desc", "VERIFYING", null, null, null, null, null, null, null, null, true, null);
+				0, 20, null, "desc", "VERIFYING", null, null, null, null, null, null, null, null, true, null);
 
 		assertThat(query.filter().unitQueue()).isTrue();
 		assertThat(query.filter().status()).isEqualTo(InternalCaseStatus.NEW);
@@ -167,7 +176,7 @@ class InternalReportCaseListFilterValidatorTest {
 	@Test
 	void investigationPhaseForcesTransferredStatus() {
 		var query = validator.validateAndBuild(
-				0, 20, "desc", null, null, null, null, null, null, null, null, null, true, "INVESTIGATION");
+				0, 20, null, "desc", null, null, null, null, null, null, null, null, null, true, "INVESTIGATION");
 
 		assertThat(query.filter().status()).isEqualTo(InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION);
 	}

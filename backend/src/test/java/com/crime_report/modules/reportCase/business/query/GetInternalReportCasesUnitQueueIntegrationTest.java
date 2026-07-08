@@ -72,7 +72,7 @@ class GetInternalReportCasesUnitQueueIntegrationTest {
 				jdbc, "RC-UQ-ASSIGNED", InternalCaseStatus.NEW, UNIT_W7948, OFFICER_DEMO_ID, 50, reportedAt, TEST_DESCRIPTION);
 
 		var query = filterValidator.validateAndBuild(
-				0, 20, "desc", null, null, null, null, null, null, null, null, null, true, null);
+				0, 20, null, "desc", null, null, null, null, null, null, null, null, null, true, null);
 		var page = listHandler.handle(query);
 
 		assertThat(page.content()).extracting(r -> r.caseCode()).contains("RC-UQ-QUEUED");
@@ -97,7 +97,7 @@ class GetInternalReportCasesUnitQueueIntegrationTest {
 				TEST_DESCRIPTION);
 
 		var query = filterValidator.validateAndBuild(
-				0, 20, "desc", null, null, null, null, null, null, null, null, null, true, "VERIFICATION");
+				0, 20, null, "desc", null, null, null, null, null, null, null, null, null, true, "VERIFICATION");
 		var page = listHandler.handle(query);
 
 		assertThat(page.content()).extracting(r -> r.caseCode()).contains("RC-UQ-NEW");
@@ -120,7 +120,7 @@ class GetInternalReportCasesUnitQueueIntegrationTest {
 				TEST_DESCRIPTION);
 
 		var query = filterValidator.validateAndBuild(
-				0, 20, "desc", null, null, null, null, null, null, null, null, null, true, "INVESTIGATION");
+				0, 20, null, "desc", null, null, null, null, null, null, null, null, null, true, "INVESTIGATION");
 		var page = listHandler.handle(query);
 
 		assertThat(page.content()).extracting(r -> r.caseCode()).contains("RC-UQ-INV");
@@ -138,7 +138,7 @@ class GetInternalReportCasesUnitQueueIntegrationTest {
 				jdbc, "RC-UQ-HIGH", InternalCaseStatus.NEW, UNIT_W7948, null, 90, earlier, TEST_DESCRIPTION);
 
 		var query = filterValidator.validateAndBuild(
-				0, 20, "desc", null, null, null, null, null, null, null, null, null, true, null);
+				0, 20, null, "desc", null, null, null, null, null, null, null, null, null, true, null);
 		var page = listHandler.handle(query);
 
 		List<String> codes = page.content().stream()

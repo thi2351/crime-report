@@ -7,6 +7,7 @@ import com.crime_report.modules.reportCase.business.query.GetInternalReportCases
 import com.crime_report.modules.reportCase.docEntities.repository.CrimeCategoryJpaRepository;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.modules.reportCase.domain.InternalReportCaseListFilter;
+import com.crime_report.modules.reportCase.domain.InternalReportCaseSortKey;
 import com.crime_report.modules.reportCase.domain.UnitQueuePhase;
 import com.crime_report.modules.urgencyscoring.domain.UrgencyLevel;
 import com.crime_report.shared.exception.ErrorItem;
@@ -42,6 +43,7 @@ public class InternalReportCaseListFilterValidator {
 	public GetInternalReportCasesQuery validateAndBuild(
 			int page,
 			int size,
+			String sortKey,
 			String sortDirection,
 			String status,
 			String urgencyLevel,
@@ -54,6 +56,7 @@ public class InternalReportCaseListFilterValidator {
 			String search,
 			Boolean unitQueue,
 			String queuePhase) {
+		InternalReportCaseSortKey key = parseSortKey(sortKey);
 		SortDirection direction = parseSortDirection(sortDirection);
 		UrgencyLevel level = parseUrgencyLevel(urgencyLevel);
 		String validatedCategoryCode = validateCategoryCode(categoryCode);
@@ -75,6 +78,7 @@ public class InternalReportCaseListFilterValidator {
 
 		return new GetInternalReportCasesQuery(
 				PageRequest.of(page, size),
+				key,
 				direction,
 				new InternalReportCaseListFilter(
 						internalStatus,
@@ -121,6 +125,14 @@ public class InternalReportCaseListFilterValidator {
 					"search", "too_long", "Search text must be at most " + MAX_SEARCH_LENGTH + " characters"));
 		}
 		return trimmed;
+	}
+
+	private static InternalReportCaseSortKey parseSortKey(String sortKey) {
+		InternalReportCaseSortKey parsed = InternalReportCaseSortKey.fromParam(sortKey);
+		if (parsed == null) {
+			throw Errors.badRequest(ReportCaseErrors.INVALID_SORT_KEY);
+		}
+		return parsed;
 	}
 
 	private static SortDirection parseSortDirection(String sortDirection) {
