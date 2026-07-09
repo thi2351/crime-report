@@ -6,8 +6,10 @@ import com.crime_report.modules.caselocking.domain.CaseLockValue;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.RedisScript;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -20,6 +22,17 @@ class RedisCaseLockService implements CaseLockService {
 	// Epoch millis, not Instant — no jackson-datatype-jsr310 on the classpath here.
 	private record WirePayload(UUID officerId, String lockToken, long lockedAtEpochMs) {
 	}
+
+	// Acquires if absent or already ours (rotating the token either way); otherwise returns the
+	// current holder's raw value untouched. One atomic script — no GET-then-decide race window.
+	private static final RedisScript<String> ACQUIRE_SCRIPT = RedisScript.of("""
+			local current = redis.call('GET', KEYS[1])
+			if current == false or cjson.decode(current)['officerId'] == ARGV[1] then
+			  redis.call('SET', KEYS[1], ARGV[2], 'PX', ARGV[3])
+			  return nil
+			end
+			return current
+			""", String.class);
 
 	private final RedisAtomicLockOps ops;
 	private final long ttlMs;
@@ -36,37 +49,20 @@ class RedisCaseLockService implements CaseLockService {
 
 	@Override
 	public AcquireCaseLockResult tryAcquire(UUID caseId, UUID officerId) {
-		return tryAcquire(caseId, officerId, true);
-	}
-
-	private AcquireCaseLockResult tryAcquire(UUID caseId, UUID officerId, boolean allowRetryOnRace) {
 		String redisKey = key(caseId);
 		String lockToken = UUID.randomUUID().toString();
 		String payload = serialize(new CaseLockValue(officerId, lockToken, Instant.now()));
 
-		if (ops.acquire(redisKey, payload, ttlMs)) {
+		String conflictRaw = ops.execute(
+				ACQUIRE_SCRIPT, List.of(redisKey), officerId.toString(), payload, String.valueOf(ttlMs));
+		if (conflictRaw == null) {
 			return new AcquireCaseLockResult(true, lockToken, officerId);
 		}
 
-		// Same officer's still-live lock (duplicate tab, reconnect) — rotate the token instead of a false conflict.
-		String raw = ops.get(redisKey);
-		if (raw == null) {
-			// Holder released/expired between acquire and this GET — retry once.
-			return allowRetryOnRace ? tryAcquire(caseId, officerId, false) : conflictResult(caseId);
-		}
-
-		CaseLockValue stored = deserialize(raw);
-		if (stored.officerId().equals(officerId)) {
-			if (ops.compareAndSet(redisKey, raw, payload, ttlMs)) {
-				return new AcquireCaseLockResult(true, lockToken, officerId);
-			}
-			// Same race, one step later — retry once instead of a false self-conflict.
-			if (allowRetryOnRace) {
-				return tryAcquire(caseId, officerId, false);
-			}
-		}
-
-		return conflictResult(caseId);
+		CaseLockValue stored = deserialize(conflictRaw);
+		Long pttl = ops.getExpireMs(redisKey);
+		Instant expiresAt = pttl != null && pttl > 0 ? Instant.now().plusMillis(pttl) : null;
+		return new AcquireCaseLockResult(false, null, stored.officerId(), expiresAt);
 	}
 
 	@Override
@@ -136,16 +132,6 @@ class RedisCaseLockService implements CaseLockService {
 		if (lockToken != null && !lockToken.isBlank() && !stored.lockToken().equals(lockToken)) {
 			throw new IllegalStateException("INVALID_TOKEN");
 		}
-	}
-
-	private AcquireCaseLockResult conflictResult(UUID caseId) {
-		return getStatus(caseId)
-				.map(status -> new AcquireCaseLockResult(
-						false,
-						null,
-						status.lockedByOfficerId(),
-						status.expiresAt()))
-				.orElseGet(() -> new AcquireCaseLockResult(false, null, null, null));
 	}
 
 	private String key(UUID caseId) {

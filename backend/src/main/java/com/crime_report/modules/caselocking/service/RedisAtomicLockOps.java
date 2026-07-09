@@ -26,15 +26,6 @@ final class RedisAtomicLockOps {
 			end
 			""", Long.class);
 
-	private static final RedisScript<Long> COMPARE_AND_SET = RedisScript.of("""
-			if redis.call('GET', KEYS[1]) == ARGV[1] then
-			  redis.call('SET', KEYS[1], ARGV[2], 'PX', ARGV[3])
-			  return 1
-			else
-			  return 0
-			end
-			""", Long.class);
-
 	private final StringRedisTemplate redis;
 
 	RedisAtomicLockOps(StringRedisTemplate redis) {
@@ -67,9 +58,8 @@ final class RedisAtomicLockOps {
 		return deleted != null && deleted == 1L;
 	}
 
-	/** Replaces the stored value and TTL only if the current value still equals {@code expectedValue}. */
-	boolean compareAndSet(String key, String expectedValue, String newValue, long ttlMs) {
-		Long swapped = redis.execute(COMPARE_AND_SET, List.of(key), expectedValue, newValue, String.valueOf(ttlMs));
-		return swapped != null && swapped == 1L;
+	/** Passthrough for callers with their own script (e.g. RedisCaseLockService's acquire-or-conflict script). */
+	<T> T execute(RedisScript<T> script, List<String> keys, Object... args) {
+		return redis.execute(script, keys, args);
 	}
 }
