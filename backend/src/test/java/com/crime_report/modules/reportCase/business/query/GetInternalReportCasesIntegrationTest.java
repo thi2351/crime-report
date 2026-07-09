@@ -152,6 +152,61 @@ class GetInternalReportCasesIntegrationTest {
 	}
 
 	@Test
+	void sortByCaseCodeOrdersLexicographically() {
+		authenticateOfficer();
+		String marker = "SORT_CASECODE_MARKER";
+		Instant now = Instant.parse("2026-04-01T10:00:00Z");
+
+		insertReportCase(UUID.randomUUID(), "RC-CODE-BRAVO", "12", "7948",
+				InternalCaseStatus.NEW.name(), CATEGORY_ID, now, marker);
+		insertReportCase(UUID.randomUUID(), "RC-CODE-ALPHA", "12", "7948",
+				InternalCaseStatus.NEW.name(), CATEGORY_ID, now, marker);
+
+		var page = listHandler.handle(filterValidator.validateAndBuild(
+				0, 20, "caseCode", "asc", null, null, null, null, null, null, null, null, marker, null, null));
+
+		assertThat(page.content()).extracting(r -> r.caseCode())
+				.containsExactly("RC-CODE-ALPHA", "RC-CODE-BRAVO");
+	}
+
+	@Test
+	void sortByCategoryOrdersAlphabeticallyByName() {
+		authenticateOfficer();
+		String marker = "SORT_CATEGORY_MARKER";
+		Instant now = Instant.parse("2026-04-01T10:00:00Z");
+		UUID drugsCategoryId = UUID.fromString("e0000001-0000-4000-8000-000000000002");
+
+		insertReportCase(UUID.randomUUID(), "RC-CAT-SORT-SOCIAL", "12", "7948",
+				InternalCaseStatus.NEW.name(), CATEGORY_ID, now, marker);
+		insertReportCase(UUID.randomUUID(), "RC-CAT-SORT-DRUGS", "12", "7948",
+				InternalCaseStatus.NEW.name(), drugsCategoryId, now, marker);
+
+		var page = listHandler.handle(filterValidator.validateAndBuild(
+				0, 20, "category", "asc", null, null, null, null, null, null, null, null, marker, null, null));
+
+		assertThat(page.content()).extracting(r -> r.caseCode())
+				.containsExactly("RC-CAT-SORT-DRUGS", "RC-CAT-SORT-SOCIAL");
+	}
+
+	@Test
+	void sortByPrimaryOfficerOrdersByUsername() {
+		authenticate("commander.national.demo");
+		String marker = "SORT_OFFICER_MARKER";
+		Instant now = Instant.parse("2026-04-01T10:00:00Z");
+		UUID officerDemo = UUID.fromString("b0000001-0000-4000-8000-000000000002"); // username: officer.demo
+		UUID officerDemo2 = UUID.fromString("b0000001-0000-4000-8000-000000000008"); // username: officer.demo2
+
+		insertAssignedReportCase(UUID.randomUUID(), "RC-OFFICER-2", "12", "7948", officerDemo2, now, marker);
+		insertAssignedReportCase(UUID.randomUUID(), "RC-OFFICER-1", "12", "7948", officerDemo, now, marker);
+
+		var page = listHandler.handle(filterValidator.validateAndBuild(
+				0, 20, "primaryOfficer", "asc", null, null, null, null, null, null, null, null, marker, null, null));
+
+		assertThat(page.content()).extracting(r -> r.caseCode())
+				.containsExactly("RC-OFFICER-1", "RC-OFFICER-2");
+	}
+
+	@Test
 	void invalidCategoryReturns400() {
 		authenticateOfficer();
 
@@ -328,6 +383,17 @@ class GetInternalReportCasesIntegrationTest {
 			String wardCode,
 			UUID officerId,
 			Instant reportedAt) {
+		insertAssignedReportCase(caseId, caseCode, provinceCode, wardCode, officerId, reportedAt, "Assigned case");
+	}
+
+	private void insertAssignedReportCase(
+			UUID caseId,
+			String caseCode,
+			String provinceCode,
+			String wardCode,
+			UUID officerId,
+			Instant reportedAt,
+			String description) {
 		jdbc.update(
 				"""
 				INSERT INTO report_cases (
@@ -341,7 +407,7 @@ class GetInternalReportCasesIntegrationTest {
 				caseId,
 				caseCode,
 				CATEGORY_ID,
-				"Assigned case",
+				description,
 				Timestamp.from(reportedAt),
 				Timestamp.from(reportedAt),
 				InternalCaseStatus.NEW.name(),
