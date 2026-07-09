@@ -14,6 +14,7 @@ import com.crime_report.modules.reportCase.domain.ReportCaseRow;
 import com.crime_report.modules.reportCase.domain.ReportCaseWithCategoryRow;
 import com.crime_report.modules.reportCase.domain.UnitQueueSql;
 import com.crime_report.modules.urgencyscoring.domain.UrgencyAnswerMaps;
+import com.crime_report.modules.urgencyscoring.domain.UrgencyLevel;
 import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.pagination.SortDirection;
 import org.springframework.dao.DuplicateKeyException;
@@ -51,11 +52,11 @@ public class ReportCaseJdbcRepository {
 					null,
 					null);
 
-	private static final String STATUS_SORT_EXPRESSION = buildStatusSortExpression();
+	private static final String STATUS_SORT_EXPRESSION = buildOrdinalCaseExpression("rc.status", InternalCaseStatus.values());
+	private static final String URGENCY_SORT_EXPRESSION = buildOrdinalCaseExpression("rc.urgency_level", UrgencyLevel.values());
 
-	private static String buildStatusSortExpression() {
-		StringBuilder sql = new StringBuilder("CASE rc.status");
-		InternalCaseStatus[] values = InternalCaseStatus.values();
+	private static <E extends Enum<E>> String buildOrdinalCaseExpression(String column, E[] values) {
+		StringBuilder sql = new StringBuilder("CASE ").append(column);
 		for (int i = 0; i < values.length; i++) {
 			sql.append(" WHEN '").append(values[i].name()).append("' THEN ").append(i);
 		}
@@ -627,13 +628,18 @@ public class ReportCaseJdbcRepository {
 		}
 		String primaryColumn = switch (sortKey) {
 			case CASE_CODE -> "rc.case_code";
-			case URGENCY -> "rc.urgency_score";
+			case URGENCY -> URGENCY_SORT_EXPRESSION;
 			case STATUS -> STATUS_SORT_EXPRESSION;
 			case CATEGORY -> "cc.name";
 			case PRIMARY_OFFICER -> "au.username";
 			case REPORTED_AT -> throw new IllegalStateException("handled above");
 		};
-		return " ORDER BY " + primaryColumn + " " + direction + ", rc.reported_at DESC";
+		// urgency_level is nullable (chk_report_cases_urgency_level) and the ordinal CASE
+		// expressions fall through to SQL NULL for any unmatched value; pin those rows to
+		// the end regardless of direction instead of leaving their position DB-dependent.
+		boolean ordinalExpression = sortKey == InternalReportCaseSortKey.STATUS || sortKey == InternalReportCaseSortKey.URGENCY;
+		String nullsClause = ordinalExpression ? " NULLS LAST" : "";
+		return " ORDER BY " + primaryColumn + " " + direction + nullsClause + ", rc.reported_at DESC";
 	}
 
 	private static OfficerListQuery buildOfficerListQuery(CurrentUser user, InternalReportCaseListFilter filter) {

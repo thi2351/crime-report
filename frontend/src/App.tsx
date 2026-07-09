@@ -93,7 +93,14 @@ export default function App() {
             </RequirePermission>
           }
         />
-        <Route path="/internal/dashboard" element={<CommanderDashboardPage />} />
+        <Route
+          path="/internal/dashboard"
+          element={
+            <RequirePermission permission="dashboard:read">
+              <CommanderDashboardPage />
+            </RequirePermission>
+          }
+        />
         <Route
           path="/internal/roster"
           element={

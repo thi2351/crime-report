@@ -111,7 +111,7 @@ class GetInternalReportCasesIntegrationTest {
 	}
 
 	@Test
-	void sortByUrgencyUsesScoreNotAlphabeticalLabel() {
+	void sortByUrgencyUsesLevelOrdinalNotAlphabetical() {
 		authenticateOfficer();
 		String marker = "SORT_URGENCY_MARKER";
 		Instant now = Instant.parse("2026-04-01T10:00:00Z");
@@ -130,6 +130,62 @@ class GetInternalReportCasesIntegrationTest {
 
 		assertThat(page.content()).extracting(r -> r.caseCode())
 				.containsExactly("RC-URGENCY-LOW", "RC-URGENCY-CRITICAL");
+	}
+
+	@Test
+	void sortByUrgencyTreatsSameLevelAsTiedRegardlessOfScore() {
+		authenticateOfficer();
+		String marker = "SORT_URGENCY_TIE_MARKER";
+		Instant older = Instant.parse("2026-04-01T08:00:00Z");
+		Instant newer = Instant.parse("2026-04-01T09:00:00Z");
+
+		UUID higherScoreId = UUID.randomUUID();
+		UUID lowerScoreId = UUID.randomUUID();
+		insertReportCase(higherScoreId, "RC-URGENCY-TIE-OLDER", "12", "7948",
+				InternalCaseStatus.NEW.name(), CATEGORY_ID, older, marker);
+		insertReportCase(lowerScoreId, "RC-URGENCY-TIE-NEWER", "12", "7948",
+				InternalCaseStatus.NEW.name(), CATEGORY_ID, newer, marker);
+		// Same urgencyLevel (CRITICAL) but different urgency_score — the UI only ever shows
+		// the level badge, never the score, so these must sort as tied (by reportedAt DESC),
+		// not by the invisible score.
+		jdbc.update("UPDATE report_cases SET urgency_score = ?, urgency_level = ? WHERE id = ?", 135, "CRITICAL", higherScoreId);
+		jdbc.update("UPDATE report_cases SET urgency_score = ?, urgency_level = ? WHERE id = ?", 100, "CRITICAL", lowerScoreId);
+
+		var page = listHandler.handle(filterValidator.validateAndBuild(
+				0, 20, "urgency", "asc", null, null, null, null, null, null, null, null, marker, null, null));
+
+		assertThat(page.content()).extracting(r -> r.caseCode())
+				.containsExactly("RC-URGENCY-TIE-NEWER", "RC-URGENCY-TIE-OLDER");
+	}
+
+	@Test
+	void sortByUrgencyPutsNullLevelLastRegardlessOfDirection() {
+		authenticateOfficer();
+		String marker = "SORT_URGENCY_NULL_MARKER";
+		Instant now = Instant.parse("2026-04-01T10:00:00Z");
+
+		UUID lowId = UUID.randomUUID();
+		UUID criticalId = UUID.randomUUID();
+		UUID nullLevelId = UUID.randomUUID();
+		insertReportCase(lowId, "RC-URGENCY-NULL-LOW", "12", "7948",
+				InternalCaseStatus.NEW.name(), CATEGORY_ID, now, marker);
+		insertReportCase(criticalId, "RC-URGENCY-NULL-CRITICAL", "12", "7948",
+				InternalCaseStatus.NEW.name(), CATEGORY_ID, now, marker);
+		insertReportCase(nullLevelId, "RC-URGENCY-NULL-UNSCORED", "12", "7948",
+				InternalCaseStatus.NEW.name(), CATEGORY_ID, now, marker);
+		jdbc.update("UPDATE report_cases SET urgency_score = ?, urgency_level = ? WHERE id = ?", 10, "LOW", lowId);
+		jdbc.update("UPDATE report_cases SET urgency_score = ?, urgency_level = ? WHERE id = ?", 90, "CRITICAL", criticalId);
+		jdbc.update("UPDATE report_cases SET urgency_score = NULL, urgency_level = NULL WHERE id = ?", nullLevelId);
+
+		var ascending = listHandler.handle(filterValidator.validateAndBuild(
+				0, 20, "urgency", "asc", null, null, null, null, null, null, null, null, marker, null, null));
+		assertThat(ascending.content()).extracting(r -> r.caseCode())
+				.containsExactly("RC-URGENCY-NULL-LOW", "RC-URGENCY-NULL-CRITICAL", "RC-URGENCY-NULL-UNSCORED");
+
+		var descending = listHandler.handle(filterValidator.validateAndBuild(
+				0, 20, "urgency", "desc", null, null, null, null, null, null, null, null, marker, null, null));
+		assertThat(descending.content()).extracting(r -> r.caseCode())
+				.containsExactly("RC-URGENCY-NULL-CRITICAL", "RC-URGENCY-NULL-LOW", "RC-URGENCY-NULL-UNSCORED");
 	}
 
 	@Test

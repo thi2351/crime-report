@@ -219,9 +219,7 @@ export function InternalSidebar({
           to: '/internal/dashboard',
           label: COPY.dashboard,
           icon: <LayoutDashboard size={14} />,
-          show:
-            (user?.roles?.includes('ADMIN') ?? false) ||
-            (user?.roles?.includes('COMMANDER') ?? false),
+          show: adminPermissions.includes('dashboard:read'),
           sectionLabel:
             adminPermissions.includes('report_case:read') || adminPermissions.includes('unit_shift:read')
               ? undefined
@@ -231,7 +229,6 @@ export function InternalSidebar({
     }
 
     const permissions = getStoredUser()?.permissions ?? [];
-    const role = deriveRole(user ?? {});
     return [
       {
         to: '/internal/cases',
@@ -249,7 +246,7 @@ export function InternalSidebar({
         to: '/internal/dashboard',
         label: COPY.dashboard,
         icon: <LayoutDashboard size={14} />,
-        show: role === 'commander' || permissions.includes('report_case:read'),
+        show: permissions.includes('dashboard:read'),
       },
     ] satisfies NavigationItem[];
   }, [pendingRouting.length, user, variant]);

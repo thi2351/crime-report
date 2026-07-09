@@ -559,10 +559,7 @@ export function InternalCaseDetailPage() {
                   onUploaded={() => void loadDetail(caseId)}
                 />
               )}
-            </div>
 
-            <div className="flex flex-col gap-3">
-              {caseId && isAdmin && <ReporterIdentityDecryptPanel caseId={caseId} />}
               {caseId && detail && (
                 <CaseNotesPanel
                   caseId={caseId}
@@ -573,6 +570,10 @@ export function InternalCaseDetailPage() {
                   onOpenVersionHistory={openVersionHistory}
                 />
               )}
+            </div>
+
+            <div className="flex flex-col gap-3">
+              {caseId && isAdmin && <ReporterIdentityDecryptPanel caseId={caseId} />}
               {caseId && (
                 <CaseTeamPanel
                   caseId={caseId}
