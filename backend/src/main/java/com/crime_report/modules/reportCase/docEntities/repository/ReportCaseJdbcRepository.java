@@ -42,13 +42,15 @@ public class ReportCaseJdbcRepository {
 					rs.getString("category_code"),
 					rs.getString("category_name"),
 					rs.getString("primary_officer_username"),
-					rs.getString("handling_unit_name"));
+					rs.getString("handling_unit_name"),
+					rs.getString("receiving_unit_name"));
 
 	private static final RowMapper<ReportCaseWithCategoryRow> CITIZEN_LIST_ROW_MAPPER = (rs, rowNum) ->
 			new ReportCaseWithCategoryRow(
 					mapReportCaseRow(rs),
 					rs.getString("category_code"),
 					rs.getString("category_name"),
+					null,
 					null,
 					null);
 
@@ -770,7 +772,8 @@ public class ReportCaseJdbcRepository {
 				       rc.handling_unit_id, pca.user_id AS primary_officer_id, rc.receiving_unit_id, rc.version, rc.created_at,
 				       cc.code AS category_code, cc.name AS category_name,
 				       au.username AS primary_officer_username,
-				       pu.name AS handling_unit_name
+				       pu.name AS handling_unit_name,
+				       ru.name AS receiving_unit_name
 				""";
 	}
 
@@ -784,6 +787,7 @@ public class ReportCaseJdbcRepository {
 				  AND pca.removed_at IS NULL
 				 LEFT JOIN users au ON au.id = pca.user_id
 				 LEFT JOIN police_units pu ON pu.id = rc.handling_unit_id
+				 LEFT JOIN police_units ru ON ru.id = rc.receiving_unit_id
 				""";
 	}
 

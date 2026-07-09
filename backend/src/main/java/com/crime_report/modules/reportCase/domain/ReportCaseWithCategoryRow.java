@@ -8,10 +8,11 @@ public record ReportCaseWithCategoryRow(
 		String categoryCode,
 		String categoryName,
 		String primaryOfficerUsername,
-		String handlingUnitName) {
+		String handlingUnitName,
+		String receivingUnitName) {
 
 	public ReportCaseWithCategoryRow(ReportCaseRow reportCase, String categoryCode, String categoryName) {
-		this(reportCase, categoryCode, categoryName, null, null);
+		this(reportCase, categoryCode, categoryName, null, null, null);
 	}
 
 	public UUID id() {

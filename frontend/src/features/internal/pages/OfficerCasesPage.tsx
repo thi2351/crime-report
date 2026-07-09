@@ -195,13 +195,13 @@ export function OfficerCasesPage() {
     const items: Array<{ id: QueueTab; label: string; count?: number }> = [
       { id: 'unit', label: COPY.tabUnit, count: queueTab === 'unit' ? totalElements : undefined },
       { id: 'mine', label: COPY.tabMine, count: queueTab === 'mine' ? totalElements : undefined },
-      { id: 'all', label: tabAllLabel },
+      { id: 'all', label: tabAllLabel, count: queueTab === 'all' ? totalElements : undefined },
     ];
     if (hasRoutingPermission) {
       items.push({
         id: 'pending',
         label: COPY.tabPending,
-        count: pendingRouting.length,
+        count: queueTab === 'pending' ? pendingRouting.length : undefined,
       });
     }
     return items;
@@ -589,10 +589,7 @@ export function OfficerCasesPage() {
             c.handlingUnitName,
             currentUserId,
           );
-          return (
-            assignment.officerLabel ??
-            (assignment.isUnassigned ? c.handlingUnitName ?? '—' : '—')
-          );
+          return assignment.officerLabel ?? '—';
         },
       },
       {

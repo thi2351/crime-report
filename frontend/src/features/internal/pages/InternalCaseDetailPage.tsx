@@ -517,7 +517,7 @@ export function InternalCaseDetailPage() {
                 </div>
               </section>
 
-              {(detail.handlingUnitName || detail.receivingUnitId) && (
+              {(detail.handlingUnitName || detail.receivingUnitName) && (
                 <section className="rounded-lg border border-border bg-card p-4">
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     {detail.handlingUnitName && (
@@ -526,12 +526,10 @@ export function InternalCaseDetailPage() {
                         <p className="text-[13px] font-medium">{detail.handlingUnitName}</p>
                       </div>
                     )}
-                    {detail.receivingUnitId && (
+                    {detail.receivingUnitName && (
                       <div>
                         <SectionLabel>{COPY.receivingUnit}</SectionLabel>
-                        <p className="text-[13px] font-medium font-mono-case text-muted-foreground">
-                          {detail.receivingUnitId}
-                        </p>
+                        <p className="text-[13px] font-medium">{detail.receivingUnitName}</p>
                       </div>
                     )}
                   </div>

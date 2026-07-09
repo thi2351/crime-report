@@ -104,7 +104,7 @@ class ReportCaseResponseMapperTest {
 				now);
 
 		var detailRow = new ReportCaseWithCategoryRow(
-				reportCase, "DRUGS", "Ma túy", "officer.demo", "CAP Phường Bến Thành");
+				reportCase, "DRUGS", "Ma túy", "officer.demo", "CAP Phường Bến Thành", "CAP Phường Xóm Chiếu");
 		var pending = evidence(caseId, "pending.jpg", EvidenceUploadStatus.PendingUpload, expiresAt);
 		var uploaded = evidence(caseId, "done.jpg", EvidenceUploadStatus.Uploaded, null);
 		var deleted = evidence(caseId, "removed.jpg", EvidenceUploadStatus.Deleted, null);
@@ -133,6 +133,7 @@ class ReportCaseResponseMapperTest {
 		assertThat(response.version()).isEqualTo(3);
 		assertThat(response.primaryOfficerUsername()).isEqualTo("officer.demo");
 		assertThat(response.handlingUnitName()).isEqualTo("CAP Phường Bến Thành");
+		assertThat(response.receivingUnitName()).isEqualTo("CAP Phường Xóm Chiếu");
 		assertThat(response.evidenceSummary()).isEqualTo(summary);
 		assertThat(response.activityLog()).isEqualTo(activityLog);
 		assertThat(response.evidence()).hasSize(2);

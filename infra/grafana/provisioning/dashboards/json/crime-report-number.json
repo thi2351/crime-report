@@ -1219,7 +1219,7 @@
           "editorMode": "code",
           "format": "table",
           "rawQuery": true,
-          "rawSql": "SELECT\r\n  COUNT(*)::double precision AS value\r\nFROM report_cases rc\r\nWHERE rc.deleted_at IS NULL\r\n  AND (\r\n    '$provinceId' = '' OR '$provinceId' = 'all'\r\n    OR rc.province_code = '$provinceId'\r\n  )\r\n  AND (\r\n    '$wardId' = '' OR '$wardId' = 'all'\r\n    OR rc.ward_code = '$wardId'\r\n  )\r\n  AND rc.status NOT IN ('RESOLVED', 'SPAM')\r\n  AND rc.primary_officer_id IS NULL;",
+          "rawSql": "SELECT\r\n  COUNT(*)::double precision AS value\r\nFROM report_cases rc\r\nLEFT JOIN case_assignments pca\r\n  ON pca.case_id = rc.id\r\n AND pca.assignment_role = 'PRIMARY'\r\n AND pca.removed_at IS NULL\r\nWHERE rc.deleted_at IS NULL\r\n  AND (\r\n    '$provinceId' = '' OR '$provinceId' = 'all'\r\n    OR rc.province_code = '$provinceId'\r\n  )\r\n  AND (\r\n    '$wardId' = '' OR '$wardId' = 'all'\r\n    OR rc.ward_code = '$wardId'\r\n  )\r\n  AND rc.status NOT IN ('RESOLVED', 'SPAM')\r\n  AND pca.user_id IS NULL;",
           "refId": "A",
           "sql": {
             "columns": [
@@ -1603,7 +1603,25 @@
     "from": "now-12h",
     "to": "now"
   },
-  "timepicker": {},
+  "timepicker": {
+    "quick_ranges": [
+      { "display": "5 phút gần đây", "from": "now-5m", "to": "now" },
+      { "display": "15 phút gần đây", "from": "now-15m", "to": "now" },
+      { "display": "30 phút gần đây", "from": "now-30m", "to": "now" },
+      { "display": "1 giờ gần đây", "from": "now-1h", "to": "now" },
+      { "display": "3 giờ gần đây", "from": "now-3h", "to": "now" },
+      { "display": "6 giờ gần đây", "from": "now-6h", "to": "now" },
+      { "display": "12 giờ gần đây", "from": "now-12h", "to": "now" },
+      { "display": "Hôm nay", "from": "now/d", "to": "now/d" },
+      { "display": "24 giờ gần đây", "from": "now-24h", "to": "now" },
+      { "display": "Hôm qua", "from": "now-1d/d", "to": "now-1d/d" },
+      { "display": "3 ngày gần đây", "from": "now-3d", "to": "now" },
+      { "display": "7 ngày gần đây", "from": "now-7d", "to": "now" },
+      { "display": "Tuần này", "from": "now/w", "to": "now/w" },
+      { "display": "30 ngày gần đây", "from": "now-30d", "to": "now" },
+      { "display": "Tháng này", "from": "now/M", "to": "now/M" }
+    ]
+  },
   "timezone": "browser",
   "title": "Crime report number",
   "uid": "ffqt9q8wsc1s0c",

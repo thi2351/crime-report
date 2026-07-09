@@ -122,6 +122,7 @@ public class ReportCaseResponseMapper {
 				reportCase.receivingUnitId(),
 				row.primaryOfficerUsername(),
 				row.handlingUnitName(),
+				row.receivingUnitName(),
 				reportCase.version(),
 				evidenceSummary,
 				activityLog,

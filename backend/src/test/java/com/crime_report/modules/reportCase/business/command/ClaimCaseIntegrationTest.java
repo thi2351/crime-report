@@ -38,6 +38,7 @@ class ClaimCaseIntegrationTest {
 	private static final UUID OFFICER_DEMO2 = UUID.fromString("b0000001-0000-4000-8000-000000000008");
 	private static final UUID INVESTIGATOR_CYBER = UUID.fromString("b0000001-0000-4000-8000-000000000018");
 	private static final UUID OFFICER_W524 = UUID.fromString("b0000001-0000-4000-8000-00000000000a");
+	private static final UUID COMMANDER_WARD = UUID.fromString("b0000001-0000-4000-8000-000000000004");
 	private static final UUID UNIT_W7948 = UUID.fromString("f0000001-0000-4000-8000-000000000001");
 	private static final UUID UNIT_PA05 = UUID.fromString("f0000001-0000-4000-8000-000000000006");
 
@@ -212,6 +213,18 @@ class ClaimCaseIntegrationTest {
 		assertThatThrownBy(() -> claimHandler.handle(new ClaimCaseCommand(caseId)))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getHttpCode()).isEqualTo(HttpStatus.FORBIDDEN));
+	}
+
+	@Test
+	void commanderCanClaimWithoutOnDutyShift() {
+		UUID caseId = insertQueuedCase("RC-CLAIM-CMD");
+		authenticate("commander.ward.demo");
+
+		var detail = claimHandler.handle(new ClaimCaseCommand(caseId));
+
+		assertThat(detail.status()).isEqualTo(InternalCaseStatus.VERIFYING.name());
+		assertThat(loadOfficerId(caseId)).isEqualTo(COMMANDER_WARD);
+		assertThat(primaryAssignmentExists(caseId, COMMANDER_WARD)).isTrue();
 	}
 
 	@Test

@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.crime_report.modules.auth.domain.CurrentUser;
+import com.crime_report.modules.auth.domain.RoleCode;
 import com.crime_report.modules.auth.service.CaseAccessPolicy;
 import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.dispatch.docentities.repository.DispatchQueryRepository;
@@ -134,6 +135,9 @@ public class ClaimCaseHandler {
 	}
 
 	private void requireOnDutyForRole(CurrentUser user, UUID handlingUnitId, String roleOnDuty) {
+		if (user.hasRole(RoleCode.COMMANDER) || user.hasRole(RoleCode.ADMIN)) {
+			return;
+		}
 		if (!dispatchQueryRepository.isOnDutyRoleAtUnit(user.id(), handlingUnitId, roleOnDuty)) {
 			throw Errors.forbidden(RoutingErrors.OFF_DUTY_CANNOT_CLAIM);
 		}

@@ -25,6 +25,7 @@ public record InternalReportCaseDetailResponse(
 		UUID receivingUnitId,
 		String primaryOfficerUsername,
 		String handlingUnitName,
+		String receivingUnitName,
 		int version,
 		EvidenceSummaryResponse evidenceSummary,
 		List<CaseEventView> activityLog,

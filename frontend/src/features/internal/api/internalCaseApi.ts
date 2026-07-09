@@ -89,6 +89,7 @@ export type InternalCaseDetail = {
   receivingUnitId: string | null;
   primaryOfficerUsername: string | null;
   handlingUnitName: string | null;
+  receivingUnitName: string | null;
   version: number;
   caseStaff: CaseStaffMember[];
   evidenceSummary: {
