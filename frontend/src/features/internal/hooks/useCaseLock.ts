@@ -39,6 +39,10 @@ export function useCaseLock(caseId: string | undefined, officerId: string | null
       setState({ ...INITIAL, loading: false });
       return;
     }
+    // Rebind as const: TS narrows the closed-over param at the guard above, but that narrowing
+    // doesn't reliably carry into nested function declarations below (run, onBeforeUnload).
+    const activeCaseId = caseId;
+    const activeOfficerId = officerId;
 
     let cancelled = false;
     let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
@@ -100,7 +104,7 @@ export function useCaseLock(caseId: string | undefined, officerId: string | null
     async function run() {
       setState((s) => ({ ...s, loading: true }));
       try {
-        await attemptAcquire(caseId, officerId, false);
+        await attemptAcquire(activeCaseId, activeOfficerId, false);
       } catch {
         if (!cancelled) {
           setState({ ...INITIAL, loading: false });
@@ -113,7 +117,7 @@ export function useCaseLock(caseId: string | undefined, officerId: string | null
     function onBeforeUnload() {
       const token = acquiredToken;
       if (token) {
-        releaseCaseLockBeacon(caseId, officerId, token);
+        releaseCaseLockBeacon(activeCaseId, activeOfficerId, token);
       }
     }
 
@@ -125,7 +129,7 @@ export function useCaseLock(caseId: string | undefined, officerId: string | null
       if (heartbeatTimer) clearInterval(heartbeatTimer);
       const token = acquiredToken;
       if (token) {
-        void releaseCaseLock(caseId, officerId, token).catch(() => {
+        void releaseCaseLock(activeCaseId, activeOfficerId, token).catch(() => {
           // best-effort on unmount/case change
         });
       }
