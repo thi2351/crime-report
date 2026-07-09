@@ -13,6 +13,7 @@ import com.crime_report.modules.reportCase.business.command.SubmitReportCaseHand
 import com.crime_report.modules.reportCase.docEntities.repository.PoliceUnitJdbcRepository;
 import com.crime_report.modules.reportCase.docEntities.repository.ReportCaseJdbcRepository;
 import com.crime_report.modules.reportCase.domain.InternalReportCaseListFilter;
+import com.crime_report.modules.reportCase.domain.InternalReportCaseSortKey;
 import com.crime_report.shared.pagination.SortDirection;
 import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
 import com.crime_report.testsupport.DispatchRoutingTestFixtures;
@@ -163,7 +164,8 @@ class WardProvinceReferentialIntegrityIntegrationTest extends AbstractPostgresIn
 		long count = reportCaseRepository.countForOfficer(wardOfficer, filter);
 		assertThat(count).isGreaterThanOrEqualTo(0L);
 
-		var page = reportCaseRepository.findForOfficer(wardOfficer, filter, SortDirection.DESC, 0, 5);
+		var page = reportCaseRepository.findForOfficer(
+				wardOfficer, filter, InternalReportCaseSortKey.REPORTED_AT, SortDirection.DESC, 0, 5);
 		assertThat(page).isNotNull();
 	}
 
