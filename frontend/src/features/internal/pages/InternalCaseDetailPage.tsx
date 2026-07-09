@@ -10,6 +10,7 @@ import {
   canResolveCloseCase,
   canSpamCloseCase,
   canReopenCase,
+  canEditCaseNotes,
 } from '@/features/internal/internalCaseAccess';
 import { CaseClaimBanner } from '@/features/internal/components/CaseClaimBanner';
 import { CaseLockBanner } from '@/features/internal/components/CaseLockBanner';
@@ -59,8 +60,6 @@ const COPY = {
   tabTransfer: 'Chuyển giao',
   tabHistory: 'Lịch sử',
   transferTabDisabled: 'Bạn không có quyền chuyển giao vụ việc này.',
-  internalModeNote:
-    'Chế độ xem nội bộ — nhận vụ việc từ hàng đợi đơn vị trước khi thao tác xử lý.',
   viewEvidence: 'Xem',
   fileOpenError: 'Không thể mở tệp',
   uploadSectionTitle: 'Tải bằng chứng',
@@ -74,6 +73,8 @@ const COPY = {
   closeResolved: 'Đóng hồ sơ',
   markSpam: 'Tin giả',
   reopen: 'Mở lại',
+  editRecord: 'Sửa hồ sơ',
+  editModeDone: 'Xong',
 } as const;
 
 const DETAIL_TABS = ['info', 'transfer', 'history'] as const;
@@ -265,6 +266,11 @@ export function InternalCaseDetailPage() {
   const [closeDialogOpen, setCloseDialogOpen] = useState(false);
   const [spamDialogOpen, setSpamDialogOpen] = useState(false);
   const [reopenDialogOpen, setReopenDialogOpen] = useState(false);
+  const [editMode, setEditMode] = useState(false);
+
+  useEffect(() => {
+    setEditMode(false);
+  }, [caseId]);
 
   function openVersionHistory(noteId: string, highlightVersion?: number) {
     setVersionHistoryNoteId(noteId);
@@ -355,6 +361,7 @@ export function InternalCaseDetailPage() {
   const showResolveClose = canResolveCloseCase(detail, currentUserId) && !caseLock.readOnlyLock;
   const showSpamClose = canSpamCloseCase(detail, currentUserId) && !caseLock.readOnlyLock;
   const showReopen = canReopenCase(detail, currentUserId) && !caseLock.readOnlyLock;
+  const showEditToggle = canEditCaseNotes(detail, currentUserId) && !caseLock.readOnlyLock;
 
   return (
     <div className="mx-auto max-w-[900px] px-6 py-6 pb-20">
@@ -373,8 +380,17 @@ export function InternalCaseDetailPage() {
         <CaseLockBanner lockedByOfficerName={caseLock.lockedByOfficerName} />
       )}
 
-      {(showResolveClose || showSpamClose || showReopen) && caseId && (
+      {(showEditToggle || showResolveClose || showSpamClose || showReopen) && caseId && (
         <div className="mb-4 flex flex-wrap gap-2">
+          {showEditToggle && (
+            <button
+              type="button"
+              onClick={() => setEditMode((v) => !v)}
+              className="rounded border border-border px-3 py-2 text-sm hover:bg-canvas"
+            >
+              {editMode ? COPY.editModeDone : COPY.editRecord}
+            </button>
+          )}
           {showResolveClose && (
             <button
               type="button"
@@ -552,6 +568,7 @@ export function InternalCaseDetailPage() {
                   caseId={caseId}
                   detail={detail}
                   currentUserId={currentUserId}
+                  editMode={editMode}
                   onUpdated={() => void loadDetail(caseId)}
                   onOpenVersionHistory={openVersionHistory}
                 />
@@ -565,9 +582,6 @@ export function InternalCaseDetailPage() {
                   onUpdated={() => void loadDetail(caseId)}
                 />
               )}
-              <div className="rounded-md border border-accent/20 bg-amber-50 px-3 py-2.5 text-[11.5px] leading-snug text-amber-900/80">
-                {COPY.internalModeNote}
-              </div>
             </div>
           </div>
         </TabsContent>

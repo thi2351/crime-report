@@ -63,6 +63,7 @@ type CaseNotesPanelProps = {
   caseId: string;
   detail: InternalCaseDetail;
   currentUserId: string | null;
+  editMode: boolean;
   onUpdated: () => void;
   onOpenVersionHistory: (noteId: string, highlightVersion?: number) => void;
 };
@@ -71,6 +72,7 @@ export function CaseNotesPanel({
   caseId,
   detail,
   currentUserId,
+  editMode,
   onUpdated,
   onOpenVersionHistory,
 }: CaseNotesPanelProps) {
@@ -82,7 +84,7 @@ export function CaseNotesPanel({
   const [creating, setCreating] = useState(false);
   const [newDraft, setNewDraft] = useState('');
 
-  const canEdit = canEditCaseNotes(detail, currentUserId) && !isCaseClosed(detail);
+  const canEdit = canEditCaseNotes(detail, currentUserId) && !isCaseClosed(detail) && editMode;
 
   const loadNotes = useCallback(() => {
     setLoading(true);

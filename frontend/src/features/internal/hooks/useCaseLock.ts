@@ -63,49 +63,75 @@ export function useCaseLock(caseId: string | undefined, officerId: string | null
     let cancelled = false;
     let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
 
+    async function attemptAcquire(caseId: string, officerId: string, isRetry: boolean) {
+      const result = await acquireCaseLock(caseId, officerId);
+
+      if (cancelled) {
+        // This effect instance was torn down (React StrictMode's mount→cleanup→mount,
+        // or a fast case-to-case navigation) while the request was in flight. The lock
+        // was still granted server-side — release it now instead of leaving it orphaned
+        // until TTL expiry, so a sibling acquire attempt for the same officer+case
+        // doesn't collide with it.
+        if (result.kind === 'acquired') {
+          void releaseCaseLock(caseId, officerId, result.lockToken).catch(() => {});
+        }
+        return;
+      }
+
+      if (result.kind === 'acquired') {
+        lockTokenRef.current = result.lockToken;
+        setState({
+          mode: 'owner',
+          lockToken: result.lockToken,
+          lockedByOfficerId: result.lockedByOfficerId,
+          lockedByOfficerName: null,
+          loading: false,
+        });
+        heartbeatTimer = setInterval(() => {
+          const token = lockTokenRef.current;
+          if (!token || !caseIdRef.current || !officerIdRef.current) return;
+          void heartbeatCaseLock(caseIdRef.current, officerIdRef.current, token).catch(() => {
+            lockTokenRef.current = null;
+            setState((s) => ({
+              ...s,
+              mode: 'idle',
+              lockToken: null,
+            }));
+          });
+        }, HEARTBEAT_MS);
+        return;
+      }
+
+      if (!isRetry && result.lockedByOfficerId === officerId) {
+        // Conflicting with a lock held by ourselves on the first attempt is almost
+        // always our own duplicate acquire racing above — the sibling releases it as
+        // soon as it discovers it was cancelled, so a short retry picks up the
+        // now-free lock instead of showing a false "locked by someone else" state.
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        if (cancelled) return;
+        await attemptAcquire(caseId, officerId, true);
+        return;
+      }
+
+      let officerName = result.lockedByOfficerName ?? null;
+      if (!officerName && result.lockedByOfficerId) {
+        officerName = result.lockedByOfficerId;
+      }
+
+      setState({
+        mode: 'readOnly',
+        lockToken: null,
+        lockedByOfficerId: result.lockedByOfficerId,
+        lockedByOfficerName: officerName,
+        loading: false,
+      });
+    }
+
     async function run() {
       if (!caseId || !officerId) return;
       setState((s) => ({ ...s, loading: true }));
       try {
-        const result = await acquireCaseLock(caseId, officerId);
-        if (cancelled) return;
-
-        if (result.kind === 'acquired') {
-          lockTokenRef.current = result.lockToken;
-          setState({
-            mode: 'owner',
-            lockToken: result.lockToken,
-            lockedByOfficerId: result.lockedByOfficerId,
-            lockedByOfficerName: null,
-            loading: false,
-          });
-          heartbeatTimer = setInterval(() => {
-            const token = lockTokenRef.current;
-            if (!token || !caseIdRef.current || !officerIdRef.current) return;
-            void heartbeatCaseLock(caseIdRef.current, officerIdRef.current, token).catch(() => {
-              lockTokenRef.current = null;
-              setState((s) => ({
-                ...s,
-                mode: 'idle',
-                lockToken: null,
-              }));
-            });
-          }, HEARTBEAT_MS);
-          return;
-        }
-
-        let officerName = result.lockedByOfficerName ?? null;
-        if (!officerName && result.lockedByOfficerId) {
-          officerName = result.lockedByOfficerId;
-        }
-
-        setState({
-          mode: 'readOnly',
-          lockToken: null,
-          lockedByOfficerId: result.lockedByOfficerId,
-          lockedByOfficerName: officerName,
-          loading: false,
-        });
+        await attemptAcquire(caseId, officerId, false);
       } catch {
         if (!cancelled) {
           setState({ ...INITIAL, loading: false });
