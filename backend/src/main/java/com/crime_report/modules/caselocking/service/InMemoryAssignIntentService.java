@@ -1,17 +1,11 @@
 package com.crime_report.modules.caselocking.service;
 
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.data.redis.connection.RedisConnectionFactory;
-import org.springframework.stereotype.Service;
-
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-@Service
-@ConditionalOnMissingBean(RedisConnectionFactory.class)
+/** Fallback used by {@link CaseLockServiceConfig} when no RedisConnectionFactory bean exists. */
 class InMemoryAssignIntentService implements AssignIntentService {
 
 	private record IntentValue(UUID commanderId, Instant acquiredAt) {
@@ -20,12 +14,13 @@ class InMemoryAssignIntentService implements AssignIntentService {
 	private final Map<UUID, IntentValue> intents = new ConcurrentHashMap<>();
 	private final long ttlMs;
 
-	InMemoryAssignIntentService(@Value("${app.assign-intent.ttl-ms:30000}") long ttlMs) {
+	InMemoryAssignIntentService(long ttlMs) {
 		this.ttlMs = ttlMs;
 	}
 
 	@Override
 	public boolean tryAcquire(UUID caseId, UUID commanderId) {
+		// Strictly exclusive, even for the same commander — see RedisAssignIntentService.
 		IntentValue candidate = new IntentValue(commanderId, Instant.now());
 		IntentValue existing = intents.putIfAbsent(caseId, candidate);
 		if (existing == null) {
@@ -37,7 +32,7 @@ class InMemoryAssignIntentService implements AssignIntentService {
 			}
 			return tryAcquire(caseId, commanderId);
 		}
-		return existing.commanderId().equals(commanderId);
+		return false;
 	}
 
 	@Override

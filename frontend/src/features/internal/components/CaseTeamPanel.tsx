@@ -55,13 +55,11 @@ export function CaseTeamPanel({
   detail,
   onUpdated,
   mutationsDisabled = false,
-  lockToken = null,
 }: {
   caseId: string;
   detail: InternalCaseDetail;
   onUpdated: () => void;
   mutationsDisabled?: boolean;
-  lockToken?: string | null;
 }) {
   const manageable = canManageCaseTeam(detail) && !mutationsDisabled;
   const staff = detail.caseStaff ?? [];
@@ -111,7 +109,6 @@ export function CaseTeamPanel({
       await assignPrimaryOfficer(caseId, {
         assignedOfficerId: targetId,
         version: detail.version,
-        lockToken,
       });
       setReassignSelect('');
       setReassignUserId('');

@@ -9,6 +9,7 @@ import com.crime_report.shared.exception.ValidatorException;
 import com.crime_report.testsupport.CaseStaffTestFixtures;
 import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -43,6 +44,23 @@ class GetInternalReportCasesIntegrationTest {
 
 	@Autowired
 	private JdbcTemplate jdbc;
+
+	@BeforeEach
+	void cleanData() {
+		// Without this, rows accumulate across the 19 @Test methods sharing one H2 instance and
+		// can push a later test's own rows past the page(0, 20) window it asserts against.
+		jdbc.update("""
+				DELETE FROM case_assignments WHERE case_id IN (
+				    SELECT id FROM report_cases WHERE case_code LIKE 'RC-%'
+				)
+				""");
+		jdbc.update("""
+				DELETE FROM case_events WHERE case_id IN (
+				    SELECT id FROM report_cases WHERE case_code LIKE 'RC-%'
+				)
+				""");
+		jdbc.update("DELETE FROM report_cases WHERE case_code LIKE 'RC-%'");
+	}
 
 	@Test
 	void officerSeesOnlyCasesWithinAbacJurisdiction() {

@@ -195,7 +195,7 @@ export function claimInternalCase(caseId: string): Promise<InternalCaseDetail> {
 
 export function assignPrimaryOfficer(
   caseId: string,
-  body: { assignedOfficerId: string; version: number; lockToken?: string | null },
+  body: { assignedOfficerId: string; version: number },
 ): Promise<void> {
   return apiClient<void>(`${BASE}/${encodeURIComponent(caseId)}/assignment`, {
     method: 'PATCH',

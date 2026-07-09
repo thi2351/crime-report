@@ -166,7 +166,7 @@ public class InternalReportCaseController {
 	@PatchMapping("/{caseId}/assignment")
 	public void assign(@PathVariable UUID caseId, @Valid @RequestBody AssignCaseRequest request) {
 		assignHandler.handle(new AssignCaseCommand(
-				caseId, request.assignedOfficerId(), request.version(), request.lockToken()));
+				caseId, request.assignedOfficerId(), request.version()));
 	}
 
 	/** PreAuthorize (handler): {@code hasAuthority('report_case:change_status')} — {@link ClaimCaseHandler} */

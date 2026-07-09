@@ -577,7 +577,6 @@ export function InternalCaseDetailPage() {
                   caseId={caseId}
                   detail={detail}
                   mutationsDisabled={caseLock.readOnlyLock}
-                  lockToken={caseLock.lockToken}
                   onUpdated={() => void loadDetail(caseId)}
                 />
               )}

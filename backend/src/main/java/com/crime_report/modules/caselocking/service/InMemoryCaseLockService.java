@@ -3,10 +3,6 @@ package com.crime_report.modules.caselocking.service;
 import com.crime_report.modules.caselocking.business.command.AcquireCaseLockResult;
 import com.crime_report.modules.caselocking.domain.CaseLockStatus;
 import com.crime_report.modules.caselocking.domain.CaseLockValue;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
-import org.springframework.data.redis.connection.RedisConnectionFactory;
-import org.springframework.stereotype.Service;
 
 import java.time.Instant;
 import java.util.Map;
@@ -14,14 +10,13 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-@Service
-@ConditionalOnMissingBean(RedisConnectionFactory.class)
+/** Fallback used by {@link CaseLockServiceConfig} when no RedisConnectionFactory bean exists. */
 class InMemoryCaseLockService implements CaseLockService {
 
 	private final Map<UUID, CaseLockValue> locks = new ConcurrentHashMap<>();
 	private final long ttlMs;
 
-	InMemoryCaseLockService(@Value("${app.case-lock.ttl-ms:120000}") long ttlMs) {
+	InMemoryCaseLockService(long ttlMs) {
 		this.ttlMs = ttlMs;
 	}
 
@@ -43,6 +38,10 @@ class InMemoryCaseLockService implements CaseLockService {
 			} else {
 				return tryAcquire(caseId, officerId);
 			}
+		}
+		if (existing.officerId().equals(officerId)
+				&& locks.replace(caseId, existing, candidate)) {
+			return new AcquireCaseLockResult(true, lockToken, officerId);
 		}
 		return new AcquireCaseLockResult(
 				false,

@@ -5,6 +5,7 @@ import com.crime_report.modules.auth.business.command.LoginHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
 import com.crime_report.modules.caselocking.business.command.AcquireCaseLockCommand;
 import com.crime_report.modules.caselocking.business.command.AcquireCaseLockHandler;
+import com.crime_report.modules.caselocking.service.AssignIntentService;
 import com.crime_report.modules.reportCase.business.command.AssignCaseCommand;
 import com.crime_report.modules.reportCase.business.command.AssignCaseHandler;
 import com.crime_report.modules.reportCase.business.command.ChangeCaseStatusCommand;
@@ -36,6 +37,7 @@ class CaseMutationGuardIntegrationTest {
 	private static final UUID OFFICER_A = UUID.fromString("b0000001-0000-4000-8000-000000000002");
 	private static final UUID OFFICER_B = UUID.fromString("b0000001-0000-4000-8000-000000000012");
 	private static final UUID INVESTIGATOR = UUID.fromString("b0000001-0000-4000-8000-000000000003");
+	private static final UUID COMMANDER_WARD = UUID.fromString("b0000001-0000-4000-8000-000000000004");
 	private static final UUID UNIT_W7948 = UUID.fromString("f0000001-0000-4000-8000-000000000001");
 
 	@Autowired
@@ -46,6 +48,9 @@ class CaseMutationGuardIntegrationTest {
 
 	@Autowired
 	private AssignCaseHandler assignCaseHandler;
+
+	@Autowired
+	private AssignIntentService assignIntentService;
 
 	@Autowired
 	private LoginHandler loginHandler;
@@ -115,6 +120,22 @@ class CaseMutationGuardIntegrationTest {
 		assertThat(conflicts.get()).isEqualTo(1);
 	}
 
+	@Test
+	void assignBlockedWhileSameCommanderAlreadyHoldsTheIntentLock() {
+		UUID caseId = seedVerifyingCase("RC-MUT-ASSIGN-SELF");
+		CaseStaffTestFixtures.seedPrimaryStaff(jdbc, caseId, OFFICER_A);
+		authenticate("commander.ward.demo");
+
+		assertThat(assignIntentService.tryAcquire(caseId, COMMANDER_WARD)).isTrue();
+		try {
+			assertThatThrownBy(() -> assignCaseHandler.handle(new AssignCaseCommand(caseId, INVESTIGATOR, 1)))
+					.isInstanceOf(ValidatorException.class)
+					.satisfies(ex -> assertThat(((ValidatorException) ex).getHttpCode()).isEqualTo(HttpStatus.CONFLICT));
+		} finally {
+			assignIntentService.release(caseId, COMMANDER_WARD);
+		}
+	}
+
 	private void runAssign(
 			UUID caseId,
 			CountDownLatch start,
@@ -125,7 +146,7 @@ class CaseMutationGuardIntegrationTest {
 		try {
 			start.await();
 			authenticate(commanderUsername);
-			assignCaseHandler.handle(new AssignCaseCommand(caseId, INVESTIGATOR, 1, null));
+			assignCaseHandler.handle(new AssignCaseCommand(caseId, INVESTIGATOR, 1));
 			successes.incrementAndGet();
 		} catch (ValidatorException ex) {
 			if (ex.getHttpCode() == HttpStatus.CONFLICT) {

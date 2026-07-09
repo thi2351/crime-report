@@ -17,6 +17,15 @@ public class ReleaseCaseLockHandler {
 
 	@PreAuthorize("hasAuthority('case_lock:acquire')")
 	public void handle(ReleaseCaseLockCommand command) {
+		release(command);
+	}
+
+	/** Unauthenticated counterpart for the browser's unload beacon; lockToken is the credential, same as {@link #handle}. */
+	public void handleBeacon(ReleaseCaseLockCommand command) {
+		release(command);
+	}
+
+	private void release(ReleaseCaseLockCommand command) {
 		try {
 			lockService.release(command.caseId(), command.officerId(), command.lockToken());
 		} catch (IllegalStateException ex) {

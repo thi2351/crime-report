@@ -5,6 +5,7 @@ import com.crime_report.modules.caselocking.service.CaseLockService;
 import com.crime_report.testsupport.AbstractRedisIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.redis.core.StringRedisTemplate;
 
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -19,6 +20,23 @@ class RedisCaseLockServiceIntegrationTest extends AbstractRedisIntegrationTest {
 
 	@Autowired
 	private CaseLockService lockService;
+
+	@Autowired
+	private StringRedisTemplate redis;
+
+	@Test
+	void acquireIsBackedByRedisNotTheInMemoryFallback() {
+		// Checks Redis directly rather than through the interface, which wouldn't catch a silent fallback.
+		UUID caseId = UUID.randomUUID();
+		AcquireCaseLockResult acquired = lockService.tryAcquire(caseId, OFFICER_A);
+		assertThat(acquired.acquired()).isTrue();
+
+		String redisKey = "case_lock:" + caseId;
+		assertThat(redis.opsForValue().get(redisKey)).isNotNull().contains(OFFICER_A.toString());
+
+		lockService.release(caseId, OFFICER_A, acquired.lockToken());
+		assertThat(redis.opsForValue().get(redisKey)).isNull();
+	}
 
 	@Test
 	void heartbeatExtendsTtlBeforeExpiry() throws Exception {
@@ -46,6 +64,27 @@ class RedisCaseLockServiceIntegrationTest extends AbstractRedisIntegrationTest {
 		AcquireCaseLockResult second = lockService.tryAcquire(caseId, OFFICER_B);
 		assertThat(second.acquired()).isTrue();
 		assertThat(second.lockedByOfficerId()).isEqualTo(OFFICER_B);
+	}
+
+	@Test
+	void sameOfficerReacquiringStillLiveLockRotatesTokenInsteadOfConflicting() {
+		UUID caseId = UUID.randomUUID();
+		AcquireCaseLockResult first = lockService.tryAcquire(caseId, OFFICER_A);
+		assertThat(first.acquired()).isTrue();
+
+		AcquireCaseLockResult second = lockService.tryAcquire(caseId, OFFICER_A);
+		assertThat(second.acquired()).isTrue();
+		assertThat(second.lockedByOfficerId()).isEqualTo(OFFICER_A);
+		assertThat(second.lockToken()).isNotEqualTo(first.lockToken());
+
+		assertThatThrownBy(() -> lockService.heartbeat(caseId, OFFICER_A, first.lockToken()))
+				.isInstanceOf(IllegalStateException.class)
+				.hasMessage("INVALID_TOKEN");
+		lockService.heartbeat(caseId, OFFICER_A, second.lockToken());
+
+		AcquireCaseLockResult otherOfficerConflict = lockService.tryAcquire(caseId, OFFICER_B);
+		assertThat(otherOfficerConflict.acquired()).isFalse();
+		assertThat(otherOfficerConflict.lockedByOfficerId()).isEqualTo(OFFICER_A);
 	}
 
 	@Test

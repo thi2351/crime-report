@@ -78,4 +78,10 @@ public class CaseLockController {
 	public void release(@PathVariable UUID caseId, @RequestBody LockTokenRequest request) {
 		releaseHandler.handle(new ReleaseCaseLockCommand(caseId, request.officerId(), request.lockToken()));
 	}
+
+	/** Unauthenticated (see SecurityConfig) — sendBeacon can't send an Authorization header, so lockToken is the credential. */
+	@PostMapping("/release-beacon")
+	public void releaseBeacon(@PathVariable UUID caseId, @RequestBody LockTokenRequest request) {
+		releaseHandler.handleBeacon(new ReleaseCaseLockCommand(caseId, request.officerId(), request.lockToken()));
+	}
 }

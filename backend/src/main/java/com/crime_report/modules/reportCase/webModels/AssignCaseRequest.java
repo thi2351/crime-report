@@ -6,6 +6,5 @@ import java.util.UUID;
 
 public record AssignCaseRequest(
 		@NotNull UUID assignedOfficerId,
-		int version,
-		String lockToken) {
+		int version) {
 }

@@ -5,67 +5,74 @@ import com.crime_report.modules.caselocking.domain.CaseLockStatus;
 import com.crime_report.modules.caselocking.domain.CaseLockValue;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
-import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.data.redis.core.script.RedisScript;
-import org.springframework.stereotype.Service;
 
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-@Service
-@ConditionalOnBean(RedisConnectionFactory.class)
+/** Constructed by {@link CaseLockServiceConfig}; see its class comment for why. */
 class RedisCaseLockService implements CaseLockService {
 
 	private static final String KEY_PREFIX = "case_lock:";
-	private static final ObjectMapper MAPPER = new ObjectMapper().findAndRegisterModules();
+	private static final ObjectMapper MAPPER = new ObjectMapper();
 
-	private static final RedisScript<Long> HEARTBEAT_SCRIPT = RedisScript.of("""
-			if redis.call('GET', KEYS[1]) == ARGV[1] then
-			  return redis.call('PEXPIRE', KEYS[1], ARGV[2])
-			else
-			  return 0
-			end
-			""", Long.class);
+	// Epoch millis, not Instant — no jackson-datatype-jsr310 on the classpath here.
+	private record WirePayload(UUID officerId, String lockToken, long lockedAtEpochMs) {
+	}
 
-	private static final RedisScript<Long> RELEASE_SCRIPT = RedisScript.of("""
-			if redis.call('GET', KEYS[1]) == ARGV[1] then
-			  return redis.call('DEL', KEYS[1])
-			else
-			  return 0
-			end
-			""", Long.class);
-
-	private final StringRedisTemplate redis;
+	private final RedisAtomicLockOps ops;
 	private final long ttlMs;
 
-	RedisCaseLockService(
-			StringRedisTemplate redis,
-			@Value("${app.case-lock.ttl-ms:120000}") long ttlMs) {
-		this.redis = redis;
+	RedisCaseLockService(StringRedisTemplate redis, long ttlMs) {
+		this(new RedisAtomicLockOps(redis), ttlMs);
+	}
+
+	/** Seam for unit tests to inject a mocked {@link RedisAtomicLockOps}. */
+	RedisCaseLockService(RedisAtomicLockOps ops, long ttlMs) {
+		this.ops = ops;
 		this.ttlMs = ttlMs;
 	}
 
 	@Override
 	public AcquireCaseLockResult tryAcquire(UUID caseId, UUID officerId) {
+		return tryAcquire(caseId, officerId, true);
+	}
+
+	private AcquireCaseLockResult tryAcquire(UUID caseId, UUID officerId, boolean allowRetryOnRace) {
+		String redisKey = key(caseId);
 		String lockToken = UUID.randomUUID().toString();
-		CaseLockValue value = new CaseLockValue(officerId, lockToken, Instant.now());
-		String payload = serialize(value);
-		Boolean acquired = redis.opsForValue().setIfAbsent(key(caseId), payload, java.time.Duration.ofMillis(ttlMs));
-		if (Boolean.TRUE.equals(acquired)) {
+		String payload = serialize(new CaseLockValue(officerId, lockToken, Instant.now()));
+
+		if (ops.acquire(redisKey, payload, ttlMs)) {
 			return new AcquireCaseLockResult(true, lockToken, officerId);
 		}
+
+		// Same officer's still-live lock (duplicate tab, reconnect) — rotate the token instead of a false conflict.
+		String raw = ops.get(redisKey);
+		if (raw == null) {
+			// Holder released/expired between acquire and this GET — retry once.
+			return allowRetryOnRace ? tryAcquire(caseId, officerId, false) : conflictResult(caseId);
+		}
+
+		CaseLockValue stored = deserialize(raw);
+		if (stored.officerId().equals(officerId)) {
+			if (ops.compareAndSet(redisKey, raw, payload, ttlMs)) {
+				return new AcquireCaseLockResult(true, lockToken, officerId);
+			}
+			// Same race, one step later — retry once instead of a false self-conflict.
+			if (allowRetryOnRace) {
+				return tryAcquire(caseId, officerId, false);
+			}
+		}
+
 		return conflictResult(caseId);
 	}
 
 	@Override
 	public void heartbeat(UUID caseId, UUID officerId, String lockToken) {
 		String redisKey = key(caseId);
-		String raw = redis.opsForValue().get(redisKey);
+		String raw = ops.get(redisKey);
 		if (raw == null) {
 			throw new IllegalStateException("NOT_FOUND");
 		}
@@ -76,8 +83,7 @@ class RedisCaseLockService implements CaseLockService {
 		if (!stored.lockToken().equals(lockToken)) {
 			throw new IllegalStateException("INVALID_TOKEN");
 		}
-		Long updated = redis.execute(HEARTBEAT_SCRIPT, List.of(redisKey), raw, String.valueOf(ttlMs));
-		if (updated == null || updated == 0L) {
+		if (!ops.compareAndExpire(redisKey, raw, ttlMs)) {
 			throw new IllegalStateException("INVALID_TOKEN");
 		}
 	}
@@ -85,7 +91,7 @@ class RedisCaseLockService implements CaseLockService {
 	@Override
 	public void release(UUID caseId, UUID officerId, String lockToken) {
 		String redisKey = key(caseId);
-		String raw = redis.opsForValue().get(redisKey);
+		String raw = ops.get(redisKey);
 		if (raw == null) {
 			throw new IllegalStateException("NOT_FOUND");
 		}
@@ -96,8 +102,7 @@ class RedisCaseLockService implements CaseLockService {
 		if (!stored.lockToken().equals(lockToken)) {
 			throw new IllegalStateException("INVALID_TOKEN");
 		}
-		Long deleted = redis.execute(RELEASE_SCRIPT, List.of(redisKey), raw);
-		if (deleted == null || deleted == 0L) {
+		if (!ops.compareAndDelete(redisKey, raw)) {
 			throw new IllegalStateException("INVALID_TOKEN");
 		}
 	}
@@ -105,12 +110,12 @@ class RedisCaseLockService implements CaseLockService {
 	@Override
 	public Optional<CaseLockStatus> getStatus(UUID caseId) {
 		String redisKey = key(caseId);
-		String raw = redis.opsForValue().get(redisKey);
+		String raw = ops.get(redisKey);
 		if (raw == null) {
 			return Optional.empty();
 		}
 		CaseLockValue value = deserialize(raw);
-		Long pttl = redis.getExpire(redisKey, java.util.concurrent.TimeUnit.MILLISECONDS);
+		Long pttl = ops.getExpireMs(redisKey);
 		Instant expiresAt = pttl != null && pttl > 0
 				? Instant.now().plusMillis(pttl)
 				: null;
@@ -120,7 +125,7 @@ class RedisCaseLockService implements CaseLockService {
 	@Override
 	public void validateOwnerLock(UUID caseId, UUID officerId, String lockToken) {
 		String redisKey = key(caseId);
-		String raw = redis.opsForValue().get(redisKey);
+		String raw = ops.get(redisKey);
 		if (raw == null) {
 			return;
 		}
@@ -149,7 +154,8 @@ class RedisCaseLockService implements CaseLockService {
 
 	private static String serialize(CaseLockValue value) {
 		try {
-			return MAPPER.writeValueAsString(value);
+			return MAPPER.writeValueAsString(new WirePayload(
+					value.officerId(), value.lockToken(), value.lockedAt().toEpochMilli()));
 		} catch (JsonProcessingException ex) {
 			throw new IllegalStateException("Failed to serialize case lock value", ex);
 		}
@@ -157,7 +163,8 @@ class RedisCaseLockService implements CaseLockService {
 
 	private static CaseLockValue deserialize(String raw) {
 		try {
-			return MAPPER.readValue(raw, CaseLockValue.class);
+			WirePayload wire = MAPPER.readValue(raw, WirePayload.class);
+			return new CaseLockValue(wire.officerId(), wire.lockToken(), Instant.ofEpochMilli(wire.lockedAtEpochMs()));
 		} catch (JsonProcessingException ex) {
 			throw new IllegalStateException("Failed to deserialize case lock value", ex);
 		}

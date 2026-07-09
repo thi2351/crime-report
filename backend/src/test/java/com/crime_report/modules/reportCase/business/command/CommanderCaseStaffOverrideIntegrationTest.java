@@ -77,7 +77,7 @@ class CommanderCaseStaffOverrideIntegrationTest {
 		UUID caseId = insertCaseWithPrimary("RC-OVERRIDE-REASSIGN");
 		authenticate("commander.ward.demo");
 
-		assignCaseHandler.handle(new AssignCaseCommand(caseId, INVESTIGATOR_DEMO, 1, null));
+		assignCaseHandler.handle(new AssignCaseCommand(caseId, INVESTIGATOR_DEMO, 1));
 
 		assertThat(primaryOfficerId(caseId)).isEqualTo(INVESTIGATOR_DEMO);
 		assertThat(activePrimaryCount(caseId, INVESTIGATOR_DEMO)).isEqualTo(1L);
@@ -95,7 +95,7 @@ class CommanderCaseStaffOverrideIntegrationTest {
 		UUID caseId = insertQueuedCase("RC-OVERRIDE-UNCLAIMED");
 		authenticate("commander.ward.demo");
 
-		assignCaseHandler.handle(new AssignCaseCommand(caseId, INVESTIGATOR_DEMO, 1, null));
+		assignCaseHandler.handle(new AssignCaseCommand(caseId, INVESTIGATOR_DEMO, 1));
 
 		assertThat(primaryOfficerId(caseId)).isEqualTo(INVESTIGATOR_DEMO);
 		assertThat(caseStatus(caseId)).isEqualTo(InternalCaseStatus.NEW.name());
@@ -109,7 +109,7 @@ class CommanderCaseStaffOverrideIntegrationTest {
 		authenticate("officer.demo");
 
 		assertThatThrownBy(() -> assignCaseHandler.handle(
-				new AssignCaseCommand(caseId, INVESTIGATOR_DEMO, 1, null)))
+				new AssignCaseCommand(caseId, INVESTIGATOR_DEMO, 1)))
 				.isInstanceOfAny(ValidatorException.class, AuthorizationDeniedException.class);
 	}
 
@@ -119,7 +119,7 @@ class CommanderCaseStaffOverrideIntegrationTest {
 		authenticate("commander.ward.demo");
 
 		assertThatThrownBy(() -> assignCaseHandler.handle(
-				new AssignCaseCommand(caseId, INVESTIGATOR_DEMO, 1, null)))
+				new AssignCaseCommand(caseId, INVESTIGATOR_DEMO, 1)))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getHttpCode()).isEqualTo(HttpStatus.FORBIDDEN));
 	}
@@ -130,7 +130,7 @@ class CommanderCaseStaffOverrideIntegrationTest {
 		authenticate("commander.ward.demo");
 
 		assertThatThrownBy(() -> assignCaseHandler.handle(
-				new AssignCaseCommand(caseId, OFFICER_DEMO, 1, null)))
+				new AssignCaseCommand(caseId, OFFICER_DEMO, 1)))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getHttpCode()).isEqualTo(HttpStatus.BAD_REQUEST));
 	}
@@ -141,7 +141,7 @@ class CommanderCaseStaffOverrideIntegrationTest {
 		authenticate("commander.ward.demo");
 
 		assertThatThrownBy(() -> assignCaseHandler.handle(
-				new AssignCaseCommand(caseId, CITIZEN_DEMO, 1, null)))
+				new AssignCaseCommand(caseId, CITIZEN_DEMO, 1)))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getHttpCode()).isEqualTo(HttpStatus.BAD_REQUEST));
 	}
@@ -152,7 +152,7 @@ class CommanderCaseStaffOverrideIntegrationTest {
 		authenticate("commander.ward.demo");
 
 		assertThatThrownBy(() -> assignCaseHandler.handle(
-				new AssignCaseCommand(caseId, INVESTIGATOR_DEMO, 99, null)))
+				new AssignCaseCommand(caseId, INVESTIGATOR_DEMO, 99)))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getHttpCode()).isEqualTo(HttpStatus.BAD_REQUEST));
 	}
@@ -163,7 +163,7 @@ class CommanderCaseStaffOverrideIntegrationTest {
 		authenticate("commander.ward.demo");
 		addCaseStaffHandler.handle(new AddCaseStaffCommand(caseId, INVESTIGATOR_DEMO2, null));
 
-		assignCaseHandler.handle(new AssignCaseCommand(caseId, INVESTIGATOR_DEMO2, 1, null));
+		assignCaseHandler.handle(new AssignCaseCommand(caseId, INVESTIGATOR_DEMO2, 1));
 
 		assertThat(primaryOfficerId(caseId)).isEqualTo(INVESTIGATOR_DEMO2);
 		assertThat(activePrimaryCount(caseId, INVESTIGATOR_DEMO2)).isEqualTo(1L);
@@ -175,7 +175,7 @@ class CommanderCaseStaffOverrideIntegrationTest {
 		UUID caseId = insertCaseWithPrimaryAtWard("RC-OVERRIDE-PROV", "12", "2572", UNIT_W2572);
 		authenticate("commander.province.demo");
 
-		assignCaseHandler.handle(new AssignCaseCommand(caseId, INVESTIGATOR_DEMO, 1, null));
+		assignCaseHandler.handle(new AssignCaseCommand(caseId, INVESTIGATOR_DEMO, 1));
 
 		assertThat(primaryOfficerId(caseId)).isEqualTo(INVESTIGATOR_DEMO);
 		assertThat(activePrimaryCount(caseId, INVESTIGATOR_DEMO)).isEqualTo(1L);
@@ -186,7 +186,7 @@ class CommanderCaseStaffOverrideIntegrationTest {
 		UUID caseId = insertCaseWithPrimary("RC-OVERRIDE-FULL-FLOW");
 		authenticate("commander.ward.demo");
 
-		assignCaseHandler.handle(new AssignCaseCommand(caseId, INVESTIGATOR_DEMO, 1, null));
+		assignCaseHandler.handle(new AssignCaseCommand(caseId, INVESTIGATOR_DEMO, 1));
 		addCaseStaffHandler.handle(new AddCaseStaffCommand(caseId, INVESTIGATOR_DEMO2, null));
 
 		var detail = detailHandler.handle(caseId);

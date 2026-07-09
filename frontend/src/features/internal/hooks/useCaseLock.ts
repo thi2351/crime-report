@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   acquireCaseLock,
   heartbeatCaseLock,
@@ -29,30 +29,10 @@ const INITIAL: CaseLockState = {
 
 export function useCaseLock(caseId: string | undefined, officerId: string | null) {
   const [state, setState] = useState<CaseLockState>(INITIAL);
-  const lockTokenRef = useRef<string | null>(null);
-  const caseIdRef = useRef(caseId);
-  const officerIdRef = useRef(officerId);
-
-  caseIdRef.current = caseId;
-  officerIdRef.current = officerId;
-  lockTokenRef.current = state.lockToken;
 
   const canAcquire =
     Boolean(caseId && officerId) &&
     (getStoredUser()?.permissions?.includes('case_lock:acquire') ?? false);
-
-  const releaseCurrent = useCallback(async () => {
-    const cid = caseIdRef.current;
-    const oid = officerIdRef.current;
-    const token = lockTokenRef.current;
-    if (!cid || !oid || !token) return;
-    try {
-      await releaseCaseLock(cid, oid, token);
-    } catch {
-      // best-effort on unmount
-    }
-    lockTokenRef.current = null;
-  }, []);
 
   useEffect(() => {
     if (!canAcquire || !caseId || !officerId) {
@@ -62,16 +42,14 @@ export function useCaseLock(caseId: string | undefined, officerId: string | null
 
     let cancelled = false;
     let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
+    // Scoped to this effect instance so a stale token from a previous case can't leak into its release calls.
+    let acquiredToken: string | null = null;
 
     async function attemptAcquire(caseId: string, officerId: string, isRetry: boolean) {
       const result = await acquireCaseLock(caseId, officerId);
 
       if (cancelled) {
-        // This effect instance was torn down (React StrictMode's mount→cleanup→mount,
-        // or a fast case-to-case navigation) while the request was in flight. The lock
-        // was still granted server-side — release it now instead of leaving it orphaned
-        // until TTL expiry, so a sibling acquire attempt for the same officer+case
-        // doesn't collide with it.
+        // Torn down mid-request (StrictMode remount or fast case switch) — release instead of leaving it orphaned.
         if (result.kind === 'acquired') {
           void releaseCaseLock(caseId, officerId, result.lockToken).catch(() => {});
         }
@@ -79,7 +57,7 @@ export function useCaseLock(caseId: string | undefined, officerId: string | null
       }
 
       if (result.kind === 'acquired') {
-        lockTokenRef.current = result.lockToken;
+        acquiredToken = result.lockToken;
         setState({
           mode: 'owner',
           lockToken: result.lockToken,
@@ -88,10 +66,10 @@ export function useCaseLock(caseId: string | undefined, officerId: string | null
           loading: false,
         });
         heartbeatTimer = setInterval(() => {
-          const token = lockTokenRef.current;
-          if (!token || !caseIdRef.current || !officerIdRef.current) return;
-          void heartbeatCaseLock(caseIdRef.current, officerIdRef.current, token).catch(() => {
-            lockTokenRef.current = null;
+          const token = acquiredToken;
+          if (!token) return;
+          void heartbeatCaseLock(caseId, officerId, token).catch(() => {
+            acquiredToken = null;
             setState((s) => ({
               ...s,
               mode: 'idle',
@@ -103,32 +81,23 @@ export function useCaseLock(caseId: string | undefined, officerId: string | null
       }
 
       if (!isRetry && result.lockedByOfficerId === officerId) {
-        // Conflicting with a lock held by ourselves on the first attempt is almost
-        // always our own duplicate acquire racing above — the sibling releases it as
-        // soon as it discovers it was cancelled, so a short retry picks up the
-        // now-free lock instead of showing a false "locked by someone else" state.
+        // Almost always our own duplicate acquire racing above — retry once it releases.
         await new Promise((resolve) => setTimeout(resolve, 250));
         if (cancelled) return;
         await attemptAcquire(caseId, officerId, true);
         return;
       }
 
-      let officerName = result.lockedByOfficerName ?? null;
-      if (!officerName && result.lockedByOfficerId) {
-        officerName = result.lockedByOfficerId;
-      }
-
       setState({
         mode: 'readOnly',
         lockToken: null,
         lockedByOfficerId: result.lockedByOfficerId,
-        lockedByOfficerName: officerName,
+        lockedByOfficerName: result.lockedByOfficerName ?? null,
         loading: false,
       });
     }
 
     async function run() {
-      if (!caseId || !officerId) return;
       setState((s) => ({ ...s, loading: true }));
       try {
         await attemptAcquire(caseId, officerId, false);
@@ -142,11 +111,9 @@ export function useCaseLock(caseId: string | undefined, officerId: string | null
     void run();
 
     function onBeforeUnload() {
-      const cid = caseIdRef.current;
-      const oid = officerIdRef.current;
-      const token = lockTokenRef.current;
-      if (cid && oid && token) {
-        releaseCaseLockBeacon(cid, oid, token);
+      const token = acquiredToken;
+      if (token) {
+        releaseCaseLockBeacon(caseId, officerId, token);
       }
     }
 
@@ -156,9 +123,14 @@ export function useCaseLock(caseId: string | undefined, officerId: string | null
       cancelled = true;
       window.removeEventListener('beforeunload', onBeforeUnload);
       if (heartbeatTimer) clearInterval(heartbeatTimer);
-      void releaseCurrent();
+      const token = acquiredToken;
+      if (token) {
+        void releaseCaseLock(caseId, officerId, token).catch(() => {
+          // best-effort on unmount/case change
+        });
+      }
     };
-  }, [canAcquire, caseId, officerId, releaseCurrent]);
+  }, [canAcquire, caseId, officerId]);
 
   return {
     ...state,
