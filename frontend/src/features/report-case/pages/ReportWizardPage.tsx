@@ -67,12 +67,19 @@ type FormErrors = {
 };
 
 function getErrors(f: FormState): FormErrors {
+  const incidentDateTime =
+    f.incidentDate && f.incidentTime ? new Date(`${f.incidentDate}T${f.incidentTime}:00`) : null;
+  const isFuture = incidentDateTime !== null && incidentDateTime.getTime() > Date.now();
   return {
     provinceCode: !f.provinceCode ? 'Vui lòng chọn tỉnh/thành phố' : null,
     wardCode: !f.wardCode ? 'Vui lòng chọn phường/xã' : null,
     addressText: !f.addressText.trim() ? 'Vui lòng nhập địa chỉ cụ thể' : null,
     incidentDate: !f.incidentDate ? 'Vui lòng chọn ngày' : null,
-    incidentTime: !f.incidentTime ? 'Vui lòng chọn giờ' : null,
+    incidentTime: !f.incidentTime
+      ? 'Vui lòng chọn giờ'
+      : isFuture
+        ? 'Thời gian xảy ra không được ở tương lai'
+        : null,
     categoryCode: !f.categoryCode ? 'Vui lòng chọn tính chất vụ việc' : null,
     description: f.description.trim().length < 10 ? 'Mô tả phải có ít nhất 10 ký tự' : null,
   };

@@ -4,6 +4,7 @@ import com.crime_report.modules.reportCase.business.command.SubmitReportCaseComm
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Positive;
 
 import java.time.Instant;
@@ -13,7 +14,7 @@ import java.util.Map;
 public record SubmitReportCaseRequest(
 		@NotBlank String categoryCode,
 		@NotBlank String description,
-		Instant occurredAt,
+		@PastOrPresent Instant occurredAt,
 		@NotNull Double latitude,
 		@NotNull Double longitude,
 		@NotBlank String provinceCode,

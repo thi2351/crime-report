@@ -27,7 +27,7 @@ const INITIAL: CaseLockState = {
   loading: true,
 };
 
-export function useCaseLock(caseId: string | undefined, officerId: string | null) {
+export function useCaseLock(caseId: string | undefined, officerId: string | null, active: boolean) {
   const [state, setState] = useState<CaseLockState>(INITIAL);
 
   const canAcquire =
@@ -35,7 +35,7 @@ export function useCaseLock(caseId: string | undefined, officerId: string | null
     (getStoredUser()?.permissions?.includes('case_lock:acquire') ?? false);
 
   useEffect(() => {
-    if (!canAcquire || !caseId || !officerId) {
+    if (!active || !canAcquire || !caseId || !officerId) {
       setState({ ...INITIAL, loading: false });
       return;
     }
@@ -134,7 +134,7 @@ export function useCaseLock(caseId: string | undefined, officerId: string | null
         });
       }
     };
-  }, [canAcquire, caseId, officerId]);
+  }, [active, canAcquire, caseId, officerId]);
 
   return {
     ...state,

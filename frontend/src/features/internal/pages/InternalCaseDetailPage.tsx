@@ -254,7 +254,8 @@ export function InternalCaseDetailPage() {
   const currentUserId = getUserIdFromJwt();
   const isAdmin = getStoredUser()?.roles?.includes('ADMIN') ?? false;
   const { duty, loading: dutyLoading } = useMyDutyShift();
-  const caseLock = useCaseLock(caseId, currentUserId);
+  const [editMode, setEditMode] = useState(false);
+  const caseLock = useCaseLock(caseId, currentUserId, editMode);
   const [detail, setDetail] = useState<InternalCaseDetail | null>(null);
   const [locationLabel, setLocationLabel] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -266,11 +267,16 @@ export function InternalCaseDetailPage() {
   const [closeDialogOpen, setCloseDialogOpen] = useState(false);
   const [spamDialogOpen, setSpamDialogOpen] = useState(false);
   const [reopenDialogOpen, setReopenDialogOpen] = useState(false);
-  const [editMode, setEditMode] = useState(false);
 
   useEffect(() => {
     setEditMode(false);
   }, [caseId]);
+
+  useEffect(() => {
+    if (editMode && caseLock.readOnlyLock) {
+      setEditMode(false);
+    }
+  }, [editMode, caseLock.readOnlyLock]);
 
   function openVersionHistory(noteId: string, highlightVersion?: number) {
     setVersionHistoryNoteId(noteId);

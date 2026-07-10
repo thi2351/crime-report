@@ -530,6 +530,24 @@ class SubmitReportCaseIntegrationTest {
 	}
 
 	@Test
+	void submitWithFutureOccurredAt_viaHttp_returns400WithoutCreatingCase() throws Exception {
+		int caseCountBefore = countReportCases();
+		var registered = registerHandler.handle(CitizenTestFixtures.registerCommand(
+				"submit.futuredate", "submit.futuredate@test.local"));
+
+		mockMvc.perform(post("/api/citizen/report-cases")
+						.header("Authorization", "Bearer " + registered.accessToken())
+						.contentType(MediaType.APPLICATION_JSON)
+						.content(validSubmitJson().replace(
+								"\"anonymityAcknowledged\": true",
+								"\"occurredAt\": \"9999-01-01T00:00:00Z\", \"anonymityAcknowledged\": true")))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors[0].field").value("occurredAt"));
+
+		assertThat(countReportCases()).isEqualTo(caseCountBefore);
+	}
+
+	@Test
 	void submitWithMissingLatitude_viaHttp_returns400WithoutCreatingCase() throws Exception {
 		int caseCountBefore = countReportCases();
 		var registered = registerHandler.handle(CitizenTestFixtures.registerCommand(
