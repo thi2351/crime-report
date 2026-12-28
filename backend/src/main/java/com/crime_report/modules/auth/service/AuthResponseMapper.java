@@ -1,7 +1,7 @@
 package com.crime_report.modules.auth.service;
 
-import com.crime_report.modules.auth.docEntities.UserEntity;
-import com.crime_report.modules.auth.docEntities.repository.UserJpaRepository;
+import com.crime_report.modules.auth.docentities.UserEntity;
+import com.crime_report.modules.auth.docentities.repository.UserJpaRepository;
 import com.crime_report.modules.auth.domain.AccountType;
 import com.crime_report.modules.auth.domain.CurrentUser;
 import com.crime_report.modules.auth.domain.Jurisdiction;

@@ -2,7 +2,7 @@ package com.crime_report.modules.evidence.service;
 
 import com.crime_report.shared.exception.EvidenceErrors;
 
-import com.crime_report.modules.evidence.docEntities.EvidenceFileEntity;
+import com.crime_report.modules.evidence.docentities.EvidenceFileEntity;
 import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
 import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
 import com.crime_report.shared.exception.ValidatorException;

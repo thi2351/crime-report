@@ -1,7 +1,7 @@
 package com.crime_report.testsupport;
 
-import com.crime_report.modules.reportCase.domain.CaseAssignmentRole;
-import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
+import com.crime_report.modules.reportCase.lifecycle.CaseAssignmentRole;
+import com.crime_report.modules.reportCase.lifecycle.InternalCaseStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.sql.Timestamp;

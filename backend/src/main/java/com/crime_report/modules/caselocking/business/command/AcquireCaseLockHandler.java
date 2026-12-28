@@ -1,7 +1,7 @@
 package com.crime_report.modules.caselocking.business.command;
 
-import com.crime_report.modules.auth.docEntities.UserEntity;
-import com.crime_report.modules.auth.docEntities.repository.UserJpaRepository;
+import com.crime_report.modules.auth.docentities.UserEntity;
+import com.crime_report.modules.auth.docentities.repository.UserJpaRepository;
 import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.caselocking.service.CaseLockService;
 import org.springframework.security.access.prepost.PreAuthorize;

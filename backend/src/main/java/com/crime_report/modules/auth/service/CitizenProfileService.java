@@ -2,7 +2,7 @@ package com.crime_report.modules.auth.service;
 
 import com.crime_report.shared.exception.ReportCaseErrors;
 
-import com.crime_report.modules.auth.docEntities.repository.UserJpaRepository;
+import com.crime_report.modules.auth.docentities.repository.UserJpaRepository;
 import com.crime_report.modules.auth.domain.AccountType;
 import com.crime_report.modules.auth.domain.CitizenContactProfile;
 import com.crime_report.shared.exception.Errors;

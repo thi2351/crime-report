@@ -1,5 +1,6 @@
 package com.crime_report.modules.evidence.business.command;
 
+import com.crime_report.modules.evidence.service.StoredObjectContent;
 import com.crime_report.testsupport.UrgencyTestFixtures;
 
 import com.crime_report.modules.auth.business.command.LoginCommand;
@@ -9,14 +10,14 @@ import com.crime_report.modules.evidence.business.query.GetEvidenceContentHandle
 import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
 import com.crime_report.modules.evidence.service.EvidenceStorageService;
 import com.crime_report.modules.evidence.service.StoredObjectMetadata;
-import com.crime_report.modules.evidence.webModels.EvidenceFileMetadataRequest;
-import com.crime_report.modules.evidence.webModels.InitiateInternalEvidenceUploadRequest;
+import com.crime_report.modules.evidence.webmodels.EvidenceFileMetadataRequest;
+import com.crime_report.modules.evidence.webmodels.InitiateInternalEvidenceUploadRequest;
 import com.crime_report.modules.anonymity.service.StubSubjectLookupKeyDeriver;
 import com.crime_report.modules.auth.business.command.RegisterCitizenHandler;
-import com.crime_report.modules.reportCase.business.command.SubmitReportCaseCommand;
-import com.crime_report.modules.reportCase.business.command.SubmitReportCaseHandler;
-import com.crime_report.modules.reportCase.business.query.GetCitizenReportCaseDetailQueryHandler;
-import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
+import com.crime_report.modules.reportCase.lifecycle.SubmitReportCaseCommand;
+import com.crime_report.modules.reportCase.lifecycle.SubmitReportCaseHandler;
+import com.crime_report.modules.reportCase.lifecycle.GetCitizenReportCaseDetailQueryHandler;
+import com.crime_report.modules.reportCase.lifecycle.InternalCaseStatus;
 import com.crime_report.shared.exception.ValidatorException;
 import com.crime_report.testsupport.CaseStaffTestFixtures;
 import com.crime_report.testsupport.CitizenTestFixtures;

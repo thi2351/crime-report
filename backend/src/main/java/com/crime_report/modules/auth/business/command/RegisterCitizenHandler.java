@@ -2,10 +2,10 @@ package com.crime_report.modules.auth.business.command;
 
 import com.crime_report.shared.exception.AuthErrors;
 
-import com.crime_report.modules.auth.docEntities.RoleEntity;
-import com.crime_report.modules.auth.docEntities.UserEntity;
-import com.crime_report.modules.auth.docEntities.repository.RoleJpaRepository;
-import com.crime_report.modules.auth.docEntities.repository.UserJpaRepository;
+import com.crime_report.modules.auth.docentities.RoleEntity;
+import com.crime_report.modules.auth.docentities.UserEntity;
+import com.crime_report.modules.auth.docentities.repository.RoleJpaRepository;
+import com.crime_report.modules.auth.docentities.repository.UserJpaRepository;
 import com.crime_report.modules.auth.domain.AccountType;
 import com.crime_report.modules.auth.domain.RoleCode;
 import com.crime_report.modules.auth.service.AuthResponseMapper;

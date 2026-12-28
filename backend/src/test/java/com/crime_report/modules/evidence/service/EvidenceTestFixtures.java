@@ -1,7 +1,7 @@
 package com.crime_report.modules.evidence.service;
 
-import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
-import com.crime_report.modules.reportCase.domain.ReportCaseRow;
+import com.crime_report.modules.reportCase.lifecycle.InternalCaseStatus;
+import com.crime_report.modules.reportCase.lifecycle.ReportCaseRow;
 
 import java.time.Instant;
 import java.util.UUID;

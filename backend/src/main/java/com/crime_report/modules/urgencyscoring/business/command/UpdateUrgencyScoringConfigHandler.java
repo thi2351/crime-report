@@ -1,9 +1,9 @@
 package com.crime_report.modules.urgencyscoring.business.command;
 
 import com.crime_report.modules.urgencyscoring.domain.UrgencyLevel;
-import com.crime_report.modules.urgencyscoring.docEntities.repository.UrgencyScoringConfigJdbcRepository;
-import com.crime_report.modules.urgencyscoring.webModels.UrgencyScoringConfigResponse;
-import com.crime_report.modules.urgencyscoring.webModels.UpdateUrgencyScoringConfigRequest;
+import com.crime_report.modules.urgencyscoring.docentities.repository.UrgencyScoringConfigJdbcRepository;
+import com.crime_report.modules.urgencyscoring.webmodels.UrgencyScoringConfigResponse;
+import com.crime_report.modules.urgencyscoring.webmodels.UpdateUrgencyScoringConfigRequest;
 import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.exception.ReportCaseErrors;
 import org.springframework.security.access.prepost.PreAuthorize;

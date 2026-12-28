@@ -14,7 +14,7 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
 import com.crime_report.modules.dashboard.security.GrafanaProxyCookieAuthenticationFilter;
-import com.crime_report.modules.reportCase.security.SseTokenQueryParamFilter;
+import com.crime_report.modules.reportCase.activity.SseTokenQueryParamFilter;
 
 @Configuration
 @EnableWebSecurity

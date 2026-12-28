@@ -2,11 +2,11 @@ package com.crime_report.modules.evidence.service;
 
 import com.crime_report.shared.exception.EvidenceErrors;
 
-import com.crime_report.modules.evidence.docEntities.EvidenceFileEntity;
-import com.crime_report.modules.evidence.docEntities.repository.EvidenceFileJpaRepository;
+import com.crime_report.modules.evidence.docentities.EvidenceFileEntity;
+import com.crime_report.modules.evidence.docentities.repository.EvidenceFileJpaRepository;
 import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
 import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
-import com.crime_report.modules.reportCase.domain.ReportCaseRow;
+import com.crime_report.modules.reportCase.lifecycle.ReportCaseRow;
 import com.crime_report.shared.exception.Errors;
 import org.springframework.stereotype.Service;
 

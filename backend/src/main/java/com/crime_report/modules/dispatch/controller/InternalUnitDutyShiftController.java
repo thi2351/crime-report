@@ -4,8 +4,8 @@ import com.crime_report.modules.dispatch.business.command.CreateDutyShiftCommand
 import com.crime_report.modules.dispatch.business.command.CreateDutyShiftHandler;
 import com.crime_report.modules.dispatch.business.query.ListDutyShiftsQuery;
 import com.crime_report.modules.dispatch.business.query.ListDutyShiftsQueryHandler;
-import com.crime_report.modules.dispatch.webModels.CreateDutyShiftRequest;
-import com.crime_report.modules.dispatch.webModels.DutyShiftResponse;
+import com.crime_report.modules.dispatch.webmodels.CreateDutyShiftRequest;
+import com.crime_report.modules.dispatch.webmodels.DutyShiftResponse;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;

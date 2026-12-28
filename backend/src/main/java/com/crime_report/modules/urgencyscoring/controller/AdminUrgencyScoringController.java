@@ -8,8 +8,8 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.crime_report.modules.urgencyscoring.business.command.UpdateUrgencyScoringConfigHandler;
 import com.crime_report.modules.urgencyscoring.business.query.GetUrgencyScoringConfigQueryHandler;
-import com.crime_report.modules.urgencyscoring.webModels.UpdateUrgencyScoringConfigRequest;
-import com.crime_report.modules.urgencyscoring.webModels.UrgencyScoringConfigResponse;
+import com.crime_report.modules.urgencyscoring.webmodels.UpdateUrgencyScoringConfigRequest;
+import com.crime_report.modules.urgencyscoring.webmodels.UrgencyScoringConfigResponse;
 
 import jakarta.validation.Valid;
 

@@ -6,7 +6,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Fallback used by {@link CaseLockServiceConfig} when no RedisConnectionFactory bean exists. */
-class InMemoryAssignIntentService implements AssignIntentService {
+public class InMemoryAssignIntentService implements AssignIntentService {
 
 	private record IntentValue(UUID commanderId, Instant acquiredAt) {
 	}
@@ -14,7 +14,7 @@ class InMemoryAssignIntentService implements AssignIntentService {
 	private final Map<UUID, IntentValue> intents = new ConcurrentHashMap<>();
 	private final long ttlMs;
 
-	InMemoryAssignIntentService(long ttlMs) {
+	public InMemoryAssignIntentService(long ttlMs) {
 		this.ttlMs = ttlMs;
 	}
 

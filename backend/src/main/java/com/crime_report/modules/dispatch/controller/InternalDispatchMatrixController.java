@@ -2,7 +2,7 @@ package com.crime_report.modules.dispatch.controller;
 
 import com.crime_report.modules.dispatch.business.query.GetDispatchMatrixQuery;
 import com.crime_report.modules.dispatch.business.query.GetDispatchMatrixQueryHandler;
-import com.crime_report.modules.dispatch.webModels.DispatchMatrixResponse;
+import com.crime_report.modules.dispatch.webmodels.DispatchMatrixResponse;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;

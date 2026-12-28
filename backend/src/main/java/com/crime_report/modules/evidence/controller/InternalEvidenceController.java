@@ -5,9 +5,9 @@ import com.crime_report.modules.evidence.business.command.ConfirmInternalEvidenc
 import com.crime_report.modules.evidence.business.command.InitiateInternalEvidenceUploadHandler;
 import com.crime_report.modules.evidence.business.command.UploadEvidenceContentHandler;
 import com.crime_report.modules.evidence.business.query.GetEvidenceContentHandler;
-import com.crime_report.modules.evidence.webModels.ConfirmEvidenceUploadResponse;
-import com.crime_report.modules.evidence.webModels.InitiateEvidenceUploadResponse;
-import com.crime_report.modules.evidence.webModels.InitiateInternalEvidenceUploadRequest;
+import com.crime_report.modules.evidence.webmodels.ConfirmEvidenceUploadResponse;
+import com.crime_report.modules.evidence.webmodels.InitiateEvidenceUploadResponse;
+import com.crime_report.modules.evidence.webmodels.InitiateInternalEvidenceUploadRequest;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ContentDisposition;

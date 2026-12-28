@@ -1,6 +1,38 @@
 # Module layout (team convention)
 
-Each feature module under `com.crime_report.modules.{name}/`:
+`reportCase` is organized by feature folder. The other modules keep a layer layout.
+
+## reportCase
+
+```text
+modules/reportCase/
+├── InternalReportCaseController.java   # claim, staff, status, closure, handoff, reporter decrypt
+├── lifecycle/                          # submit, list, detail, claim, assign, staff, status, unit queue
+├── note/
+├── routing/
+├── closure/
+├── category/
+├── reporter/
+├── activity/
+└── unit/
+```
+
+Each feature folder holds that feature's controllers, request and response types, entities, repositories, handlers, and services together. Java packages follow the folders, for example `com.crime_report.modules.reportCase.note`.
+
+`InternalReportCaseController` stays at the `reportCase` root because it already serves several of those features.
+
+- `lifecycle`: submit, list, detail, claim, assign, staff, status, unit queue, citizen case controller, case repository, list filters, `CaseAccessPolicy`, `CommanderStaffPolicy`
+- `note`: note controller, handlers, repositories, rows, sanitizer, note policy
+- `routing`: routing controller, reroute, escalation, handoff, routing policy, target resolver
+- `closure`: closure attachment controller, close, reopen, closure repositories and policy
+- `category`: admin and public category controllers, category handlers, category entity and audit
+- `reporter`: decrypt handler, decrypt request and response, access-log writer and repository
+- `activity`: live notification controller, SSE filter, outbox relay, broadcaster, timeline, event mappers
+- `unit`: police-unit controller, repository, row, list handler, unit level and type
+
+## Other modules
+
+`auth`, `anonymity`, `evidence`, `urgencyscoring`, `dispatch`, `caselocking`, `location`, and `dashboard` keep one layer tree:
 
 ```text
 {module}/
@@ -12,21 +44,27 @@ Each feature module under `com.crime_report.modules.{name}/`:
 ├── business/
 │   ├── command/             # Write side: *Command, *Handler
 │   └── query/               # Read side: *QueryHandler
-└── service/                 # Module infra (EvidenceStorageService, upload orchestrator) — optional
+├── service/                 # Module infra (EvidenceStorageService, upload orchestrator) — optional
+├── config/                  # Spring configuration — optional
+└── security/                # Module security filters and helpers — optional
 ```
+
+A module includes only the layers it uses. Tests sit beside the layer they cover.
 
 ## Data flow
 
 ```text
 Frontend JSON
     → controller (@PreAuthorize, @Valid)
-    → webmodels (Request)
-    → business.command | business.query (domain validation + logic)
-    → docentities (+ repository)
+    → request type
+    → handler (domain validation + logic)
+    → repository / entity
     → PostgreSQL
 
-Response: entity/domain → webmodels (Response) → controller → JSON
+Response: entity/domain → response type → controller → JSON
 ```
+
+In the layered modules, request and response types live in `webmodels`, and entities live in `docentities`. In `reportCase`, those types live in the feature folder.
 
 ## Case events and live updates
 
@@ -47,7 +85,7 @@ handler → case_events (same transaction as the case change)
 |---|---|---|
 | Permission | `@PreAuthorize` on controller method | `report_case:reroute`, `report_case:read` |
 | Request shape | `@Valid` on `@RequestBody` DTO | `InitiateCaseRoutingRequest` |
-| Mapping | webmodels → Command/Query | `new InitiateCaseRoutingRequestCommand(...)` |
+| Mapping | request type → Command/Query | `new InitiateCaseRoutingRequestCommand(...)` |
 
 Handlers and query handlers called from a guarded controller **do not** repeat `@PreAuthorize`.
 
@@ -67,8 +105,8 @@ HTTP JSON
 
 | Layer | Where | Tool | Error response |
 |---|---|---|---|
-| **Request shape** | `webmodels/*Request` + `@Valid` on controller | Jakarta Bean Validation | `MethodArgumentNotValidException` → `errors[]` (all fields) |
-| **Domain rules** | private method on handler, or `{module}/service/*Validator` when reused | `shared.validation.ValidationErrors` | `ValidatorException` → `errors[]` via `Errors.badRequest` |
+| **Request shape** | request DTO + `@Valid` on controller | Jakarta Bean Validation | `MethodArgumentNotValidException` → `errors[]` (all fields) |
+| **Domain rules** | private method on handler, or a shared `*Validator` when reused | `shared.validation.ValidationErrors` | `ValidatorException` → `errors[]` via `Errors.badRequest` |
 
 ### `ValidationErrors` (domain layer)
 
@@ -81,7 +119,7 @@ ValidationErrors.create()
 
 - Use `addIf` for independent checks.
 - Throw once with every collected `ErrorItem`.
-- Keep validation in a **private method on the handler** when it is small and used once; extract a `{module}/service/*Validator` when shared or non-trivial.
+- Keep validation in a **private method on the handler** when it is small and used once; extract a shared `*Validator` when shared or non-trivial.
 - Do **not** use for auth gates (`CaseAccessPolicy`, `requireTargetUnit`) or sequential steps that depend on prior success.
 
 ### Authorization vs access policy
@@ -108,18 +146,17 @@ ValidationErrors.create()
 
 ## Examples
 
-| Layer | reportcase | evidence |
+| Kind | reportCase | evidence |
 |---|---|---|
-| service | `CaseRoutingPolicy` | `EvidenceStorageService` (local / S3), upload orchestrator |
-| controller | `InternalCaseRoutingController` | `EvidenceController` |
-| webmodels | `InitiateCaseRoutingRequest` | — |
-| docentities | `CrimeCategoryEntity` | — |
-| domain | `InternalCaseStatus` | `EvidenceUploadStatus` |
-| business.command | `InitiateCaseRoutingRequestHandler` | `ConfirmEvidenceUploadHandler` |
-| business.query | `GetRoutingTargetUnitsQueryHandler` | — |
+| controller | `InternalCaseRoutingController` in `routing` | `EvidenceController` |
+| request / response | `InitiateCaseRoutingRequest` in `routing` | `InitiateEvidenceUploadRequest` in `webmodels` |
+| entity / repository | `CrimeCategoryEntity` in `category` | `EvidenceFileEntity` in `docentities` |
+| domain rule | `InternalCaseStatus` in `lifecycle` | `EvidenceUploadStatus` in `domain` |
+| handler | `InitiateCaseRoutingRequestHandler` in `routing` | `ConfirmEvidenceUploadHandler` |
+| policy / infra | `CaseRoutingPolicy` in `routing` | `EvidenceStorageService` (local / S3), upload orchestrator |
 
 ## Notes
 
 - Package names are lowercase: `webmodels`, `docentities` (Java convention).
-- Do not return `docentities` from controller — map to `webmodels` first.
-- `domain/` is not `docentities`: no direct DB mapping (status enums, scoring rules).
+- Do not return entities from a controller — map to a response type first.
+- Domain types are not table mappings: status enums, scoring rules, and similar stay out of the persistence types.

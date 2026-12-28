@@ -6,9 +6,9 @@ import com.crime_report.modules.dispatch.docentities.repository.DutyShiftJdbcRep
 import com.crime_report.modules.dispatch.domain.DutyShiftListFilter;
 import com.crime_report.modules.dispatch.domain.DutyShiftRow;
 import com.crime_report.modules.dispatch.service.DutyShiftAccessPolicy;
-import com.crime_report.modules.dispatch.webModels.DutyShiftResponse;
-import com.crime_report.modules.reportCase.docEntities.repository.PoliceUnitJdbcRepository;
-import com.crime_report.modules.reportCase.domain.PoliceUnitRow;
+import com.crime_report.modules.dispatch.webmodels.DutyShiftResponse;
+import com.crime_report.modules.reportCase.unit.PoliceUnitJdbcRepository;
+import com.crime_report.modules.reportCase.unit.PoliceUnitRow;
 import com.crime_report.shared.exception.DutyShiftErrors;
 import com.crime_report.shared.exception.Errors;
 import org.springframework.security.access.prepost.PreAuthorize;

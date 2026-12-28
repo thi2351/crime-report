@@ -1,8 +1,8 @@
 package com.crime_report.modules.urgencyscoring.service;
 
-import com.crime_report.modules.reportCase.docEntities.CrimeCategoryEntity;
-import com.crime_report.modules.urgencyscoring.docEntities.repository.UrgencyCriterionJdbcRepository;
-import com.crime_report.modules.urgencyscoring.docEntities.repository.UrgencyScoringConfigJdbcRepository;
+import com.crime_report.modules.reportCase.category.CrimeCategoryEntity;
+import com.crime_report.modules.urgencyscoring.docentities.repository.UrgencyCriterionJdbcRepository;
+import com.crime_report.modules.urgencyscoring.docentities.repository.UrgencyScoringConfigJdbcRepository;
 import com.crime_report.modules.urgencyscoring.domain.RuleBasedUrgencyScorer;
 import com.crime_report.modules.urgencyscoring.domain.UrgencyAnswerMaps;
 import com.crime_report.modules.urgencyscoring.domain.UrgencyLevel;

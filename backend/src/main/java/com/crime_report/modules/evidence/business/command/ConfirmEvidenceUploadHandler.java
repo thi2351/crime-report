@@ -2,13 +2,13 @@ package com.crime_report.modules.evidence.business.command;
 
 import com.crime_report.shared.exception.EvidenceErrors;
 
-import com.crime_report.modules.auth.service.CaseAccessPolicy;
+import com.crime_report.modules.reportCase.lifecycle.CaseAccessPolicy;
 import com.crime_report.modules.auth.service.CurrentUserService;
-import com.crime_report.modules.evidence.docEntities.repository.EvidenceFileJpaRepository;
+import com.crime_report.modules.evidence.docentities.repository.EvidenceFileJpaRepository;
 import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
 import com.crime_report.modules.evidence.service.CaseEvidenceUploadPolicy;
 import com.crime_report.modules.evidence.service.EvidenceUploadConfirmationService;
-import com.crime_report.modules.reportCase.service.CaseActivityRecorder;
+import com.crime_report.modules.reportCase.activity.CaseActivityRecorder;
 import com.crime_report.shared.exception.Errors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

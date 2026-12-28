@@ -3,7 +3,7 @@ package com.crime_report.modules.evidence.business.command;
 import com.crime_report.shared.exception.EvidenceErrors;
 
 import com.crime_report.modules.auth.service.CurrentUserService;
-import com.crime_report.modules.evidence.docEntities.repository.EvidenceFileJpaRepository;
+import com.crime_report.modules.evidence.docentities.repository.EvidenceFileJpaRepository;
 import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
 import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
 import com.crime_report.modules.evidence.service.CaseEvidenceUploadPolicy;

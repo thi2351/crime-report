@@ -5,7 +5,7 @@ import com.crime_report.modules.auth.domain.Jurisdiction;
 import com.crime_report.modules.auth.domain.RoleCode;
 import com.crime_report.modules.auth.service.JurisdictionMatcher;
 import com.crime_report.modules.dispatch.docentities.repository.DispatchQueryRepository;
-import com.crime_report.modules.reportCase.domain.PoliceUnitRow;
+import com.crime_report.modules.reportCase.unit.PoliceUnitRow;
 import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.exception.ReportCaseErrors;
 import org.springframework.stereotype.Component;

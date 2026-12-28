@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 
 import javax.sql.DataSource;
 
-import com.crime_report.modules.auth.docEntities.repository.RoleJpaRepository;
+import com.crime_report.modules.auth.docentities.repository.RoleJpaRepository;
 
 /**
  * H2-only: re-applies migrations/seeds H2's {@code ddl-auto: create-drop} wipes on every context

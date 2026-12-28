@@ -11,12 +11,12 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** Fallback used by {@link CaseLockServiceConfig} when no RedisConnectionFactory bean exists. */
-class InMemoryCaseLockService implements CaseLockService {
+public class InMemoryCaseLockService implements CaseLockService {
 
 	private final Map<UUID, CaseLockValue> locks = new ConcurrentHashMap<>();
 	private final long ttlMs;
 
-	InMemoryCaseLockService(long ttlMs) {
+	public InMemoryCaseLockService(long ttlMs) {
 		this.ttlMs = ttlMs;
 	}
 

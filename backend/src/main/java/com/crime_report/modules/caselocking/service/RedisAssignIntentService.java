@@ -5,14 +5,14 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import java.util.UUID;
 
 /** Constructed conditionally by {@link CaseLockServiceConfig}; see its class comment. */
-class RedisAssignIntentService implements AssignIntentService {
+public class RedisAssignIntentService implements AssignIntentService {
 
 	private static final String KEY_PREFIX = "assign_intent:";
 
 	private final RedisAtomicLockOps ops;
 	private final long ttlMs;
 
-	RedisAssignIntentService(StringRedisTemplate redis, long ttlMs) {
+	public RedisAssignIntentService(StringRedisTemplate redis, long ttlMs) {
 		this.ops = new RedisAtomicLockOps(redis);
 		this.ttlMs = ttlMs;
 	}

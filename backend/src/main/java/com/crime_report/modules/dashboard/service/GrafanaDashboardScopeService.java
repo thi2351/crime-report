@@ -3,8 +3,8 @@ package com.crime_report.modules.dashboard.service;
 import com.crime_report.modules.auth.domain.CurrentUser;
 import com.crime_report.modules.auth.domain.Jurisdiction;
 import com.crime_report.modules.auth.domain.RoleCode;
-import com.crime_report.modules.reportCase.service.InternalReportCaseLocationFilterPolicy;
-import com.crime_report.modules.reportCase.service.InternalReportCaseLocationFilterPolicy.ValidatedLocationFilter;
+import com.crime_report.modules.reportCase.lifecycle.InternalReportCaseLocationFilterPolicy;
+import com.crime_report.modules.reportCase.lifecycle.InternalReportCaseLocationFilterPolicy.ValidatedLocationFilter;
 import org.springframework.stereotype.Component;
 
 @Component

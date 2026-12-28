@@ -1,7 +1,7 @@
 package com.crime_report.modules.urgencyscoring.service;
 
-import com.crime_report.modules.urgencyscoring.docEntities.repository.CategoryUrgencyCriterionJdbcRepository;
-import com.crime_report.modules.urgencyscoring.docEntities.repository.UrgencyCriterionJdbcRepository;
+import com.crime_report.modules.urgencyscoring.docentities.repository.CategoryUrgencyCriterionJdbcRepository;
+import com.crime_report.modules.urgencyscoring.docentities.repository.UrgencyCriterionJdbcRepository;
 import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.exception.ReportCaseErrors;
 import org.springframework.stereotype.Service;

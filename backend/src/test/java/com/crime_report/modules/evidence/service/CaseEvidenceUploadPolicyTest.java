@@ -2,9 +2,9 @@ package com.crime_report.modules.evidence.service;
 
 import com.crime_report.modules.auth.domain.CurrentUser;
 import com.crime_report.modules.auth.domain.RoleCode;
-import com.crime_report.modules.auth.service.CaseAccessPolicy;
-import com.crime_report.modules.reportCase.docEntities.repository.ReportCaseJdbcRepository;
-import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
+import com.crime_report.modules.reportCase.lifecycle.CaseAccessPolicy;
+import com.crime_report.modules.reportCase.lifecycle.ReportCaseJdbcRepository;
+import com.crime_report.modules.reportCase.lifecycle.InternalCaseStatus;
 import com.crime_report.shared.exception.EvidenceErrors;
 import com.crime_report.shared.exception.ValidatorException;
 import org.junit.jupiter.api.BeforeEach;

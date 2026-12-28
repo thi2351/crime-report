@@ -2,15 +2,15 @@ package com.crime_report.modules.anonymity.business.command;
 
 import com.crime_report.testsupport.UrgencyTestFixtures;
 
-import com.crime_report.modules.anonymity.docEntities.repository.ReporterIdentityJpaRepository;
+import com.crime_report.modules.anonymity.docentities.repository.ReporterIdentityJpaRepository;
 import com.crime_report.modules.anonymity.service.AesGcmReporterIdentityEncryptor;
 import com.crime_report.modules.anonymity.service.ReporterIdentityEncryptor;
 import com.crime_report.modules.anonymity.service.StubSubjectLookupKeyDeriver;
 import com.crime_report.modules.auth.business.command.RegisterCitizenHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
 import com.crime_report.modules.auth.service.JwtTokenService;
-import com.crime_report.modules.reportCase.business.command.SubmitReportCaseCommand;
-import com.crime_report.modules.reportCase.business.command.SubmitReportCaseHandler;
+import com.crime_report.modules.reportCase.lifecycle.SubmitReportCaseCommand;
+import com.crime_report.modules.reportCase.lifecycle.SubmitReportCaseHandler;
 import com.crime_report.testsupport.CitizenTestFixtures;
 import com.crime_report.testsupport.SecurityContextClearExtension;
 import com.crime_report.testsupport.TestSecurityContext;

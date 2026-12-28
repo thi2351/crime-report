@@ -2,8 +2,8 @@ package com.crime_report.modules.auth.business.command;
 
 import com.crime_report.shared.exception.AuthErrors;
 
-import com.crime_report.modules.auth.docEntities.UserEntity;
-import com.crime_report.modules.auth.docEntities.repository.UserJpaRepository;
+import com.crime_report.modules.auth.docentities.UserEntity;
+import com.crime_report.modules.auth.docentities.repository.UserJpaRepository;
 import com.crime_report.modules.auth.service.AuthResponseMapper;
 import com.crime_report.modules.auth.service.JwtTokenService;
 import com.crime_report.modules.auth.webmodels.AuthResponse;

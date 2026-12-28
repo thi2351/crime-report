@@ -3,7 +3,7 @@ package com.crime_report.modules.dispatch.business.command;
 import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.dispatch.docentities.repository.DutyShiftJdbcRepository;
 import com.crime_report.modules.dispatch.service.DutyShiftAccessPolicy;
-import com.crime_report.modules.reportCase.docEntities.repository.PoliceUnitJdbcRepository;
+import com.crime_report.modules.reportCase.unit.PoliceUnitJdbcRepository;
 import com.crime_report.shared.exception.DutyShiftErrors;
 import com.crime_report.shared.exception.Errors;
 import org.springframework.security.access.prepost.PreAuthorize;

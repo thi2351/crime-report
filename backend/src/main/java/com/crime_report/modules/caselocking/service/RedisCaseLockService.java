@@ -14,7 +14,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 /** Constructed by {@link CaseLockServiceConfig}; see its class comment for why. */
-class RedisCaseLockService implements CaseLockService {
+public class RedisCaseLockService implements CaseLockService {
 
 	private static final String KEY_PREFIX = "case_lock:";
 	private static final ObjectMapper MAPPER = new ObjectMapper();
@@ -37,7 +37,7 @@ class RedisCaseLockService implements CaseLockService {
 	private final RedisAtomicLockOps ops;
 	private final long ttlMs;
 
-	RedisCaseLockService(StringRedisTemplate redis, long ttlMs) {
+	public RedisCaseLockService(StringRedisTemplate redis, long ttlMs) {
 		this(new RedisAtomicLockOps(redis), ttlMs);
 	}
 

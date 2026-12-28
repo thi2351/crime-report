@@ -1,9 +1,11 @@
 package com.crime_report.modules.anonymity.service;
 
+import com.crime_report.shared.pagination.PageRequest;
+import com.crime_report.shared.pagination.SortDirection;
 import com.crime_report.modules.auth.business.command.RegisterCitizenHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
-import com.crime_report.modules.reportCase.business.query.GetCitizenReportCasesQuery;
-import com.crime_report.modules.reportCase.business.query.GetCitizenReportCasesQueryHandler;
+import com.crime_report.modules.reportCase.lifecycle.GetCitizenReportCasesQuery;
+import com.crime_report.modules.reportCase.lifecycle.GetCitizenReportCasesQueryHandler;
 import com.crime_report.modules.auth.service.JwtTokenService;
 import com.crime_report.testsupport.CitizenTestFixtures;
 import com.crime_report.testsupport.SecurityContextClearExtension;

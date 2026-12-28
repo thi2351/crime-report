@@ -1,5 +1,6 @@
 package com.crime_report.modules.evidence.business.command;
 
+import com.crime_report.modules.reportCase.lifecycle.SubmitReportCaseResult;
 import com.crime_report.testsupport.UrgencyTestFixtures;
 
 import com.crime_report.modules.anonymity.service.StubSubjectLookupKeyDeriver;
@@ -7,9 +8,9 @@ import com.crime_report.modules.auth.business.command.RegisterCitizenHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
 import com.crime_report.modules.auth.webmodels.AuthResponse;
 import com.crime_report.modules.evidence.service.EvidenceStorageService;
-import com.crime_report.modules.reportCase.business.command.SubmitReportCaseCommand;
-import com.crime_report.modules.reportCase.business.command.SubmitReportCaseHandler;
-import com.crime_report.modules.reportCase.business.query.GetCitizenReportCaseDetailQueryHandler;
+import com.crime_report.modules.reportCase.lifecycle.SubmitReportCaseCommand;
+import com.crime_report.modules.reportCase.lifecycle.SubmitReportCaseHandler;
+import com.crime_report.modules.reportCase.lifecycle.GetCitizenReportCaseDetailQueryHandler;
 import com.crime_report.testsupport.CitizenTestFixtures;
 import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
@@ -248,13 +249,13 @@ class CancelCitizenEvidenceUploadIntegrationTest {
 		return registered;
 	}
 
-	private com.crime_report.modules.reportCase.business.command.SubmitReportCaseResult submitWithThreeFiles(
+	private com.crime_report.modules.reportCase.lifecycle.SubmitReportCaseResult submitWithThreeFiles(
 			AuthResponse registered,
 			String description) throws Exception {
 		return submitWithThreeFiles(registered, description, 512);
 	}
 
-	private com.crime_report.modules.reportCase.business.command.SubmitReportCaseResult submitWithThreeFiles(
+	private com.crime_report.modules.reportCase.lifecycle.SubmitReportCaseResult submitWithThreeFiles(
 			AuthResponse registered,
 			String description,
 			int fileSize) throws Exception {
