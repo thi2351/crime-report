@@ -16,7 +16,7 @@ class ValidationErrorsTest {
 	void collectsMultipleErrorsBeforeThrowing() {
 		assertThatThrownBy(() -> ValidationErrors.create()
 				.addIf(true, REQUIRED)
-				.addIfBlank(" ", REQUIRED)
+				.addIf(true, REQUIRED)
 				.throwIfAny())
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors()).hasSize(2));

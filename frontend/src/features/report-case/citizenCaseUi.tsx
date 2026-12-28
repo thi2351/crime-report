@@ -1,21 +1,25 @@
 import type { PublicCaseStatus } from '@/features/report-case/api/reportCaseApi';
+import type { TintedBadge } from '@/shared/components/TintedStatusBadge';
 
-export type TintedBadge = {
-  color: string;
-  bg: string;
-  label: string;
+/** The only wording citizens see for a case status. */
+export const CITIZEN_STATUS_LABELS: Record<PublicCaseStatus, string> = {
+  RECEIVED: 'Đã tiếp nhận',
+  UNDER_REVIEW: 'Đang xem xét',
+  IN_PROGRESS: 'Đang điều tra',
+  COMPLETED: 'Đã đóng',
+  REJECTED: 'Từ chối',
 };
 
-const CITIZEN_STATUS: Record<PublicCaseStatus, TintedBadge> = {
-  RECEIVED: { color: '#374151', bg: '#F3F4F6', label: 'Đã tiếp nhận' },
-  UNDER_REVIEW: { color: '#1D4ED8', bg: '#EEF4FF', label: 'Đang xem xét' },
-  IN_PROGRESS: { color: '#EA580C', bg: '#FFF3E8', label: 'Đang điều tra' },
-  COMPLETED: { color: '#15803D', bg: '#EDFFF5', label: 'Đã đóng' },
-  REJECTED: { color: '#6B7280', bg: '#F3F4F6', label: 'Từ chối' },
+const CITIZEN_STATUS_COLORS: Record<PublicCaseStatus, Omit<TintedBadge, 'label'>> = {
+  RECEIVED: { color: '#374151', bg: '#F3F4F6' },
+  UNDER_REVIEW: { color: '#1D4ED8', bg: '#EEF4FF' },
+  IN_PROGRESS: { color: '#EA580C', bg: '#FFF3E8' },
+  COMPLETED: { color: '#15803D', bg: '#EDFFF5' },
+  REJECTED: { color: '#6B7280', bg: '#F3F4F6' },
 };
 
 export function citizenStatusBadge(status: PublicCaseStatus): TintedBadge {
-  return CITIZEN_STATUS[status];
+  return { ...CITIZEN_STATUS_COLORS[status], label: CITIZEN_STATUS_LABELS[status] };
 }
 
 export function citizenStatusDotColor(status: PublicCaseStatus): string {
@@ -31,15 +35,4 @@ export function citizenStatusDotColor(status: PublicCaseStatus): string {
     default:
       return '#5B5651';
   }
-}
-
-export function TintedStatusBadge({ badge }: { badge: TintedBadge }) {
-  return (
-    <span
-      className="inline-flex h-[17px] items-center rounded px-1.5 text-[10.5px] font-semibold whitespace-nowrap"
-      style={{ color: badge.color, backgroundColor: badge.bg }}
-    >
-      {badge.label}
-    </span>
-  );
 }

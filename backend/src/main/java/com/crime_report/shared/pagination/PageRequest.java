@@ -1,7 +1,5 @@
 package com.crime_report.shared.pagination;
 
-import java.util.List;
-
 /**
  * Normalized page/size input for list queries (0-based page index).
  */
@@ -25,10 +23,6 @@ public record PageRequest(int page, int size) {
 
 	public static PageRequest of(int page, int size) {
 		return new PageRequest(page, size);
-	}
-
-	public static PageRequest firstPage() {
-		return new PageRequest(DEFAULT_PAGE, DEFAULT_SIZE);
 	}
 
 	public int offset() {

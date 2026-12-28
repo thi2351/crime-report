@@ -74,7 +74,9 @@ public class CaseTimelineLoader {
 				caseRow.reportedAt(),
 				"status-change",
 				"INFO",
-				List.of(new CaseEventView.DetailItem("Sang", caseRow.status())));
+				List.of(new CaseEventView.DetailItem("Sang", caseRow.status())),
+				null,
+				caseRow.status());
 	}
 
 	private PublicTimelineEntry toPublicEntry(CaseEvent event) {

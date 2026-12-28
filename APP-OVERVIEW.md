@@ -2,11 +2,11 @@
 
 ## Core purpose
 
-**Crime Report** is a digital channel for reporting crimes and public-order incidents to the police. Citizens submit structured reports online—crime type, description, time, location, urgency indicators, and optional photo/video evidence—then track progress through a simplified public status.
+**Crime Report** is a digital channel for reporting crimes and public-order incidents to the police. Citizens submit structured reports online (crime type, description, time, location, urgency questions, and optional photo, video or audio evidence), then track progress through a simplified public status.
 
-On the police side, the system manages the **full internal lifecycle** of each case: intake, verification, assignment to units and officers, investigation handoff, and resolution. It scores urgency from **admin-configurable rules** (category base score + citizen criterion weights), routes urgent ongoing cases to provincial duty desks when appropriate, routes other cases by geography (PostGIS), protects reporter identity through encryption, and keeps an audit trail of status changes.
+On the police side, the system manages the **full internal lifecycle** of each case: intake, verification, investigation handoff and resolution. It scores urgency from **admin-configurable rules** (category base score + criterion weights). It sends each case to the queue of a police unit: urgent cases that are still happening go to the provincial unit, other cases go to the ward where the incident happened. An officer of that unit then claims the case. The system also encrypts reporter identity and keeps a timeline of case events.
 
-The app is built as a modular monolith: a React web frontend and a Spring Boot API backed by PostgreSQL. Citizen submit triggers **synchronous** unit-queue dispatch in the API; background jobs (evidence reconciliation, dashboard refresh, urgency re-score) are deferred to future stories.
+The app is a modular monolith: a React web frontend and a Spring Boot API backed by PostgreSQL. Scoring happens while the report is saved. Routing to the unit queue runs in the API right after the save. There is no separate worker or job queue.
 
 ---
 
@@ -14,15 +14,14 @@ The app is built as a modular monolith: a React web frontend and a Spring Boot A
 
 | User | Role | What they do |
 |------|------|----------------|
-| **Citizen** | `CITIZEN` | Register, submit reports, upload evidence, view **their own** cases and public status (Received → Under review → In progress → Completed / Rejected). Reporter details can be encrypted; citizens see only what they entered. |
-| **Duty officer** | `DUTY_OFFICER` | Work the **officer queue** for their jurisdiction: list assigned cases, open case detail, update status, upload internal evidence. First line of verification after auto-dispatch. |
-| **Investigator** | `INVESTIGATOR` | Take cases transferred to investigation (`TRANSFERRED_TO_INVESTIGATION`), verify facts, use case locking while working, add evidence with visibility controls. |
-| **Dispatcher** | `DISPATCHER` | Run assignment logic—match cases to on-duty officers/units using the dispatch matrix and ward geography. |
-| **Commander** | `COMMANDER` | Oversight across the force: dashboards, heatmaps, and system-wide visibility (planned / partial). |
-| **Administrator** | `ADMIN` | Manage master data (e.g. crime categories), users, and configuration. |
-| **System** | `SYSTEM` (internal) | Reserved for future background processing (evidence reconciliation, notifications). Dispatch runs synchronously in the API today. |
+| **Citizen** | `CITIZEN` | Register, submit reports, upload evidence, view **their own** cases and public status (Received → Under review → In progress → Completed / Rejected). |
+| **Duty officer** | `DUTY_OFFICER` | See the queue of new cases for their unit, **claim** a case while on duty, verify it, add notes and evidence, ask for a transfer, escalation or investigation handoff. |
+| **Investigator** | `INVESTIGATOR` | Accept handoffs for their unit, **claim** cases transferred to investigation while on duty, investigate and close them. |
+| **Dispatcher** | `DISPATCHER` | The role exists with read, assign and lock permissions, but there is no demo user for it. Assigning a case still requires the commander or admin role. |
+| **Commander** | `COMMANDER` | Oversee cases in their scope, assign or change the officer on a case, manage duty shifts, view the Grafana dashboard. |
+| **Administrator** | `ADMIN` | Manage crime categories and urgency rules. Sees all areas. |
 
-Citizen and officer accounts are separate: a logged-in citizen cannot access internal tools; officers access cases only within their **jurisdiction** (province / district / ward), unless they hold a broader role such as commander or admin.
+Citizen and officer accounts are separate: a logged-in citizen cannot access internal tools. Officers see cases only within their **jurisdiction**. A jurisdiction covers a ward, a province or everything.
 
 ---
 
@@ -31,48 +30,61 @@ Citizen and officer accounts are separate: a logged-in citizen cannot access int
 ```text
 Citizen submits report (+ evidence)
         ↓
-Case created (internal: NEW) → urgency scored → auto-dispatched to duty officer
+Case created (NEW), urgency scored
         ↓
-Officer verifies (VERIFYING) → may transfer to investigation unit (TRANSFERRED_TO_INVESTIGATION)
+Case placed in a unit queue, with no officer assigned
         ↓
-Investigator works case → resolved (RESOLVED) or marked spam (SPAM)
+On-duty officer of that unit claims it (VERIFYING)
         ↓
-Citizen sees mapped public status at each stage
+Resolved at the ward (RESOLVED), marked as spam (SPAM), or handed over:
+        ↓
+Handoff requested (WAITING_FOR_TRANSFER) → investigation unit accepts
+        ↓
+Case waits unassigned (TRANSFERRED_TO_INVESTIGATION) → on-duty investigator claims it
+        ↓
+Investigator works the case → RESOLVED or SPAM
+
+Citizen sees the mapped public status at each stage
 ```
+
+If no matching police unit exists, the case stays `NEW` without a unit.
 
 ---
 
 ## Moving a case between units (three distinct intents)
 
-Officers must choose the right action; the system enforces different rules for each.
+Officers must choose the right action. The system enforces different rules for each. The target unit must accept every request. Until then the case is `WAITING_FOR_TRANSFER`. If the target unit rejects the request, the case returns to the unit that sent it.
 
-| Intent | When | Target | Workflow | Assignee after |
-|--------|------|--------|----------|----------------|
-| **Jurisdiction reroute** | `VERIFYING` — wrong ward | Other ward CAP in same province | Pending acceptance (`WAITING_FOR_TRANSFER`) | Duty officer at target ward |
-| **Supervisory escalation** | `VERIFYING` or `TRANSFERRED_TO_INVESTIGATION` — needs provincial command | Provincial unit only | Pending acceptance | Duty officer (verify phase) or investigator (investigation phase) |
-| **Investigation handoff** | `VERIFYING` — facts verified (CAP phường, primary officer) | Ward general `INVESTIGATION_OFFICE` or provincial specialized office (by category) | Pending acceptance (`WAITING_FOR_TRANSFER`) | Auto-staffed investigator at target unit after accept |
+| Intent | When | Target | After acceptance |
+|--------|------|--------|------------------|
+| **Jurisdiction reroute** | `VERIFYING`, wrong ward | Another ward unit in the same province | `VERIFYING`, no officer assigned |
+| **Supervisory escalation** | `VERIFYING` or `TRANSFERRED_TO_INVESTIGATION`, needs provincial command | Provincial unit only | Same status as before, no officer assigned |
+| **Investigation handoff** | `VERIFYING`, facts verified (requested by the primary officer at a ward police unit) | Ward investigation office, or a specialized provincial office for the category | `TRANSFERRED_TO_INVESTIGATION`, no officer assigned until an investigator claims the case |
 
-**Not interchangeable:** reroute does not change investigation phase; escalation does not replace investigation handoff; handoff does not fix geographic mis-dispatch.
+**Not interchangeable:** reroute does not start an investigation, escalation does not replace the investigation handoff, and handoff does not fix a wrong ward.
+
+**Known limit:** only `NEW` and `TRANSFERRED_TO_INVESTIGATION` cases can be claimed. After an accepted reroute, or an escalation during verification, the case is `VERIFYING` without an officer. A commander or administrator must assign one.
 
 API surface:
 
-- Reroute / escalate: `POST /api/internal/report-cases/{id}/routing-requests` (targets from `routing-target-units`)
-- Investigation handoff: `POST /api/internal/report-cases/{id}/investigation-handoff-requests` (targets from `investigation-target-units`); accept/reject via `/api/internal/routing-requests`
-
-See [`_bmad-output/specs/spec-investigation-handoff/SPEC.md`](_bmad-output/specs/spec-investigation-handoff/SPEC.md).
-
-Urgency scoring and intake routing: [`docs/features/06-urgency-scoring-routing.md`](docs/features/06-urgency-scoring-routing.md).
+- Reroute or escalate: `POST /api/internal/report-cases/{caseId}/routing-requests` (targets from `routing-target-units`)
+- Investigation handoff: `POST /api/internal/report-cases/{caseId}/investigation-handoff-requests` (targets from `investigation-target-units`)
+- Accept or reject: `POST /api/internal/routing-requests/{routingRequestId}/accept` or `/reject`
 
 ---
 
-## What is in scope today (MVP)
+## What is in scope today
 
-- Citizen report wizard, evidence upload, and “my reports”
-- Internal officer case list and read-only detail (Epic 9)
-- Officer evidence upload with visibility (Epic 9)
-- Auth, roles, permissions, and jurisdiction-based access
-- Rule-based urgency scoring (admin-configurable) and smart intake routing (CRITICAL + happening now → provincial)
-- Auto-dispatch to duty officers; investigator seed data for demo
-- Case status transitions toward investigation (in progress)
+- Citizen report wizard, evidence upload and "my reports"
+- Internal case list and case detail, with claiming, status changes, notes, supporting staff and closure results
+- Reroute, escalation and investigation handoff
+- Officer evidence upload with control over what the citizen sees
+- Edit lock, so two officers do not edit the same case at the same time
+- Login, roles, permissions and jurisdiction-based access
+- Encrypted reporter identity, with audited decryption for administrators
+- Urgency scoring and category management for administrators
+- Duty shifts for each unit
+- Live updates on the case list and duty roster pages
+- Commander dashboard, built in Grafana and limited to the user's scope
 
-Out of scope or later: full commander dashboard, identity-decrypt for privileged roles, mobile apps, and integration with external police case systems.
+Out of scope or later: automatic assignment to an officer, mobile apps, and integration with external police systems.

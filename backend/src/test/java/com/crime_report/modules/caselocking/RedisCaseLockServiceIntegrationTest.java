@@ -1,6 +1,7 @@
 package com.crime_report.modules.caselocking;
 
 import com.crime_report.modules.caselocking.business.command.AcquireCaseLockResult;
+import com.crime_report.modules.caselocking.service.CaseLockException;
 import com.crime_report.modules.caselocking.service.CaseLockService;
 import com.crime_report.testsupport.AbstractRedisIntegrationTest;
 import org.junit.jupiter.api.Test;
@@ -78,7 +79,7 @@ class RedisCaseLockServiceIntegrationTest extends AbstractRedisIntegrationTest {
 		assertThat(second.lockToken()).isNotEqualTo(first.lockToken());
 
 		assertThatThrownBy(() -> lockService.heartbeat(caseId, OFFICER_A, first.lockToken()))
-				.isInstanceOf(IllegalStateException.class)
+				.isInstanceOf(CaseLockException.class)
 				.hasMessage("INVALID_TOKEN");
 		lockService.heartbeat(caseId, OFFICER_A, second.lockToken());
 
@@ -94,7 +95,7 @@ class RedisCaseLockServiceIntegrationTest extends AbstractRedisIntegrationTest {
 		assertThat(acquired.acquired()).isTrue();
 
 		assertThatThrownBy(() -> lockService.heartbeat(caseId, OFFICER_A, "wrong-token"))
-				.isInstanceOf(IllegalStateException.class)
+				.isInstanceOf(CaseLockException.class)
 				.hasMessage("INVALID_TOKEN");
 	}
 }

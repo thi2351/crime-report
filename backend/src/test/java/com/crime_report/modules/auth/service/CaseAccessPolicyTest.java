@@ -201,7 +201,7 @@ class CaseAccessPolicyTest {
 	}
 
 	@Test
-	void requireAssignedCase_allowsDirectOfficerAssignment() {
+	void requireCaseStaff_allowsDirectOfficerAssignment() {
 		UUID officerId = UUID.randomUUID();
 		var user = new CurrentUser(
 				officerId,
@@ -212,7 +212,7 @@ class CaseAccessPolicyTest {
 		var caseRow = assignedCaseRow(officerId, UUID.randomUUID(), UUID.randomUUID());
 		when(caseAssignmentRepository.isActiveStaff(caseRow.id(), officerId)).thenReturn(true);
 
-		assertThatCode(() -> caseAccessPolicy.requireAssignedCase(user, caseRow)).doesNotThrowAnyException();
+		assertThatCode(() -> caseAccessPolicy.requireCaseStaff(user, caseRow)).doesNotThrowAnyException();
 	}
 
 	@Test
@@ -273,7 +273,7 @@ class CaseAccessPolicyTest {
 	}
 
 	@Test
-	void requireAssignedCase_deniesUnitJurisdictionWithoutStaffRow() {
+	void requireCaseStaff_deniesUnitJurisdictionWithoutStaffRow() {
 		UUID unitId = UUID.randomUUID();
 		var user = new CurrentUser(
 				UUID.randomUUID(),
@@ -284,7 +284,7 @@ class CaseAccessPolicyTest {
 		var caseRow = assignedCaseRow(null, unitId, unitId);
 		when(caseAssignmentRepository.isActiveStaff(caseRow.id(), user.id())).thenReturn(false);
 
-		assertThatThrownBy(() -> caseAccessPolicy.requireAssignedCase(user, caseRow))
+		assertThatThrownBy(() -> caseAccessPolicy.requireCaseStaff(user, caseRow))
 				.isInstanceOf(ValidatorException.class);
 	}
 

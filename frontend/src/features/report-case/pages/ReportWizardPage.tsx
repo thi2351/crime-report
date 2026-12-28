@@ -14,7 +14,6 @@ import {
   listPublicCategories,
   getUrgencyCriteria,
   type CitizenUrgencyCriterion,
-  type PublicCaseStatus,
   type PublicCategory,
   type SubmitCaseRequest,
   type SubmitCaseResult,
@@ -27,6 +26,7 @@ import {
   type ProvinceItem,
   type WardItem,
 } from '@/features/report-case/api/locationApi';
+import { CITIZEN_STATUS_LABELS } from '@/features/report-case/citizenCaseUi';
 import { ApiError } from '@/shared/api/types';
 import { SectionLabel } from '@/shared/components/SectionLabel';
 import { CaseCode } from '@/shared/components/CaseCode';
@@ -83,17 +83,6 @@ function getErrors(f: FormState): FormErrors {
     categoryCode: !f.categoryCode ? 'Vui lòng chọn tính chất vụ việc' : null,
     description: f.description.trim().length < 10 ? 'Mô tả phải có ít nhất 10 ký tự' : null,
   };
-}
-
-function statusLabel(s: PublicCaseStatus): string {
-  switch (s) {
-    case 'RECEIVED': return 'Đã tiếp nhận';
-    case 'UNDER_REVIEW': return 'Đang xem xét';
-    case 'IN_PROGRESS': return 'Đang xử lý';
-    case 'COMPLETED': return 'Hoàn thành';
-    case 'REJECTED': return 'Từ chối';
-    default: return s;
-  }
 }
 
 const SERVER_FIELD_MAP: Partial<Record<string, keyof FormErrors>> = {
@@ -551,7 +540,7 @@ export function ReportWizardPage() {
           <div className="flex items-center justify-between text-sm">
             <span className="text-muted-foreground">Trạng thái</span>
             <span className="font-medium text-primary">
-              {statusLabel(submitResult.publicStatus)}
+              {CITIZEN_STATUS_LABELS[submitResult.publicStatus]}
             </span>
           </div>
           <div>

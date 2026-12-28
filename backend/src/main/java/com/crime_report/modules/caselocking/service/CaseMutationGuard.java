@@ -23,14 +23,10 @@ public class CaseMutationGuard {
 	public void requireEditLockAllowed(UUID caseId, UUID officerId, String lockToken) {
 		try {
 			lockService.validateOwnerLock(caseId, officerId, lockToken);
-		} catch (IllegalStateException ex) {
-			if ("NOT_OWNED".equals(ex.getMessage())) {
-				throw Errors.locked(CaseLockErrors.LOCK_NOT_OWNED);
-			}
-			if ("INVALID_TOKEN".equals(ex.getMessage())) {
-				throw Errors.badRequest(CaseLockErrors.INVALID_LOCK_TOKEN);
-			}
-			throw ex;
+		} catch (CaseLockException ex) {
+			throw ex.reason() == CaseLockException.Reason.NOT_OWNED
+					? Errors.locked(CaseLockErrors.LOCK_NOT_OWNED)
+					: ex.toHttpError();
 		}
 	}
 

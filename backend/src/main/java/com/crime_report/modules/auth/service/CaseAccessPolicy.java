@@ -141,13 +141,6 @@ public class CaseAccessPolicy {
 		throw Errors.forbidden(ReportCaseErrors.TRANSFER_NOT_ASSIGNED_OFFICER);
 	}
 
-	/**
-	 * @deprecated Use {@link #requireCaseStaff} — unit jurisdiction no longer grants mutate access.
-	 */
-	public void requireAssignedCase(CurrentUser user, ReportCaseRow caseRow) {
-		requireCaseStaff(user, caseRow);
-	}
-
 	public static boolean isMemberOfUnit(CurrentUser user, UUID unitId) {
 		if (unitId == null) {
 			return false;

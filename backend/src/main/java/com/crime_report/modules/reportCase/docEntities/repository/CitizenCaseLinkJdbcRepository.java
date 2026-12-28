@@ -30,10 +30,6 @@ public class CitizenCaseLinkJdbcRepository {
 				java.sql.Timestamp.from(createdAt));
 	}
 
-	public boolean existsByCaseIdAndLookupKey(UUID caseId, String subjectLookupKey) {
-		return existsByCaseIdAndAnyLookupKey(caseId, List.of(subjectLookupKey));
-	}
-
 	public boolean existsByCaseIdAndAnyLookupKey(UUID caseId, List<String> subjectLookupKeys) {
 		if (subjectLookupKeys == null || subjectLookupKeys.isEmpty()) {
 			return false;

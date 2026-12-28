@@ -28,6 +28,19 @@ Frontend JSON
 Response: entity/domain → webmodels (Response) → controller → JSON
 ```
 
+## Case events and live updates
+
+```text
+handler → case_events (same transaction as the case change)
+    → CaseEventOutboxRelay        (polls every second)
+    → LiveNotificationBroadcaster (visibility and jurisdiction rules)
+    → LiveNotificationRegistry    → SSE → browser refetches through the API
+```
+
+- Record case activity through `CaseActivityRecorder`. The relay then sends it to browsers, so handlers never push events themselves.
+- Connections are held in memory, so this works with one backend instance. Several instances would need a shared channel, such as Redis pub/sub.
+- `SchedulingConfig` enables the relay and is off in the `test` profile.
+
 ## Controller responsibilities (HTTP boundary)
 
 | Concern | Where | Example |
@@ -66,7 +79,7 @@ ValidationErrors.create()
     .throwIfAny();
 ```
 
-- Use `addIf` / `addIfNull` / `addIfBlank` for independent checks.
+- Use `addIf` for independent checks.
 - Throw once with every collected `ErrorItem`.
 - Keep validation in a **private method on the handler** when it is small and used once; extract a `{module}/service/*Validator` when shared or non-trivial.
 - Do **not** use for auth gates (`CaseAccessPolicy`, `requireTargetUnit`) or sequential steps that depend on prior success.

@@ -65,7 +65,7 @@ class InitiateInternalEvidenceUploadIntegrationTest {
 		when(storageService.buildStorageKey(any(), any(), anyString()))
 				.thenAnswer(inv -> "cases/" + inv.getArgument(0) + "/" + inv.getArgument(1) + "_" + inv.getArgument(2));
 		when(storageService.bucket()).thenReturn("evidence");
-		when(storageService.createPresignedPutUrl(anyString(), any(), anyInt(), any()))
+		when(storageService.createPresignedPutUrl(anyString(), anyString(), anyInt()))
 				.thenAnswer(inv -> "https://storage.test/internal/" + inv.getArgument(0));
 	}
 

@@ -2,43 +2,44 @@ package com.crime_report.modules.reportCase.service;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.concurrent.TimeUnit;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.context.annotation.Profile;
-import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import com.crime_report.modules.reportCase.docEntities.repository.CaseEventJdbcRepository;
 import com.crime_report.modules.reportCase.docEntities.repository.ReportCaseJdbcRepository;
 import com.crime_report.modules.reportCase.domain.CaseEvent;
-import com.crime_report.shared.config.KafkaConfig;
+import com.crime_report.modules.reportCase.domain.ReportCaseRow;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.node.ObjectNode;
 
+/**
+ * Pushes committed case events to live connections. Polling {@code case_events} rather than
+ * broadcasting from the handler means a rolled-back change is never announced.
+ */
 @Component
 @Profile("!test")
 public class CaseEventOutboxRelay {
 
 	private static final Logger log = LoggerFactory.getLogger(CaseEventOutboxRelay.class);
 	private static final int BATCH_SIZE = 50;
-	private static final long SEND_TIMEOUT_SECONDS = 5;
 
 	private final CaseEventJdbcRepository caseEventRepository;
 	private final ReportCaseJdbcRepository reportCaseRepository;
-	private final KafkaTemplate<Object, Object> kafkaTemplate;
+	private final LiveNotificationBroadcaster broadcaster;
 	private final JsonMapper jsonMapper;
 
 	public CaseEventOutboxRelay(
 			CaseEventJdbcRepository caseEventRepository,
 			ReportCaseJdbcRepository reportCaseRepository,
-			KafkaTemplate<Object, Object> kafkaTemplate,
+			LiveNotificationBroadcaster broadcaster,
 			JsonMapper jsonMapper) {
 		this.caseEventRepository = caseEventRepository;
 		this.reportCaseRepository = reportCaseRepository;
-		this.kafkaTemplate = kafkaTemplate;
+		this.broadcaster = broadcaster;
 		this.jsonMapper = jsonMapper;
 	}
 
@@ -57,10 +58,10 @@ public class CaseEventOutboxRelay {
 
 	private void relayOne(CaseEvent event) {
 		try {
-			String envelope = buildEnvelope(event);
-			kafkaTemplate
-					.send(KafkaConfig.CASE_LIFECYCLE_EVENTS_TOPIC, event.caseId().toString(), envelope)
-					.get(SEND_TIMEOUT_SECONDS, TimeUnit.SECONDS);
+			ReportCaseRow reportCase = reportCaseRepository.findById(event.caseId()).orElse(null);
+			String provinceCode = reportCase != null ? reportCase.provinceCode() : null;
+			String wardCode = reportCase != null ? reportCase.wardCode() : null;
+			broadcaster.broadcast(event, provinceCode, wardCode, buildEnvelope(event, provinceCode, wardCode));
 			caseEventRepository.markPublished(event.id(), Instant.now());
 		}
 		catch (Exception ex) {
@@ -68,7 +69,7 @@ public class CaseEventOutboxRelay {
 		}
 	}
 
-	private String buildEnvelope(CaseEvent event) {
+	private String buildEnvelope(CaseEvent event, String provinceCode, String wardCode) {
 		var payloadNode = jsonMapper.readTree(event.payloadJson());
 		ObjectNode envelope = jsonMapper.createObjectNode();
 		envelope.put("id", event.id().toString());
@@ -81,12 +82,12 @@ public class CaseEventOutboxRelay {
 		if (event.actorUnitId() != null) {
 			envelope.put("actorUnitId", event.actorUnitId().toString());
 		}
-		reportCaseRepository.findById(event.caseId()).ifPresent(reportCase -> {
-			envelope.put("provinceCode", reportCase.provinceCode());
-			if (reportCase.wardCode() != null) {
-				envelope.put("wardCode", reportCase.wardCode());
-			}
-		});
+		if (provinceCode != null) {
+			envelope.put("provinceCode", provinceCode);
+		}
+		if (wardCode != null) {
+			envelope.put("wardCode", wardCode);
+		}
 		return jsonMapper.writeValueAsString(envelope);
 	}
 }

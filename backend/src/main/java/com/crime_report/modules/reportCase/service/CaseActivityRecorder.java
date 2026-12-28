@@ -99,31 +99,6 @@ public class CaseActivityRecorder {
 				occurredAt);
 	}
 
-	public void recordCaseOpened(UUID caseId, CurrentUser officer, Instant occurredAt) {
-		String actorLabel = officer.username();
-		record(
-				caseId,
-				CaseActivityEventType.CASE_OPENED,
-				CaseActivityActorKind.OFFICER,
-				officer.id(),
-				null,
-				actorLabel,
-				payload("fromStatus", InternalCaseStatus.NEW.name(), "toStatus", InternalCaseStatus.VERIFYING.name()),
-				Map.of("status", InternalCaseStatus.NEW.name()),
-				Map.of("status", InternalCaseStatus.VERIFYING.name()),
-				CaseActivityVisibility.INTERNAL,
-				occurredAt);
-		recordStatusChanged(
-				caseId,
-				officer.id(),
-				CaseActivityActorKind.OFFICER,
-				actorLabel,
-				InternalCaseStatus.NEW,
-				InternalCaseStatus.VERIFYING,
-				"Opened for verification",
-				occurredAt);
-	}
-
 	public void recordStatusChangedByOfficer(
 			UUID caseId,
 			CurrentUser officer,
@@ -196,7 +171,13 @@ public class CaseActivityRecorder {
 				occurredAt);
 	}
 
-	public void recordCaseClaimed(UUID caseId, CurrentUser officer, UUID unitId, Instant occurredAt) {
+	public void recordCaseClaimed(
+			UUID caseId,
+			CurrentUser officer,
+			UUID unitId,
+			InternalCaseStatus fromStatus,
+			InternalCaseStatus toStatus,
+			Instant occurredAt) {
 		Map<String, Object> payload = new LinkedHashMap<>();
 		payload.put("userId", officer.id().toString());
 		if (unitId != null) {
@@ -216,17 +197,13 @@ public class CaseActivityRecorder {
 				unitId,
 				officer.username(),
 				payload,
-				Map.of("status", InternalCaseStatus.NEW.name()),
-				Map.of("status", InternalCaseStatus.VERIFYING.name()),
+				Map.of("status", fromStatus.name()),
+				Map.of("status", toStatus.name()),
 				CaseActivityVisibility.INTERNAL,
 				occurredAt);
-		recordStatusChangedByOfficer(
-				caseId,
-				officer,
-				InternalCaseStatus.NEW,
-				InternalCaseStatus.VERIFYING,
-				null,
-				occurredAt);
+		if (fromStatus != toStatus) {
+			recordStatusChangedByOfficer(caseId, officer, fromStatus, toStatus, null, occurredAt);
+		}
 	}
 
 	public void recordStaffAdded(UUID caseId, CurrentUser commander, UUID staffUserId, Instant occurredAt) {
@@ -548,28 +525,6 @@ public class CaseActivityRecorder {
 		record(
 				caseId,
 				CaseActivityEventType.CASE_CLOSED,
-				CaseActivityActorKind.OFFICER,
-				actor.id(),
-				null,
-				actor.username(),
-				payload,
-				null,
-				null,
-				CaseActivityVisibility.INTERNAL,
-				occurredAt);
-	}
-
-	public void recordFieldUpdated(
-			UUID caseId,
-			CurrentUser actor,
-			CaseActivitySubjectType subjectType,
-			String subjectLabel,
-			Instant occurredAt) {
-		Map<String, Object> payload = CaseActivityPayloadMapper.withSubjectDetail(
-				new LinkedHashMap<>(), subjectType, subjectLabel);
-		record(
-				caseId,
-				CaseActivityEventType.CASE_FIELD_UPDATED,
 				CaseActivityActorKind.OFFICER,
 				actor.id(),
 				null,

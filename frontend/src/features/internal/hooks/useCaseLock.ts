@@ -50,12 +50,12 @@ export function useCaseLock(caseId: string | undefined, officerId: string | null
     let acquiredToken: string | null = null;
 
     async function attemptAcquire(caseId: string, officerId: string, isRetry: boolean) {
-      const result = await acquireCaseLock(caseId, officerId);
+      const result = await acquireCaseLock(caseId);
 
       if (cancelled) {
         // Torn down mid-request (StrictMode remount or fast case switch) — release instead of leaving it orphaned.
         if (result.kind === 'acquired') {
-          void releaseCaseLock(caseId, officerId, result.lockToken).catch(() => {});
+          void releaseCaseLock(caseId, result.lockToken).catch(() => {});
         }
         return;
       }
@@ -72,7 +72,7 @@ export function useCaseLock(caseId: string | undefined, officerId: string | null
         heartbeatTimer = setInterval(() => {
           const token = acquiredToken;
           if (!token) return;
-          void heartbeatCaseLock(caseId, officerId, token).catch(() => {
+          void heartbeatCaseLock(caseId, token).catch(() => {
             acquiredToken = null;
             setState((s) => ({
               ...s,
@@ -129,7 +129,7 @@ export function useCaseLock(caseId: string | undefined, officerId: string | null
       if (heartbeatTimer) clearInterval(heartbeatTimer);
       const token = acquiredToken;
       if (token) {
-        void releaseCaseLock(activeCaseId, activeOfficerId, token).catch(() => {
+        void releaseCaseLock(activeCaseId, token).catch(() => {
           // best-effort on unmount/case change
         });
       }

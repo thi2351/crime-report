@@ -547,18 +547,6 @@ public class ReportCaseJdbcRepository {
 				expectedVersion);
 	}
 
-	public java.util.Optional<String> findCategoryCodeByCaseId(UUID caseId) {
-		var codes = jdbc.query(
-				"""
-				SELECT cc.code FROM report_cases rc
-				INNER JOIN crime_categories cc ON cc.id = rc.category_id
-				WHERE rc.id = ? AND rc.deleted_at IS NULL
-				""",
-				(rs, rowNum) -> rs.getString("code"),
-				caseId);
-		return codes.stream().findFirst();
-	}
-
 	public long countBySubjectLookupKeys(java.util.List<String> subjectLookupKeys, PublicCaseStatus publicStatus) {
 		CitizenListFilter filter = buildCitizenListFilter(subjectLookupKeys, publicStatus);
 		Long count = jdbc.queryForObject(

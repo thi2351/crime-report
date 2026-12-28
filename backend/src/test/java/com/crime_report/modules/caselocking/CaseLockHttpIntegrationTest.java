@@ -26,7 +26,6 @@ class CaseLockHttpIntegrationTest {
 
 	private static final UUID OFFICER_A = UUID.fromString("b0000001-0000-4000-8000-000000000012");
 	private static final UUID OFFICER_B = UUID.fromString("b0000001-0000-4000-8000-000000000013");
-	private static final UUID CITIZEN = UUID.fromString("b0000001-0000-4000-8000-000000000001");
 
 	@Autowired
 	private WebApplicationContext webApplicationContext;
@@ -49,9 +48,7 @@ class CaseLockHttpIntegrationTest {
 		String tokenA = loginToken("investigator.demo3");
 
 		mockMvc.perform(post("/api/internal/report-cases/{caseId}/lock", caseId)
-						.header("Authorization", "Bearer " + tokenA)
-						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"officerId\":\"" + OFFICER_A + "\"}"))
+						.header("Authorization", "Bearer " + tokenA))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.acquired").value(true))
 				.andExpect(jsonPath("$.lockToken", notNullValue()))
@@ -59,9 +56,7 @@ class CaseLockHttpIntegrationTest {
 
 		String tokenB = loginToken("investigator.demo4");
 		mockMvc.perform(post("/api/internal/report-cases/{caseId}/lock", caseId)
-						.header("Authorization", "Bearer " + tokenB)
-						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"officerId\":\"" + OFFICER_B + "\"}"))
+						.header("Authorization", "Bearer " + tokenB))
 				.andExpect(status().isLocked())
 				.andExpect(jsonPath("$.acquired").value(false))
 				.andExpect(jsonPath("$.lockedByOfficerId").value(OFFICER_A.toString()));
@@ -73,9 +68,7 @@ class CaseLockHttpIntegrationTest {
 		String token = loginToken("investigator.demo3");
 
 		mockMvc.perform(post("/api/internal/report-cases/{caseId}/lock", caseId)
-						.header("Authorization", "Bearer " + token)
-						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"officerId\":\"" + OFFICER_A + "\"}"))
+						.header("Authorization", "Bearer " + token))
 				.andExpect(status().isOk());
 
 		mockMvc.perform(get("/api/internal/report-cases/{caseId}/lock", caseId)
@@ -92,9 +85,7 @@ class CaseLockHttpIntegrationTest {
 		String token = loginToken("citizen.demo");
 
 		mockMvc.perform(post("/api/internal/report-cases/{caseId}/lock", caseId)
-						.header("Authorization", "Bearer " + token)
-						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"officerId\":\"" + CITIZEN + "\"}"))
+						.header("Authorization", "Bearer " + token))
 				.andExpect(status().isForbidden());
 	}
 
@@ -104,9 +95,7 @@ class CaseLockHttpIntegrationTest {
 		String auth = loginToken("investigator.demo3");
 
 		String body = mockMvc.perform(post("/api/internal/report-cases/{caseId}/lock", caseId)
-						.header("Authorization", "Bearer " + auth)
-						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"officerId\":\"" + OFFICER_A + "\"}"))
+						.header("Authorization", "Bearer " + auth))
 				.andExpect(status().isOk())
 				.andReturn()
 				.getResponse()
@@ -117,20 +106,18 @@ class CaseLockHttpIntegrationTest {
 		mockMvc.perform(post("/api/internal/report-cases/{caseId}/lock/heartbeat", caseId)
 						.header("Authorization", "Bearer " + auth)
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"officerId\":\"" + OFFICER_A + "\",\"lockToken\":\"" + lockToken + "\"}"))
+						.content("{\"lockToken\":\"" + lockToken + "\"}"))
 				.andExpect(status().isOk());
 
 		mockMvc.perform(delete("/api/internal/report-cases/{caseId}/lock", caseId)
 						.header("Authorization", "Bearer " + auth)
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"officerId\":\"" + OFFICER_A + "\",\"lockToken\":\"" + lockToken + "\"}"))
+						.content("{\"lockToken\":\"" + lockToken + "\"}"))
 				.andExpect(status().isOk());
 
 		String tokenB = loginToken("investigator.demo4");
 		mockMvc.perform(post("/api/internal/report-cases/{caseId}/lock", caseId)
-						.header("Authorization", "Bearer " + tokenB)
-						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"officerId\":\"" + OFFICER_B + "\"}"))
+						.header("Authorization", "Bearer " + tokenB))
 				.andExpect(status().isOk())
 				.andExpect(jsonPath("$.lockedByOfficerId").value(OFFICER_B.toString()));
 	}
@@ -141,23 +128,56 @@ class CaseLockHttpIntegrationTest {
 		String auth = loginToken("investigator.demo3");
 
 		mockMvc.perform(post("/api/internal/report-cases/{caseId}/lock", caseId)
-						.header("Authorization", "Bearer " + auth)
-						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"officerId\":\"" + OFFICER_A + "\"}"))
+						.header("Authorization", "Bearer " + auth))
 				.andExpect(status().isOk());
 
 		mockMvc.perform(delete("/api/internal/report-cases/{caseId}/lock", caseId)
 						.header("Authorization", "Bearer " + auth)
 						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"officerId\":\"" + OFFICER_A + "\",\"lockToken\":\"wrong-token\"}"))
+						.content("{\"lockToken\":\"wrong-token\"}"))
 				.andExpect(status().isBadRequest());
 
 		String tokenB = loginToken("investigator.demo4");
 		mockMvc.perform(post("/api/internal/report-cases/{caseId}/lock", caseId)
-						.header("Authorization", "Bearer " + tokenB)
-						.contentType(MediaType.APPLICATION_JSON)
-						.content("{\"officerId\":\"" + OFFICER_B + "\"}"))
+						.header("Authorization", "Bearer " + tokenB))
 				.andExpect(status().isLocked());
+	}
+
+	@Test
+	void officerIdInBodyCannotTakeOverAnotherOfficersLock() throws Exception {
+		UUID caseId = UUID.randomUUID();
+		mockMvc.perform(post("/api/internal/report-cases/{caseId}/lock", caseId)
+						.header("Authorization", "Bearer " + loginToken("investigator.demo3")))
+				.andExpect(status().isOk());
+
+		mockMvc.perform(post("/api/internal/report-cases/{caseId}/lock", caseId)
+						.header("Authorization", "Bearer " + loginToken("investigator.demo4"))
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"officerId\":\"" + OFFICER_A + "\"}"))
+				.andExpect(status().isLocked())
+				.andExpect(jsonPath("$.lockedByOfficerId").value(OFFICER_A.toString()));
+	}
+
+	@Test
+	void beaconReleasesOnlyWithTheRightToken() throws Exception {
+		UUID caseId = UUID.randomUUID();
+		String body = mockMvc.perform(post("/api/internal/report-cases/{caseId}/lock", caseId)
+						.header("Authorization", "Bearer " + loginToken("investigator.demo3")))
+				.andExpect(status().isOk())
+				.andReturn()
+				.getResponse()
+				.getContentAsString();
+		String lockToken = body.replaceAll("(?s).*\"lockToken\"\\s*:\\s*\"([^\"]+)\".*", "$1");
+
+		mockMvc.perform(post("/api/internal/report-cases/{caseId}/lock/release-beacon", caseId)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"officerId\":\"" + OFFICER_A + "\",\"lockToken\":\"wrong-token\"}"))
+				.andExpect(status().isBadRequest());
+
+		mockMvc.perform(post("/api/internal/report-cases/{caseId}/lock/release-beacon", caseId)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"officerId\":\"" + OFFICER_A + "\",\"lockToken\":\"" + lockToken + "\"}"))
+				.andExpect(status().isOk());
 	}
 
 	private String loginToken(String username) {

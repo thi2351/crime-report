@@ -6,11 +6,9 @@ import com.crime_report.modules.auth.service.CaseAccessPolicy;
 import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.evidence.docEntities.repository.EvidenceFileJpaRepository;
 import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
-import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
 import com.crime_report.modules.evidence.service.CaseEvidenceUploadPolicy;
-import com.crime_report.modules.evidence.service.EvidenceStoredObjectVerificationService;
+import com.crime_report.modules.evidence.service.EvidenceUploadConfirmationService;
 import com.crime_report.modules.reportCase.service.CaseActivityRecorder;
-import com.crime_report.shared.exception.ErrorItem;
 import com.crime_report.shared.exception.Errors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,14 +18,11 @@ import java.time.Instant;
 @Service
 public class ConfirmEvidenceUploadHandler {
 
-	private static final ErrorItem INVALID_STATE =
-			new ErrorItem("upload", "invalid_state", "Evidence is not pending upload");
-
 	private final EvidenceFileJpaRepository evidenceRepository;
 	private final CurrentUserService currentUserService;
 	private final CaseAccessPolicy caseAccessPolicy;
 	private final CaseEvidenceUploadPolicy uploadPolicy;
-	private final EvidenceStoredObjectVerificationService storedObjectVerificationService;
+	private final EvidenceUploadConfirmationService confirmationService;
 	private final CaseActivityRecorder activityRecorder;
 
 	public ConfirmEvidenceUploadHandler(
@@ -35,13 +30,13 @@ public class ConfirmEvidenceUploadHandler {
 			CurrentUserService currentUserService,
 			CaseAccessPolicy caseAccessPolicy,
 			CaseEvidenceUploadPolicy uploadPolicy,
-			EvidenceStoredObjectVerificationService storedObjectVerificationService,
+			EvidenceUploadConfirmationService confirmationService,
 			CaseActivityRecorder activityRecorder) {
 		this.evidenceRepository = evidenceRepository;
 		this.currentUserService = currentUserService;
 		this.caseAccessPolicy = caseAccessPolicy;
 		this.uploadPolicy = uploadPolicy;
-		this.storedObjectVerificationService = storedObjectVerificationService;
+		this.confirmationService = confirmationService;
 		this.activityRecorder = activityRecorder;
 	}
 
@@ -58,18 +53,7 @@ public class ConfirmEvidenceUploadHandler {
 		uploadPolicy.requireCitizenUploadCase(user, evidence.getCaseId());
 		uploadPolicy.requireInitiator(user, evidence.getUploadedByUserId());
 
-		if (evidence.getUploadStatus() != EvidenceUploadStatus.PendingUpload) {
-			throw Errors.forbidden(INVALID_STATE);
-		}
-
-		storedObjectVerificationService.verifyForConfirm(evidence);
-
-		Instant now = Instant.now();
-		evidence.setUploadStatus(EvidenceUploadStatus.Uploaded);
-		evidence.setConfirmedAt(now);
-		evidence.setUploadedAt(now);
-		evidence.setUpdatedAt(now);
-		evidenceRepository.save(evidence);
+		Instant now = confirmationService.confirm(evidence);
 
 		activityRecorder.recordEvidenceAddedByCitizen(
 				evidence.getCaseId(),

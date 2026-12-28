@@ -14,7 +14,6 @@ import com.crime_report.modules.evidence.service.EvidenceStorageService;
 import com.crime_report.modules.reportCase.docEntities.CrimeCategoryEntity;
 import com.crime_report.modules.reportCase.docEntities.repository.CrimeCategoryJpaRepository;
 import com.crime_report.modules.reportCase.domain.PublicCaseStatus;
-import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.exception.ValidatorException;
 import com.crime_report.testsupport.CitizenTestFixtures;
 import com.crime_report.testsupport.IntegrationTest;
@@ -267,7 +266,7 @@ class SubmitReportCaseIntegrationTest {
 	void submitWithEvidenceFiles_returnsPresignedUrls() {
 		when(storageService.buildStorageKey(any(), any(), anyString())).thenReturn("cases/fake/key");
 		when(storageService.bucket()).thenReturn("evidence");
-		when(storageService.createPresignedPutUrl(anyString(), any(), anyInt(), any()))
+		when(storageService.createPresignedPutUrl(anyString(), anyString(), anyInt()))
 				.thenReturn("https://minio.test/fake-upload-url");
 
 		UUID userId = registerAndAuthenticate("submit.evidence", "submit.evidence@test.local");
@@ -309,7 +308,7 @@ class SubmitReportCaseIntegrationTest {
 		when(storageService.buildStorageKey(any(), any(), anyString()))
 				.thenAnswer(inv -> "cases/" + inv.getArgument(0) + "/" + inv.getArgument(1) + "_" + inv.getArgument(2));
 		when(storageService.bucket()).thenReturn("evidence");
-		when(storageService.createPresignedPutUrl(anyString(), any(), anyInt(), any()))
+		when(storageService.createPresignedPutUrl(anyString(), anyString(), anyInt()))
 				.thenAnswer(inv -> "https://storage.test/upload/" + inv.getArgument(0));
 
 		UUID userId = registerAndAuthenticate("submit.multi", "submit.multi@test.local");
@@ -438,7 +437,7 @@ class SubmitReportCaseIntegrationTest {
 	void submitWithEvidenceFiles_viaHttp_returnsPresignedUrls() throws Exception {
 		when(storageService.buildStorageKey(any(), any(), anyString())).thenReturn("cases/fake/key");
 		when(storageService.bucket()).thenReturn("evidence");
-		when(storageService.createPresignedPutUrl(anyString(), any(), anyInt(), any()))
+		when(storageService.createPresignedPutUrl(anyString(), anyString(), anyInt()))
 				.thenReturn("https://minio.test/fake-upload-url");
 
 		int caseCountBefore = countReportCases();

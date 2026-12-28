@@ -13,7 +13,6 @@ import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -123,7 +122,9 @@ class ReportCaseResponseMapperTest {
 				List.of(
 						new CaseEventView.DetailItem("Từ", "Mới"),
 						new CaseEventView.DetailItem("Sang", "Đang xác minh"),
-						new CaseEventView.DetailItem("Lý do", "Start review"))));
+						new CaseEventView.DetailItem("Lý do", "Start review")),
+				"NEW",
+				"VERIFYING"));
 
 		var response = mapper.toInternalDetail(detailRow, List.of(pending, uploaded, deleted), summary, activityLog, List.of());
 

@@ -5,7 +5,6 @@ import com.crime_report.shared.exception.EvidenceErrors;
 import com.crime_report.modules.evidence.docEntities.EvidenceFileEntity;
 import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
 import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
-import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.exception.ValidatorException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -23,90 +22,90 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-class EvidenceStoredObjectVerificationServiceTest {
+class StoredUploadServiceTest {
 
 	@Mock
 	private EvidenceStorageService storageService;
 
-	private EvidenceStoredObjectVerificationService verificationService;
+	private StoredUploadService storedUploadService;
 
 	@BeforeEach
 	void setUp() {
-		verificationService = new EvidenceStoredObjectVerificationService(storageService);
+		storedUploadService = new StoredUploadService(storageService, 24);
 	}
 
 	@Test
-	void verifyForConfirm_passesWhenSizeAndMimeMatch() {
+	void verify_passesWhenSizeAndMimeMatch() {
 		var evidence = pendingEvidence(1024, "image/jpeg");
 		when(storageService.getObjectMetadata("storage/key"))
 				.thenReturn(Optional.of(new StoredObjectMetadata(1024, "image/jpeg")));
 
-		assertThatCode(() -> verificationService.verifyForConfirm(evidence))
+		assertThatCode(() -> storedUploadService.verify("storage/key", evidence.getFileSize(), evidence.getMimeType()))
 				.doesNotThrowAnyException();
 	}
 
 	@Test
-	void verifyForConfirm_passesWhenStoredContentTypeHasCharsetSuffix() {
+	void verify_passesWhenStoredContentTypeHasCharsetSuffix() {
 		var evidence = pendingEvidence(1024, "image/jpeg");
 		when(storageService.getObjectMetadata("storage/key"))
 				.thenReturn(Optional.of(new StoredObjectMetadata(1024, "image/jpeg; charset=binary")));
 
-		assertThatCode(() -> verificationService.verifyForConfirm(evidence))
+		assertThatCode(() -> storedUploadService.verify("storage/key", evidence.getFileSize(), evidence.getMimeType()))
 				.doesNotThrowAnyException();
 	}
 
 	@Test
-	void verifyForConfirm_skipsMimeCheckWhenStoredContentTypeMissing() {
+	void verify_skipsMimeCheckWhenStoredContentTypeMissing() {
 		var evidence = pendingEvidence(1024, "image/jpeg");
 		when(storageService.getObjectMetadata("storage/key"))
 				.thenReturn(Optional.of(new StoredObjectMetadata(1024, null)));
 
-		assertThatCode(() -> verificationService.verifyForConfirm(evidence))
+		assertThatCode(() -> storedUploadService.verify("storage/key", evidence.getFileSize(), evidence.getMimeType()))
 				.doesNotThrowAnyException();
 	}
 
 	@Test
-	void verifyForConfirm_rejectsWhenObjectMissing() {
+	void verify_rejectsWhenObjectMissing() {
 		var evidence = pendingEvidence(1024, "image/jpeg");
 		when(storageService.getObjectMetadata("storage/key")).thenReturn(Optional.empty());
 
-		assertThatThrownBy(() -> verificationService.verifyForConfirm(evidence))
+		assertThatThrownBy(() -> storedUploadService.verify("storage/key", evidence.getFileSize(), evidence.getMimeType()))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
 						.contains(EvidenceErrors.EVIDENCE_OBJECT_NOT_FOUND));
 	}
 
 	@Test
-	void verifyForConfirm_rejectsSizeMismatch() {
+	void verify_rejectsSizeMismatch() {
 		var evidence = pendingEvidence(1024, "image/jpeg");
 		when(storageService.getObjectMetadata("storage/key"))
 				.thenReturn(Optional.of(new StoredObjectMetadata(512, "image/jpeg")));
 
-		assertThatThrownBy(() -> verificationService.verifyForConfirm(evidence))
+		assertThatThrownBy(() -> storedUploadService.verify("storage/key", evidence.getFileSize(), evidence.getMimeType()))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
 						.contains(EvidenceErrors.EVIDENCE_SIZE_MISMATCH));
 	}
 
 	@Test
-	void verifyForConfirm_rejectsMimeMismatch() {
+	void verify_rejectsMimeMismatch() {
 		var evidence = pendingEvidence(1024, "image/jpeg");
 		when(storageService.getObjectMetadata("storage/key"))
 				.thenReturn(Optional.of(new StoredObjectMetadata(1024, "application/pdf")));
 
-		assertThatThrownBy(() -> verificationService.verifyForConfirm(evidence))
+		assertThatThrownBy(() -> storedUploadService.verify("storage/key", evidence.getFileSize(), evidence.getMimeType()))
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
 						.contains(EvidenceErrors.EVIDENCE_MIME_MISMATCH));
 	}
 
 	@Test
-	void verifyForConfirm_skipsSizeCheckWhenDeclaredSizeZero() {
+	void verify_skipsSizeCheckWhenDeclaredSizeZero() {
 		var evidence = pendingEvidence(0, "image/jpeg");
 		when(storageService.getObjectMetadata("storage/key"))
 				.thenReturn(Optional.of(new StoredObjectMetadata(512, "image/jpeg")));
 
-		assertThatCode(() -> verificationService.verifyForConfirm(evidence))
+		assertThatCode(() -> storedUploadService.verify("storage/key", evidence.getFileSize(), evidence.getMimeType()))
 				.doesNotThrowAnyException();
 	}
 

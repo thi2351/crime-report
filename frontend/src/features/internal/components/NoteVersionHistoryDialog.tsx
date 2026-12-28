@@ -6,7 +6,7 @@ import {
   getCaseNoteVersions,
   type CaseNoteVersion,
 } from '@/features/internal/api/internalNotesApi';
-import { formatInternalDate } from '@/features/internal/internalCaseUi';
+import { formatDateTime } from '@/shared/formatDateTime';
 import {
   Dialog,
   DialogContent,
@@ -98,7 +98,7 @@ export function NoteVersionHistoryDialog({
                     {COPY.versionLabel} {v.version}
                   </span>
                   <span>{v.editedByUsername}</span>
-                  <time dateTime={v.editedAt}>{formatInternalDate(v.editedAt)}</time>
+                  <time dateTime={v.editedAt}>{formatDateTime(v.editedAt)}</time>
                 </div>
                 <div
                   className="prose prose-sm max-w-none text-[13px] text-foreground/90"

@@ -92,10 +92,7 @@ public class RejectCaseRoutingRequestHandler {
 				UUID.randomUUID(),
 				request.caseId(),
 				null,
-				null,
-				null,
 				routingPolicy.rejectAuditReason(request.routingType()),
-				null,
 				now);
 
 		activityRecorder.recordRoutingRejected(

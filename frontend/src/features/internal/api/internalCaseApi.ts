@@ -43,7 +43,6 @@ export type {
   CaseEventDetailItem,
   CaseEventView,
 } from '@/features/internal/caseEventViewUi';
-export { caseEventIcon, formatDetailValue } from '@/features/internal/caseEventViewUi';
 
 export type InternalEvidenceItem = {
   /** Database row id — use for React keys only. */

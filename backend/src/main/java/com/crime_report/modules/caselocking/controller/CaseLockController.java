@@ -4,6 +4,7 @@ import com.crime_report.modules.caselocking.business.command.AcquireCaseLockComm
 import com.crime_report.modules.caselocking.business.command.AcquireCaseLockHandler;
 import com.crime_report.modules.caselocking.business.command.HeartbeatCaseLockCommand;
 import com.crime_report.modules.caselocking.business.command.HeartbeatCaseLockHandler;
+import com.crime_report.modules.caselocking.business.command.ReleaseCaseLockBeaconCommand;
 import com.crime_report.modules.caselocking.business.command.ReleaseCaseLockCommand;
 import com.crime_report.modules.caselocking.business.command.ReleaseCaseLockHandler;
 import com.crime_report.modules.caselocking.business.query.GetCaseLockStatusQuery;
@@ -11,7 +12,7 @@ import com.crime_report.modules.caselocking.business.query.GetCaseLockStatusQuer
 import com.crime_report.modules.caselocking.webmodels.CaseLockAcquireSuccessResponse;
 import com.crime_report.modules.caselocking.webmodels.CaseLockConflictResponse;
 import com.crime_report.modules.caselocking.webmodels.CaseLockStatusResponse;
-import com.crime_report.modules.caselocking.webmodels.LockOfficerRequest;
+import com.crime_report.modules.caselocking.webmodels.LockReleaseBeaconRequest;
 import com.crime_report.modules.caselocking.webmodels.LockTokenRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -51,8 +52,8 @@ public class CaseLockController {
 	}
 
 	@PostMapping
-	public ResponseEntity<?> acquire(@PathVariable UUID caseId, @RequestBody LockOfficerRequest request) {
-		var result = acquireHandler.handle(new AcquireCaseLockCommand(caseId, request.officerId()));
+	public ResponseEntity<?> acquire(@PathVariable UUID caseId) {
+		var result = acquireHandler.handle(new AcquireCaseLockCommand(caseId));
 		if (result.acquired()) {
 			return ResponseEntity.ok(new CaseLockAcquireSuccessResponse(
 					true,
@@ -71,17 +72,17 @@ public class CaseLockController {
 
 	@PostMapping("/heartbeat")
 	public void heartbeat(@PathVariable UUID caseId, @RequestBody LockTokenRequest request) {
-		heartbeatHandler.handle(new HeartbeatCaseLockCommand(caseId, request.officerId(), request.lockToken()));
+		heartbeatHandler.handle(new HeartbeatCaseLockCommand(caseId, request.lockToken()));
 	}
 
 	@DeleteMapping
 	public void release(@PathVariable UUID caseId, @RequestBody LockTokenRequest request) {
-		releaseHandler.handle(new ReleaseCaseLockCommand(caseId, request.officerId(), request.lockToken()));
+		releaseHandler.handle(new ReleaseCaseLockCommand(caseId, request.lockToken()));
 	}
 
 	/** Unauthenticated (see SecurityConfig) — sendBeacon can't send an Authorization header, so lockToken is the credential. */
 	@PostMapping("/release-beacon")
-	public void releaseBeacon(@PathVariable UUID caseId, @RequestBody LockTokenRequest request) {
-		releaseHandler.handleBeacon(new ReleaseCaseLockCommand(caseId, request.officerId(), request.lockToken()));
+	public void releaseBeacon(@PathVariable UUID caseId, @RequestBody LockReleaseBeaconRequest request) {
+		releaseHandler.handleBeacon(new ReleaseCaseLockBeaconCommand(caseId, request.officerId(), request.lockToken()));
 	}
 }

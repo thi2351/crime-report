@@ -14,7 +14,6 @@ import com.crime_report.modules.reportCase.business.command.SubmitReportCaseComm
 import com.crime_report.modules.reportCase.business.command.SubmitReportCaseHandler;
 import com.crime_report.modules.reportCase.docEntities.repository.CitizenCaseLinkJdbcRepository;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
-import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.exception.ValidatorException;
 import com.crime_report.testsupport.CitizenTestFixtures;
 import com.crime_report.testsupport.IntegrationTest;
@@ -44,7 +43,6 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @IntegrationTest
@@ -91,7 +89,7 @@ class InitiateCitizenEvidenceUploadIntegrationTest {
 		when(storageService.buildStorageKey(any(), any(), anyString()))
 				.thenAnswer(inv -> "cases/" + inv.getArgument(0) + "/" + inv.getArgument(1) + "_" + inv.getArgument(2));
 		when(storageService.bucket()).thenReturn("evidence");
-		when(storageService.createPresignedPutUrl(anyString(), any(), anyInt(), any()))
+		when(storageService.createPresignedPutUrl(anyString(), anyString(), anyInt()))
 				.thenAnswer(inv -> "https://storage.test/upload/" + inv.getArgument(0));
 	}
 

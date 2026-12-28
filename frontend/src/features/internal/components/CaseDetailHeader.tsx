@@ -1,6 +1,7 @@
 import type { InternalCaseDetail } from '@/features/internal/api/internalCaseApi';
 import type { DutyShiftMe } from '@/features/internal/api/internalCaseApi';
-import { urgencyTinted, TintedStatusBadge, internalStatusTinted } from '@/features/internal/internalCaseUi';
+import { urgencyTinted, internalStatusTinted } from '@/features/internal/internalCaseUi';
+import { TintedStatusBadge } from '@/shared/components/TintedStatusBadge';
 import { DutyShiftChip } from '@/features/internal/components/DutyShiftChip';
 
 export function CaseDetailHeader({

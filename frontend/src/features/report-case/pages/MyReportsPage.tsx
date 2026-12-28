@@ -7,12 +7,14 @@ import {
   type PublicCaseStatus,
 } from '@/features/report-case/api/reportCaseApi';
 import {
+  CITIZEN_STATUS_LABELS,
   citizenStatusBadge,
   citizenStatusDotColor,
-  TintedStatusBadge,
 } from '@/features/report-case/citizenCaseUi';
+import { formatDateTime } from '@/shared/formatDateTime';
 import { CaseCode } from '@/shared/components/CaseCode';
 import { StatusDot } from '@/shared/components/StatusDot';
+import { TintedStatusBadge } from '@/shared/components/TintedStatusBadge';
 import { UnderlineTabs } from '@/shared/components/UnderlineTabs';
 import { UnifiedList, UnifiedListRow } from '@/shared/components/UnifiedList';
 import { Button } from '@/components/ui/button';
@@ -20,22 +22,12 @@ import { Input } from '@/components/ui/input';
 
 const STATUS_TABS = [
   { id: 'all', label: 'Tất cả', value: null as PublicCaseStatus | null },
-  { id: 'RECEIVED', label: 'Đã tiếp nhận', value: 'RECEIVED' as const },
-  { id: 'UNDER_REVIEW', label: 'Đang xem xét', value: 'UNDER_REVIEW' as const },
-  { id: 'IN_PROGRESS', label: 'Đang điều tra', value: 'IN_PROGRESS' as const },
-  { id: 'COMPLETED', label: 'Đã đóng', value: 'COMPLETED' as const },
-  { id: 'REJECTED', label: 'Từ chối', value: 'REJECTED' as const },
+  { id: 'RECEIVED', label: CITIZEN_STATUS_LABELS.RECEIVED, value: 'RECEIVED' as const },
+  { id: 'UNDER_REVIEW', label: CITIZEN_STATUS_LABELS.UNDER_REVIEW, value: 'UNDER_REVIEW' as const },
+  { id: 'IN_PROGRESS', label: CITIZEN_STATUS_LABELS.IN_PROGRESS, value: 'IN_PROGRESS' as const },
+  { id: 'COMPLETED', label: CITIZEN_STATUS_LABELS.COMPLETED, value: 'COMPLETED' as const },
+  { id: 'REJECTED', label: CITIZEN_STATUS_LABELS.REJECTED, value: 'REJECTED' as const },
 ];
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
 
 function CardSkeleton() {
   return (
@@ -167,14 +159,14 @@ export function MyReportsPage() {
               <div className="min-w-0 flex-1">
                 <div className="mb-1 flex flex-wrap items-center gap-2">
                   <CaseCode>{c.caseCode}</CaseCode>
-                  <TintedStatusBadge badge={citizenStatusBadge(c.publicStatus)} />
+                  <TintedStatusBadge badge={citizenStatusBadge(c.publicStatus)} compact />
                 </div>
                 <p className="mb-0.5 text-[13px] font-semibold text-foreground">{c.categoryName}</p>
                 <p className="line-clamp-2 text-xs leading-snug text-muted-foreground">
                   {c.descriptionSummary}
                 </p>
                 <div className="mt-1.5 flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground/80">
-                  <span>{formatDate(c.reportedAt)}</span>
+                  <span>{formatDateTime(c.reportedAt)}</span>
                   {c.evidenceSummary.totalFiles > 0 && (
                     <>
                       <span>·</span>

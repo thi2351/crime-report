@@ -13,7 +13,7 @@ import {
   type CaseNoteSummary,
 } from '@/features/internal/api/internalNotesApi';
 import { canEditCaseNotes } from '@/features/internal/internalCaseAccess';
-import { formatInternalDate } from '@/features/internal/internalCaseUi';
+import { formatDateTime } from '@/shared/formatDateTime';
 import { SectionLabel } from '@/shared/components/SectionLabel';
 import { apiErrorMessage } from '@/shared/api/apiError';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -199,7 +199,7 @@ export function CaseNotesPanel({
               <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
                 <span>v{note.currentVersion}</span>
                 <span>{note.editedByUsername}</span>
-                <span>{formatInternalDate(note.editedAt)}</span>
+                <span>{formatDateTime(note.editedAt)}</span>
                 <button
                   type="button"
                   onClick={() => onOpenVersionHistory(note.id)}

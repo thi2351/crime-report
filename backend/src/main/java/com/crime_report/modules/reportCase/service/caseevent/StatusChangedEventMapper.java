@@ -25,8 +25,10 @@ public class StatusChangedEventMapper implements CaseEventViewMapper {
 	@Override
 	public CaseEventView toView(CaseEvent event) {
 		Map<String, Object> payload = payload(event);
-		String fromStatus = statusLabel(stringValue(payload, "fromStatus"));
-		String toStatus = statusLabel(stringValue(payload, "toStatus"));
+		String fromCode = stringValue(payload, "fromStatus");
+		String toCode = stringValue(payload, "toStatus");
+		String fromStatus = statusLabel(fromCode);
+		String toStatus = statusLabel(toCode);
 		String reason = stringValue(payload, "reason");
 		String description = fromStatus == null
 				? "Trạng thái hồ sơ: " + toStatus
@@ -39,6 +41,7 @@ public class StatusChangedEventMapper implements CaseEventViewMapper {
 				details(
 						detail("Từ", fromStatus),
 						detail("Sang", toStatus),
-						detail("Lý do", reason)));
+						detail("Lý do", reason)))
+				.withStatusCodes(fromCode, toCode);
 	}
 }

@@ -86,10 +86,10 @@ class InMemoryCaseLockService implements CaseLockService {
 			return;
 		}
 		if (!existing.officerId().equals(officerId)) {
-			throw new IllegalStateException("NOT_OWNED");
+			throw new CaseLockException(CaseLockException.Reason.NOT_OWNED);
 		}
 		if (lockToken != null && !lockToken.isBlank() && !existing.lockToken().equals(lockToken)) {
-			throw new IllegalStateException("INVALID_TOKEN");
+			throw new CaseLockException(CaseLockException.Reason.INVALID_TOKEN);
 		}
 	}
 
@@ -99,17 +99,17 @@ class InMemoryCaseLockService implements CaseLockService {
 			if (existing != null) {
 				locks.remove(caseId, existing);
 			}
-			throw new IllegalStateException("NOT_FOUND");
+			throw new CaseLockException(CaseLockException.Reason.NOT_FOUND);
 		}
 		return existing;
 	}
 
 	private void assertOwner(CaseLockValue existing, UUID officerId, String lockToken) {
 		if (!existing.officerId().equals(officerId)) {
-			throw new IllegalStateException("NOT_OWNED");
+			throw new CaseLockException(CaseLockException.Reason.NOT_OWNED);
 		}
 		if (!existing.lockToken().equals(lockToken)) {
-			throw new IllegalStateException("INVALID_TOKEN");
+			throw new CaseLockException(CaseLockException.Reason.INVALID_TOKEN);
 		}
 	}
 

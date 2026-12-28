@@ -35,7 +35,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class CaseMutationGuardIntegrationTest {
 
 	private static final UUID OFFICER_A = UUID.fromString("b0000001-0000-4000-8000-000000000002");
-	private static final UUID OFFICER_B = UUID.fromString("b0000001-0000-4000-8000-000000000012");
 	private static final UUID INVESTIGATOR = UUID.fromString("b0000001-0000-4000-8000-000000000003");
 	private static final UUID COMMANDER_WARD = UUID.fromString("b0000001-0000-4000-8000-000000000004");
 	private static final UUID UNIT_W7948 = UUID.fromString("f0000001-0000-4000-8000-000000000001");
@@ -85,7 +84,7 @@ class CaseMutationGuardIntegrationTest {
 		CaseStaffTestFixtures.seedPrimaryStaff(jdbc, caseId, OFFICER_A);
 
 		authenticate("investigator.demo3");
-		acquireLockHandler.handle(new AcquireCaseLockCommand(caseId, OFFICER_B));
+		acquireLockHandler.handle(new AcquireCaseLockCommand(caseId));
 
 		authenticate("officer.demo");
 		assertThatThrownBy(() -> changeStatusHandler.handle(new ChangeCaseStatusCommand(

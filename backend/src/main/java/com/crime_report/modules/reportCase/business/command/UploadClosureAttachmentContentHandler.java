@@ -1,7 +1,7 @@
 package com.crime_report.modules.reportCase.business.command;
 
 import com.crime_report.modules.auth.service.CurrentUserService;
-import com.crime_report.modules.evidence.service.EvidenceStorageService;
+import com.crime_report.modules.evidence.service.StoredUploadService;
 import com.crime_report.modules.reportCase.docEntities.repository.ClosureAttachmentJdbcRepository;
 import com.crime_report.modules.reportCase.domain.ClosureAttachmentUploadStatus;
 import com.crime_report.shared.exception.ErrorItem;
@@ -12,7 +12,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.InputStream;
-import java.time.Instant;
 import java.util.UUID;
 
 @Service
@@ -23,15 +22,15 @@ public class UploadClosureAttachmentContentHandler {
 
 	private final ClosureAttachmentJdbcRepository attachmentRepository;
 	private final CurrentUserService currentUserService;
-	private final EvidenceStorageService storageService;
+	private final StoredUploadService storedUploadService;
 
 	public UploadClosureAttachmentContentHandler(
 			ClosureAttachmentJdbcRepository attachmentRepository,
 			CurrentUserService currentUserService,
-			EvidenceStorageService storageService) {
+			StoredUploadService storedUploadService) {
 		this.attachmentRepository = attachmentRepository;
 		this.currentUserService = currentUserService;
-		this.storageService = storageService;
+		this.storedUploadService = storedUploadService;
 	}
 
 	@Transactional
@@ -46,14 +45,8 @@ public class UploadClosureAttachmentContentHandler {
 		if (attachment.uploadStatus() != ClosureAttachmentUploadStatus.PendingUpload) {
 			throw Errors.forbidden(INVALID_STATE);
 		}
-		if (attachment.uploadExpiresAt() != null && attachment.uploadExpiresAt().isBefore(Instant.now())) {
-			throw Errors.forbidden(new ErrorItem("upload", "expired", "Upload URL has expired"));
-		}
-		if (contentLength > 0 && attachment.fileSize() > 0 && contentLength != attachment.fileSize()) {
-			throw Errors.badRequest(new ErrorItem("upload", "size_mismatch", "Content-Length does not match declared file size"));
-		}
 
-		storageService.writeObject(attachment.storageKey(), body, contentLength);
+		storedUploadService.writeContent(
+				attachment.storageKey(), attachment.uploadExpiresAt(), attachment.fileSize(), body, contentLength);
 	}
-
 }

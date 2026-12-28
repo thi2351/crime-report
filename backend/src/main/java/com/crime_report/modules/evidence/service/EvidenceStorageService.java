@@ -1,7 +1,5 @@
 package com.crime_report.modules.evidence.service;
 
-import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
-
 import java.io.InputStream;
 import java.util.Optional;
 import java.util.UUID;
@@ -29,15 +27,11 @@ public interface EvidenceStorageService {
 		return "cases/" + caseId + "/" + storageObjectName(evidenceId, fileName);
 	}
 
-	default String createPresignedPutUrl(String storageKey, String friendlyEvidenceId, int expirySeconds) {
-		return createPresignedPutUrl(storageKey, friendlyEvidenceId, expirySeconds, EvidenceUploaderType.CITIZEN);
-	}
-
-	String createPresignedPutUrl(
-			String storageKey,
-			String friendlyEvidenceId,
-			int expirySeconds,
-			EvidenceUploaderType uploaderType);
+	/**
+	 * URL the browser PUTs the file to: presigned in S3 mode, otherwise {@code localUploadPath} on this
+	 * backend.
+	 */
+	String createPresignedPutUrl(String storageKey, String localUploadPath, int expirySeconds);
 
 	Optional<StoredObjectMetadata> getObjectMetadata(String storageKey);
 

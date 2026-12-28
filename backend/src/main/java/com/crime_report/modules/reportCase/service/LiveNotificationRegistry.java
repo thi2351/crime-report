@@ -19,8 +19,7 @@ import com.crime_report.modules.auth.domain.CurrentUser;
  * Not {@code @Profile("!test")}-restricted: {@link com.crime_report.modules.reportCase.controller.LiveNotificationController}
  * depends on this bean unconditionally, so excluding it here would break controller wiring in any
  * full-Spring-context test. The {@code @Scheduled} heartbeat below is harmless in test profile —
- * {@code @EnableScheduling} itself is only active via {@code KafkaConfig}'s {@code @Profile("!test")},
- * so the scheduling infrastructure never actually runs it there.
+ * {@code SchedulingConfig} is {@code @Profile("!test")}, so scheduling never runs there.
  */
 @Component
 public class LiveNotificationRegistry {

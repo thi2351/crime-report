@@ -84,7 +84,7 @@ public class ClaimCaseHandler {
 		if (updated == 0) {
 			rethrowClaimConflict(command.caseId());
 		}
-		return completeClaim(user, command.caseId(), caseRow.handlingUnitId(), occurredAt);
+		return completeClaim(user, caseRow, InternalCaseStatus.VERIFYING, occurredAt);
 	}
 
 	private InternalReportCaseDetailResponse claimForInvestigation(
@@ -103,13 +103,15 @@ public class ClaimCaseHandler {
 		if (updated == 0) {
 			rethrowClaimConflict(command.caseId());
 		}
-		return completeClaim(user, command.caseId(), caseRow.handlingUnitId(), occurredAt);
+		return completeClaim(user, caseRow, caseRow.internalStatus(), occurredAt);
 	}
 
 	private InternalReportCaseDetailResponse completeClaim(
-			CurrentUser user, UUID caseId, UUID handlingUnitId, Instant occurredAt) {
+			CurrentUser user, ReportCaseRow caseRow, InternalCaseStatus statusAfter, Instant occurredAt) {
+		UUID caseId = caseRow.id();
 		caseAssignmentRepository.insertPrimary(caseId, user.id(), user.id(), occurredAt);
-		activityRecorder.recordCaseClaimed(caseId, user, handlingUnitId, occurredAt);
+		activityRecorder.recordCaseClaimed(
+				caseId, user, caseRow.handlingUnitId(), caseRow.internalStatus(), statusAfter, occurredAt);
 		return detailHandler.handle(caseId);
 	}
 

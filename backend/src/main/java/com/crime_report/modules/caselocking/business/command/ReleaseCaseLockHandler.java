@@ -1,44 +1,39 @@
 package com.crime_report.modules.caselocking.business.command;
 
+import com.crime_report.modules.auth.service.CurrentUserService;
+import com.crime_report.modules.caselocking.service.CaseLockException;
 import com.crime_report.modules.caselocking.service.CaseLockService;
-import com.crime_report.shared.exception.CaseLockErrors;
-import com.crime_report.shared.exception.Errors;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
+
+import java.util.UUID;
 
 @Service
 public class ReleaseCaseLockHandler {
 
 	private final CaseLockService lockService;
+	private final CurrentUserService currentUserService;
 
-	public ReleaseCaseLockHandler(CaseLockService lockService) {
+	public ReleaseCaseLockHandler(CaseLockService lockService, CurrentUserService currentUserService) {
 		this.lockService = lockService;
+		this.currentUserService = currentUserService;
 	}
 
 	@PreAuthorize("hasAuthority('case_lock:acquire')")
 	public void handle(ReleaseCaseLockCommand command) {
-		release(command);
+		release(command.caseId(), currentUserService.requireCurrentUser().id(), command.lockToken());
 	}
 
-	/** Unauthenticated counterpart for the browser's unload beacon; lockToken is the credential, same as {@link #handle}. */
-	public void handleBeacon(ReleaseCaseLockCommand command) {
-		release(command);
+	/** Unauthenticated counterpart for the browser's unload beacon; lockToken is the credential. */
+	public void handleBeacon(ReleaseCaseLockBeaconCommand command) {
+		release(command.caseId(), command.officerId(), command.lockToken());
 	}
 
-	private void release(ReleaseCaseLockCommand command) {
+	private void release(UUID caseId, UUID officerId, String lockToken) {
 		try {
-			lockService.release(command.caseId(), command.officerId(), command.lockToken());
-		} catch (IllegalStateException ex) {
-			if ("NOT_FOUND".equals(ex.getMessage())) {
-				throw Errors.badRequest(CaseLockErrors.LOCK_NOT_FOUND);
-			}
-			if ("NOT_OWNED".equals(ex.getMessage())) {
-				throw Errors.forbidden(CaseLockErrors.LOCK_NOT_OWNED);
-			}
-			if ("INVALID_TOKEN".equals(ex.getMessage())) {
-				throw Errors.badRequest(CaseLockErrors.INVALID_LOCK_TOKEN);
-			}
-			throw ex;
+			lockService.release(caseId, officerId, lockToken);
+		} catch (CaseLockException ex) {
+			throw ex.toHttpError();
 		}
 	}
 }

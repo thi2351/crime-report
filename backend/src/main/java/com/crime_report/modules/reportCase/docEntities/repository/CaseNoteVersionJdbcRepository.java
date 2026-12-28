@@ -55,18 +55,6 @@ public class CaseNoteVersionJdbcRepository {
 		return rows.stream().findFirst();
 	}
 
-	public List<CaseNoteVersionRow> listByNoteId(UUID noteId) {
-		return jdbc.query(
-				"""
-				SELECT id, note_id, version, body_html, edited_by, edited_at
-				FROM case_note_versions
-				WHERE note_id = ?
-				ORDER BY version ASC
-				""",
-				(rs, rowNum) -> mapVersionRow(rs),
-				noteId);
-	}
-
 	public List<CaseNoteWithCurrentVersionRow> listCurrentByCaseId(UUID caseId) {
 		return jdbc.query(
 				"""
@@ -100,10 +88,6 @@ public class CaseNoteVersionJdbcRepository {
 						rs.getString("edited_by_username"),
 						rs.getTimestamp("edited_at").toInstant()),
 				caseId);
-	}
-
-	public List<CaseNoteVersionRow> listByNoteIdWithUsernames(UUID noteId) {
-		return listByNoteId(noteId);
 	}
 
 	public List<CaseNoteVersionDetailRow> listVersionDetailsByNoteId(UUID noteId) {

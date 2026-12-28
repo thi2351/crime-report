@@ -79,14 +79,14 @@ public class AcceptCaseRoutingRequestHandler {
 		var toUnit = policeUnitRepository.requireById(request.toUnitId());
 
 		if (routingPolicy.isInvestigationHandoff(request.routingType())) {
-			if (dispatchQueryRepository.findEligibleInvestigatorShifts(request.toUnitId()).isEmpty()) {
+			if (!dispatchQueryRepository.hasOnDutyInvestigator(request.toUnitId())) {
 				throw Errors.badRequest(ReportCaseErrors.NO_ON_DUTY_INVESTIGATOR_AT_UNIT);
 			}
 		}
 		else if (routingPolicy.isEscalation(request.routingType())
 				&& request.caseStatusBefore() == InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION
 				&& toUnit.unitType() == UnitType.INVESTIGATION_OFFICE
-				&& dispatchQueryRepository.findEligibleInvestigatorShifts(request.toUnitId()).isEmpty()) {
+				&& !dispatchQueryRepository.hasOnDutyInvestigator(request.toUnitId())) {
 			throw Errors.badRequest(ReportCaseErrors.NO_ON_DUTY_INVESTIGATOR_AT_UNIT);
 		}
 
@@ -122,10 +122,7 @@ public class AcceptCaseRoutingRequestHandler {
 				UUID.randomUUID(),
 				request.caseId(),
 				null,
-				null,
-				null,
 				routingPolicy.acceptAuditReason(request.routingType()),
-				null,
 				now);
 
 		if (!routingPolicy.isInvestigationHandoff(request.routingType())) {

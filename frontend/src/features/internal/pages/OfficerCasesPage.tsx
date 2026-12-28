@@ -19,21 +19,22 @@ import { canResolveRouting } from '@/features/internal/internalCaseAccess';
 import { DutyShiftChip } from '@/features/internal/components/DutyShiftChip';
 import { useMyDutyShift } from '@/features/internal/hooks/useMyDutyShift';
 import { usePendingRoutingRequests } from '@/features/internal/hooks/usePendingRoutingRequests';
+import { useProvinceWardCascade } from '@/features/internal/hooks/useProvinceWardCascade';
 import { useLiveNotifications } from '@/features/internal/hooks/useLiveNotifications';
 import { listPublicCategories, type PublicCategory } from '@/features/report-case/api/reportCaseApi';
-import { listProvinces, listWards, type ProvinceItem, type WardItem } from '@/features/report-case/api/locationApi';
+import { hasAdminAccess, hasAdminRole } from '@/features/auth/adminAccess';
 import { getStoredUser } from '@/features/auth/authStorage';
 import {
-  formatInternalDate,
   formatCaseAssignment,
   internalStatusLabel,
   internalStatusTinted,
   routingTypeLabel,
   urgencyLabel,
   urgencyTinted,
-  TintedStatusBadge,
 } from '@/features/internal/internalCaseUi';
+import { formatDateTime } from '@/shared/formatDateTime';
 import { CaseCode } from '@/shared/components/CaseCode';
+import { TintedStatusBadge } from '@/shared/components/TintedStatusBadge';
 import { UnderlineTabs } from '@/shared/components/UnderlineTabs';
 import {
   dateRangeToIso,
@@ -127,10 +128,6 @@ type SortDirection = 'asc' | 'desc';
 
 const PAGE_SIZE = 20;
 
-function deriveIsAdminFromStorage(): boolean {
-  const u = getStoredUser();
-  return (u?.roles?.includes('ADMIN') ?? false) || (u?.permissions?.includes('crime_category:manage') ?? false);
-}
 export function OfficerCasesPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -141,20 +138,19 @@ export function OfficerCasesPage() {
   const hasRoutingPermission = canResolveRouting();
   const isInvestigator = user?.roles?.includes('INVESTIGATOR') ?? false;
   const isAdmin = useMemo(
-    () => (user?.roles?.includes('ADMIN') ?? false) || deriveIsAdminFromStorage(),
+    () => hasAdminRole(user) || hasAdminAccess(getStoredUser()),
     [user],
   );
   const isCommander = user?.roles?.includes('COMMANDER') ?? false;
   const { duty, loading: dutyLoading } = useMyDutyShift();
 
   const [queueTab, setQueueTab] = useState<QueueTab | null>(() =>
-    deriveIsAdminFromStorage() ? 'all' : null,
+    hasAdminAccess(getStoredUser()) ? 'all' : null,
   );
 
-  const [provinces, setProvinces] = useState<ProvinceItem[]>([]);
-  const [wards, setWards] = useState<WardItem[]>([]);
   const [locationProvinceCode, setLocationProvinceCode] = useState('');
   const [locationWardCode, setLocationWardCode] = useState('');
+  const { provinces, wards } = useProvinceWardCascade(isAdmin || isCommander, locationProvinceCode);
   const [page, setPage] = useState(0);
   const [statusFilter, setStatusFilter] = useState<InternalCaseStatus | ''>('');
   const [categoryFilter, setCategoryFilter] = useState('');
@@ -213,26 +209,12 @@ export function OfficerCasesPage() {
     setQueueTab(duty?.onDuty ? 'unit' : 'mine');
   }, [duty, dutyLoading, isAdmin]);
 
-  // Load provinces for admin and commander location filters
-  useEffect(() => {
-    if (!isAdmin && !isCommander) return;
-    listProvinces().then(setProvinces).catch(() => {});
-  }, [isAdmin, isCommander]);
-
   // Auto-set province for province-scope commander so ward list loads
   useEffect(() => {
     if (!isCommander || isNationalScopeLevel(scopeLevel) || scopeLevel === 'WARD') return;
     const jwtProvinceCode = jurisdictions[0]?.province_code;
     if (jwtProvinceCode) setLocationProvinceCode(jwtProvinceCode);
   }, [isCommander, scopeLevel, jurisdictions]);
-
-  // Load wards when province selected
-  useEffect(() => {
-    if (!locationProvinceCode) { setWards([]); setLocationWardCode(''); return; }
-    const province = provinces.find((p) => p.code === locationProvinceCode);
-    if (!province) { setWards([]); return; }
-    listWards(province.id).then(setWards).catch(() => setWards([]));
-  }, [locationProvinceCode, provinces]);
 
   useEffect(() => {
     listPublicCategories().then(setCategories).catch(() => setCategories([]));
@@ -565,7 +547,7 @@ export function OfficerCasesPage() {
           direction: sortKey === 'reportedAt' ? sortDirection : null,
           onToggle: () => toggleSort('reportedAt'),
         },
-        render: (c) => formatInternalDate(c.reportedAt),
+        render: (c) => formatDateTime(c.reportedAt),
       },
       {
         id: 'primaryOfficer',

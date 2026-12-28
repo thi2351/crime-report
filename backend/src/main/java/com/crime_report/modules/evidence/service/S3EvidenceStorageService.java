@@ -5,7 +5,6 @@ import java.time.Duration;
 import java.util.Optional;
 
 import com.crime_report.modules.evidence.config.S3EvidenceStorageProperties;
-import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
 
 import software.amazon.awssdk.core.exception.SdkException;
 import software.amazon.awssdk.services.s3.S3Client;
@@ -37,11 +36,7 @@ public class S3EvidenceStorageService implements EvidenceStorageService {
 	}
 
 	@Override
-	public String createPresignedPutUrl(
-			String storageKey,
-			String friendlyEvidenceId,
-			int expirySeconds,
-			EvidenceUploaderType uploaderType) {
+	public String createPresignedPutUrl(String storageKey, String localUploadPath, int expirySeconds) {
 		try {
 			PutObjectRequest putRequest = PutObjectRequest.builder()
 					.bucket(bucket)

@@ -2,14 +2,11 @@ package com.crime_report.modules.reportCase.docEntities.repository;
 
 import com.crime_report.modules.reportCase.domain.CaseClosureResultRow;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
-import com.crime_report.shared.exception.Errors;
-import com.crime_report.shared.exception.ReportCaseErrors;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -79,11 +76,6 @@ public class CaseClosureResultJdbcRepository {
 				(rs, rowNum) -> mapRow(rs),
 				caseId);
 		return rows.stream().findFirst();
-	}
-
-	public CaseClosureResultRow requireActiveByCaseId(UUID caseId) {
-		return findActiveByCaseId(caseId)
-				.orElseThrow(() -> Errors.notFound(ReportCaseErrors.CLOSURE_RESULT_NOT_FOUND));
 	}
 
 	public void supersedeActive(UUID caseId, Instant supersededAt) {

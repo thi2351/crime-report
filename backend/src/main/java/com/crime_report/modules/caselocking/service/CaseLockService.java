@@ -18,7 +18,7 @@ public interface CaseLockService {
 
 	/**
 	 * When no lock exists, succeeds. When lock is held by {@code officerId}, succeeds (validates
-	 * {@code lockToken} when non-blank). Otherwise throws {@code IllegalStateException} with
+	 * {@code lockToken} when non-blank). Otherwise throws {@link CaseLockException} with
 	 * {@code NOT_OWNED} or {@code INVALID_TOKEN}.
 	 */
 	void validateOwnerLock(UUID caseId, UUID officerId, String lockToken);

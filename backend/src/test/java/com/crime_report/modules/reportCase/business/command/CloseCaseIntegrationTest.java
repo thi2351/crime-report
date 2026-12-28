@@ -6,6 +6,7 @@ import com.crime_report.modules.auth.business.command.RegisterCitizenHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
 import com.crime_report.modules.evidence.service.EvidenceStorageService;
 import com.crime_report.modules.evidence.service.StoredObjectContent;
+import com.crime_report.modules.evidence.service.StoredObjectMetadata;
 import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
 import com.crime_report.modules.reportCase.service.ClosureResultConstants;
 import com.crime_report.testsupport.CaseStaffTestFixtures;
@@ -32,6 +33,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doAnswer;
@@ -102,7 +104,10 @@ class CloseCaseIntegrationTest {
 				"close.citizen." + suffix);
 
 		when(storageService.bucket()).thenReturn("test-bucket");
-		when(storageService.objectExists(anyString())).thenReturn(true);
+		when(storageService.createPresignedPutUrl(anyString(), anyString(), anyInt()))
+				.thenReturn("https://bucket.s3.test/presigned");
+		when(storageService.getObjectMetadata(anyString()))
+				.thenReturn(Optional.of(new StoredObjectMetadata(PDF_BYTES.length, "application/pdf")));
 		doAnswer(inv -> null).when(storageService).writeObject(anyString(), any(), anyLong());
 		when(storageService.openObject(anyString())).thenAnswer(invocation -> Optional.of(
 				new StoredObjectContent(
@@ -229,6 +234,26 @@ class CloseCaseIntegrationTest {
 		mockMvc.perform(get("/api/citizen/report-cases/" + caseCode + "/closure-file")
 						.header("Authorization", "Bearer " + citizenToken))
 				.andExpect(status().isOk());
+	}
+
+	@Test
+	void closureUploadUsesStorageUrl_andConfirmRejectsWrongSize() throws Exception {
+		UUID caseId = insertCase("RC-CLOSE-S3", InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION, "RC-CLOSE-S3");
+
+		String initiateJson = mockMvc.perform(post("/api/internal/report-cases/" + caseId + "/closure-attachments/initiate")
+						.header("Authorization", "Bearer " + officerToken)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"fileName\":\"result.pdf\",\"mimeType\":\"application/pdf\",\"fileSize\":999}"))
+				.andExpect(status().isCreated())
+				.andExpect(jsonPath("$.uploadUrl").value("https://bucket.s3.test/presigned"))
+				.andReturn()
+				.getResponse()
+				.getContentAsString();
+
+		mockMvc.perform(post("/api/internal/closure-attachments/" + parseAttachmentId(initiateJson) + "/confirm-upload")
+						.header("Authorization", "Bearer " + officerToken))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors[0].code").value("size_mismatch"));
 	}
 
 	private static UUID parseAttachmentId(String json) {

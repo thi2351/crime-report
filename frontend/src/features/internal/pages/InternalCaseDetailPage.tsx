@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, MapPin, Paperclip, ExternalLink, Upload, Loader2, AlertCircle } from 'lucide-react';
 import { getAccessTokenSubject as getUserIdFromJwt } from '@/features/auth/jwtUtils';
+import { hasAdminRole } from '@/features/auth/adminAccess';
 import { getStoredUser } from '@/features/auth/authStorage';
 import { getInternalCaseDetail, type InternalCaseDetail, type InternalEvidenceItem } from '@/features/internal/api/internalCaseApi';
 import {
@@ -29,11 +30,8 @@ import { useCaseLock } from '@/features/internal/hooks/useCaseLock';
 import { initiateInternalEvidenceUpload, uploadInternalEvidenceContent } from '@/features/internal/api/internalEvidenceApi';
 import { fetchEvidenceBlob } from '@/features/evidence/api/evidenceApi';
 import { resolveLocationLabels } from '@/features/report-case/api/locationApi';
-import {
-  formatInternalDate,
-  urgencyLabel,
-  urgencyTinted,
-} from '@/features/internal/internalCaseUi';
+import { urgencyLabel, urgencyTinted } from '@/features/internal/internalCaseUi';
+import { formatDateTime } from '@/shared/formatDateTime';
 import { SectionLabel } from '@/shared/components/SectionLabel';
 import { ApiError } from '@/shared/api/types';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -252,7 +250,8 @@ export function InternalCaseDetailPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const currentUserId = getUserIdFromJwt();
-  const isAdmin = getStoredUser()?.roles?.includes('ADMIN') ?? false;
+  // Role only: this decides who sees the reporter identity panel.
+  const isAdmin = hasAdminRole(getStoredUser());
   const { duty, loading: dutyLoading } = useMyDutyShift();
   const [editMode, setEditMode] = useState(false);
   const caseLock = useCaseLock(caseId, currentUserId, editMode);
@@ -470,12 +469,12 @@ export function InternalCaseDetailPage() {
                   </div>
                   <div>
                     <SectionLabel>{COPY.reportedAt}</SectionLabel>
-                    <p className="text-[13px] font-medium">{formatInternalDate(detail.reportedAt)}</p>
+                    <p className="text-[13px] font-medium">{formatDateTime(detail.reportedAt)}</p>
                   </div>
                   {detail.occurredAt && (
                     <div>
                       <SectionLabel>{COPY.occurredAt}</SectionLabel>
-                      <p className="text-[13px] font-medium">{formatInternalDate(detail.occurredAt)}</p>
+                      <p className="text-[13px] font-medium">{formatDateTime(detail.occurredAt)}</p>
                     </div>
                   )}
                 </div>

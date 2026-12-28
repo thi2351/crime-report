@@ -178,6 +178,7 @@ class ClaimCaseIntegrationTest {
 		assertThat(loadCaseStatus(caseId)).isEqualTo(InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION.name());
 		assertThat(primaryAssignmentExists(caseId, INVESTIGATOR_CYBER)).isTrue();
 		assertThat(eventCount(caseId, "CASE_CLAIMED")).isEqualTo(1L);
+		assertThat(eventCount(caseId, "STATUS_CHANGED")).isZero();
 	}
 
 	@Test

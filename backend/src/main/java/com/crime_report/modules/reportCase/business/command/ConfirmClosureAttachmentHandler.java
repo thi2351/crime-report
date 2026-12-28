@@ -1,7 +1,7 @@
 package com.crime_report.modules.reportCase.business.command;
 
 import com.crime_report.modules.auth.service.CurrentUserService;
-import com.crime_report.modules.evidence.service.EvidenceStorageService;
+import com.crime_report.modules.evidence.service.StoredUploadService;
 import com.crime_report.modules.reportCase.docEntities.repository.ClosureAttachmentJdbcRepository;
 import com.crime_report.modules.reportCase.domain.ClosureAttachmentUploadStatus;
 import com.crime_report.shared.exception.ErrorItem;
@@ -17,23 +17,20 @@ import java.util.UUID;
 @Service
 public class ConfirmClosureAttachmentHandler {
 
-	private static final ErrorItem OBJECT_MISSING =
-			new ErrorItem("closureAttachment", "object_missing", "Closure attachment file not found in storage");
-
 	private static final ErrorItem INVALID_STATE =
 			new ErrorItem("upload", "invalid_state", "Closure attachment is not pending upload");
 
 	private final ClosureAttachmentJdbcRepository attachmentRepository;
 	private final CurrentUserService currentUserService;
-	private final EvidenceStorageService storageService;
+	private final StoredUploadService storedUploadService;
 
 	public ConfirmClosureAttachmentHandler(
 			ClosureAttachmentJdbcRepository attachmentRepository,
 			CurrentUserService currentUserService,
-			EvidenceStorageService storageService) {
+			StoredUploadService storedUploadService) {
 		this.attachmentRepository = attachmentRepository;
 		this.currentUserService = currentUserService;
-		this.storageService = storageService;
+		this.storedUploadService = storedUploadService;
 	}
 
 	@Transactional
@@ -49,11 +46,8 @@ public class ConfirmClosureAttachmentHandler {
 			throw Errors.forbidden(INVALID_STATE);
 		}
 
-		if (!storageService.objectExists(attachment.storageKey())) {
-			throw Errors.badRequest(OBJECT_MISSING);
-		}
+		storedUploadService.verify(attachment.storageKey(), attachment.fileSize(), attachment.mimeType());
 
 		attachmentRepository.markUploaded(attachmentId, Instant.now());
 	}
-
 }

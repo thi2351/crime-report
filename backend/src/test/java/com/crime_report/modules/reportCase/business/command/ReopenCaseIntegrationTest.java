@@ -105,8 +105,8 @@ class ReopenCaseIntegrationTest {
 		when(storageService.buildStorageKey(any(), any(), anyString()))
 				.thenAnswer(inv -> "cases/" + inv.getArgument(0) + "/" + inv.getArgument(1) + "_" + inv.getArgument(2));
 		when(storageService.bucket()).thenReturn("evidence");
-		when(storageService.createPresignedPutUrl(anyString(), any(), anyInt(), any()))
-				.thenAnswer(inv -> "/api/internal/evidences/" + inv.getArgument(1) + "/content");
+		when(storageService.createPresignedPutUrl(anyString(), anyString(), anyInt()))
+				.thenAnswer(inv -> inv.getArgument(1));
 		when(storageService.getObjectMetadata(anyString()))
 				.thenAnswer(inv -> Optional.of(new StoredObjectMetadata(EVIDENCE_BYTES.length, "application/pdf")));
 		when(storageService.objectExists(anyString())).thenReturn(true);

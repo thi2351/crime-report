@@ -18,7 +18,7 @@ import {
   buildInternalActivityLog,
   splitActivitySentence,
 } from '@/features/internal/caseEventViewUi';
-import { formatInternalDate } from '@/features/internal/internalCaseUi';
+import { formatDateTime } from '@/shared/formatDateTime';
 import { cn } from '@/lib/utils';
 
 const COPY = {
@@ -157,7 +157,7 @@ function ActivityEntry({
 
         <div className="mt-2.5 flex items-center gap-1.5 text-[10.5px] tabular-nums text-muted-foreground">
           <Clock className="h-3 w-3 shrink-0 opacity-70" aria-hidden />
-          <time dateTime={line.createdAt}>{formatInternalDate(line.createdAt)}</time>
+          <time dateTime={line.createdAt}>{formatDateTime(line.createdAt)}</time>
         </div>
       </article>
     </li>

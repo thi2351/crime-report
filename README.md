@@ -1,126 +1,134 @@
-# Crime Report — MVP Public Report Case System
+# Crime Report
 
-Monorepo template based on [mvp-public-report-case-architecture.md](mvp-public-report-case-architecture.md).
+Citizens report crimes and public-order incidents online and follow their progress. Police units receive, verify, investigate and close the cases.
 
-**How to implement:** [docs/IMPLEMENTATION-GUIDE.md](docs/IMPLEMENTATION-GUIDE.md)  
-**Report Case module (start here):** [docs/GUIDE-REPORT-CASE.md](docs/GUIDE-REPORT-CASE.md)  
-**Technical deep dive:** [docs/TECHNICAL-DEEP-DIVE.md](docs/TECHNICAL-DEEP-DIVE.md)
+- What the app does: [APP-OVERVIEW.md](APP-OVERVIEW.md)
+- Local setup, demo accounts and troubleshooting: [LOCAL-DEV.md](LOCAL-DEV.md)
+- Backend package layout: [backend/MODULE-LAYOUT.md](backend/MODULE-LAYOUT.md)
+- Database migrations: [backend/src/main/resources/db/migration/README.md](backend/src/main/resources/db/migration/README.md)
+
+Extended docs live in a local, untracked `docs/` folder (start at `docs/index.md`). A fresh clone does not contain it.
 
 ## Stack
 
 | Layer | Tech |
 |---|---|
-| Backend | Spring Boot modular monolith + CQRS |
-| DB | PostgreSQL + PostGIS |
-| Files | Local filesystem (dev) or AWS S3 (production) |
-| Locks | Redis (case locking) |
-| Frontend | React + TypeScript (Vite) |
+| Backend | Java 17, Spring Boot 4.0.6, modular monolith with command and query handlers |
+| Database | PostgreSQL 16 + PostGIS 3.4, Flyway migrations |
+| Files | Local filesystem (development) or AWS S3 (production) |
+| Edit locks | Redis 7 |
+| Live updates | Server-sent events, fed by the `case_events` table |
+| Dashboard | Grafana 13.1.0, embedded through a backend proxy |
+| Frontend | React 19, TypeScript 5.8, Vite 6 |
+
+Run only one backend instance. Live updates are sent from memory, so a second instance would miss some of them.
 
 ## Structure
 
 ```text
 crime-report/
-├── backend/                 # Spring Boot API (modular monolith)
-├── frontend/
-├── infra/                   # docker-compose (postgres, redis, api, grafana)
-├── docs/
-└── mvp-public-report-case-architecture.md
+├── backend/             # Spring Boot API
+├── frontend/            # React app, served by nginx in Docker
+├── infra/               # Docker Compose files, Grafana provisioning, scripts
+├── docker-compose.yml   # Includes infra/docker-compose.yml
+├── APP-OVERVIEW.md
+└── LOCAL-DEV.md
 ```
 
 ## Backend modules
 
+The modules are in `backend/src/main/java/com/crime_report/modules`.
+
 | Module | Responsibility |
 |---|---|
-| `reportcase` | Case lifecycle, status machine, public status mapping |
-| `evidence` | Evidence upload URLs (local or S3), confirm-upload, reconciliation |
-| `anonymity` | Encrypt reporter identity |
-| `urgencyscoring` | Internal preliminary score (not public) |
-| `dispatch` | PostGIS nearest-unit routing |
-| `caselocking` | Redis TTL lock + heartbeat + explicit unlock |
-| `dashboard` | Summary & heatmap queries |
-
-Each CQRS module: `command/`, `query/`, `model/`, `persistence/`, `web/` (where applicable).
+| `auth` | Accounts, login, JWT, roles, permissions and jurisdictions |
+| `reportCase` | Case lifecycle, unit queue, claiming, transfers, notes, closure, categories, live updates |
+| `evidence` | Evidence upload, confirmation and storage (local or S3) |
+| `anonymity` | Encryption of the reporter's identity |
+| `urgencyscoring` | Internal urgency score, configurable by an administrator |
+| `dispatch` | Duty shifts, dispatch matrix and dispatch audit |
+| `caselocking` | Edit lock in Redis: acquire, heartbeat, release |
+| `location` | Province and ward reference data |
+| `dashboard` | Grafana session and proxy |
 
 ## Quick start
 
-**Secrets are not in git.** Generate a local `.env` first — see [LOCAL-DEV.md](LOCAL-DEV.md).
+You need Docker and, on Windows, PowerShell 7 (`pwsh`). Secrets are not in git, so generate a local `infra/.env` first.
 
 ```powershell
-# Windows — from repo root
+# Windows, from the repo root, in pwsh
 .\infra\scripts\generate-local-env.ps1
-.\infra\scripts\dev-up.ps1 -Build   # first time; later use dev-up.ps1 without -Build
-```
-
-```bash
-# Unix
-./infra/scripts/generate-local-env.sh
-./infra/scripts/dev-up.sh --build
-```
-
-See [LOCAL-DEV.md](LOCAL-DEV.md) for faster daily workflow (Vite on host, skip Docker rebuild).
-
-- API: http://localhost:8080  
-- Frontend: http://localhost:3000  
-
-Evidence files default to **local filesystem** storage in dev. No MinIO container is required for local dev.
-
-### Security before GitHub push
-
-- Never commit `infra/.env`, `.env.prod`, or real AWS/DB/JWT/DEK values.
-- Config uses `${JWT_SECRET}`, `${ANONYMITY_DEK}`, etc. — app fails startup if missing (local/prod).
-- Demo SQL seeds contain **bcrypt hashes only** (no plaintext passwords in migrations).
-
-### Backend Docker images
-
-Two images, same JAR, different baked defaults:
-
-| Image | Dockerfile | Storage | Spring profile |
-|---|---|---|---|
-| Dev | `backend/Dockerfile.dev` | local filesystem (`/data/evidence` volume) | `local` |
-| Prod | `backend/Dockerfile.prod` | AWS S3 | `prod` |
-
-**Dev** (docker-compose):
-
-```bash
-cd infra
 docker compose up --build
-# builds crime-report-backend:dev from Dockerfile.dev
 ```
 
-**Prod** (example — adapt for ECS/k8s):
+```bash
+# Unix, from the repo root
+bash infra/scripts/generate-local-env.sh
+docker compose up --build
+```
+
+- App: http://localhost
+- API: http://localhost/api
+
+Port 80 is the only published port. To run the backend or the frontend on your own machine, see [LOCAL-DEV.md](LOCAL-DEV.md).
+
+## Backend images
+
+| Image | Dockerfile | Spring profile | Evidence storage |
+|---|---|---|---|
+| Development | `backend/Dockerfile.dev` | `local` | Local files in `/data/evidence` |
+| Production | `backend/Dockerfile.prod` | `prod` | AWS S3 |
+
+The default compose stack builds the development image. To build the production image:
 
 ```bash
 docker build -f backend/Dockerfile.prod -t crime-report-backend:prod backend/
-# or see infra/docker-compose.prod.example.yml + infra/.env.prod.example
 ```
 
-`backend/Dockerfile` is an alias of the dev image for backward compatibility.
+`infra/docker-compose.prod.example.yml` is an example that runs the production image with PostgreSQL and Redis. It has no frontend and no Grafana. Copy `infra/.env.prod.example` to `infra/.env.prod` and fill it in before you use it.
 
-### Evidence storage config
+## Evidence storage config
 
-Dev image defaults are baked in; override via env if needed:
-
-- `APP_EVIDENCE_STORAGE_LOCAL_BASE_PATH` — default `/data/evidence` in Docker
-- `APP_EVIDENCE_STORAGE_LOCAL_PUBLIC_BASE_URL` — default `http://localhost:8080`
-
-Prod image requires runtime env (see `application-prod.yml` and `infra/.env.prod.example`):
-
-- `APP_EVIDENCE_STORAGE_S3_REGION`, `APP_EVIDENCE_STORAGE_S3_BUCKET`
-- `JWT_SECRET`, `ANONYMITY_DEK`
-- AWS credentials via IAM role or `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY`
-- Optional: `APP_EVIDENCE_STORAGE_S3_ENDPOINT_OVERRIDE` for S3-compatible endpoints
-
-## Key API routes (skeleton)
-
-| Method | Path |
+| Variable | Meaning |
 |---|---|
-| POST | `/api/report-cases` |
-| POST | `/api/evidences/{id}/confirm-upload` |
-| POST | `/api/report-cases/{id}/lock` |
-| DELETE | `/api/report-cases/{id}/lock` |
-| PATCH | `/api/report-cases/{id}/status` |
-| GET | `/api/dashboard/cases-summary` |
+| `APP_EVIDENCE_STORAGE_MODE` | `local` or `s3` |
+| `APP_EVIDENCE_STORAGE_LOCAL_BASE_PATH` | Folder for local files. `/data/evidence` in Docker |
+| `APP_EVIDENCE_STORAGE_LOCAL_PUBLIC_BASE_URL` | Optional prefix for local upload URLs. Empty by default, so the URLs are relative |
+| `APP_EVIDENCE_STORAGE_S3_REGION`, `APP_EVIDENCE_STORAGE_S3_BUCKET` | Required for `s3` |
+| `APP_EVIDENCE_STORAGE_S3_ENDPOINT_OVERRIDE` | Optional, for S3-compatible services |
+
+AWS credentials come from the default AWS provider chain, for example an IAM role. The other production variables are listed in `infra/.env.prod.example`.
+
+## Main API routes
+
+This is a selection. The controllers in each module are the full list.
+
+| Method | Path | Purpose |
+|---|---|---|
+| POST | `/api/auth/register`, `/api/auth/login`, `/api/auth/refresh` | Accounts and tokens |
+| GET | `/api/public/categories`, `/api/public/provinces`, `/api/public/wards` | Reference data |
+| POST, GET | `/api/citizen/report-cases` | Submit a report, list own reports |
+| GET | `/api/citizen/report-cases/{caseCode}` | One of the citizen's own reports |
+| POST | `/api/citizen/evidences/by-case/{caseCode}/initiate` | Start an evidence upload |
+| GET | `/api/internal/report-cases` | Cases the officer may see |
+| POST | `/api/internal/report-cases/{caseId}/claim` | Take a case from the unit queue |
+| PATCH | `/api/internal/report-cases/{caseId}/status` | Change the status |
+| POST | `/api/internal/report-cases/{caseId}/routing-requests` | Ask to transfer or escalate |
+| POST | `/api/internal/report-cases/{caseId}/investigation-handoff-requests` | Ask to hand over to investigation |
+| POST | `/api/internal/routing-requests/{routingRequestId}/accept`, `/reject` | Answer a request |
+| GET, POST, DELETE | `/api/internal/report-cases/{caseId}/lock` | Read, acquire or release the edit lock |
+| POST | `/api/internal/report-cases/{caseId}/lock/heartbeat` | Keep the edit lock |
+| GET | `/api/internal/live-notifications` | Live updates (server-sent events) |
+| GET | `/api/internal/dashboard/grafana-embed-config` | Dashboard settings for the logged-in user |
+
+Acquiring a lock takes no body. Heartbeat and release take `{"lockToken": "..."}`. The officer is always the logged-in user.
+
+## Secrets
+
+- Never commit `infra/.env`, `infra/.env.prod`, or real AWS, database, JWT or encryption keys.
+- The backend does not start with the `local` or `prod` profile if a required secret is missing.
+- The demo migrations contain bcrypt hashes only. Do not use the demo accounts in production.
 
 ## Status
 
-**Template / frame only** — DB schema and module boundaries are in place; business logic marked TODO.
+The main flow works from report to closure: submission with evidence, urgency scoring, unit queue, claiming, transfers, investigation handoff, closure, live updates and the Grafana dashboard. [APP-OVERVIEW.md](APP-OVERVIEW.md) lists the known limits.

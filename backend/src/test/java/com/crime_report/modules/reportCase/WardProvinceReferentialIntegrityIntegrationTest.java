@@ -170,8 +170,8 @@ class WardProvinceReferentialIntegrityIntegrationTest extends AbstractPostgresIn
 	}
 
 	@Test
-	void findEligibleDutyShiftsRunsWithoutOperatorTypeError() {
-		assertThat(dispatchQueryRepository.findEligibleDutyShifts("12", "7948")).isNotNull();
+	void hasOnDutyInvestigatorRunsAgainstPostgres() {
+		assertThat(dispatchQueryRepository.hasOnDutyInvestigator(UUID.randomUUID())).isFalse();
 	}
 
 	// --- End-to-end insert path (this is the exact flow that 500'd on the EC2 deploy) ---

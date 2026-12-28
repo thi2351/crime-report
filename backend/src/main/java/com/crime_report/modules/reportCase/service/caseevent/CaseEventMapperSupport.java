@@ -36,7 +36,9 @@ final class CaseEventMapperSupport {
 				event.createdAt(),
 				icon,
 				event.severity().name(),
-				details);
+				details,
+				null,
+				null);
 	}
 
 	static String actorRoleLabel(CaseEvent event) {

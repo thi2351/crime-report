@@ -88,6 +88,10 @@ class UrgencyIntakeRoutingIntegrationTest {
 				String.class,
 				caseId);
 		assertThat(reason).isEqualTo(DispatchAuditReason.URGENCY_PROVINCIAL_ESCALATION.name());
+		assertThat(jdbc.queryForObject(
+				"SELECT COUNT(open_case_count) FROM case_dispatch_audits WHERE case_id = ?",
+				Long.class,
+				caseId)).isZero();
 	}
 
 	@Test

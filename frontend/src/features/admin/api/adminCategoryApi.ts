@@ -60,13 +60,3 @@ export function updateCategory(
     body,
   });
 }
-
-/**
- * Hard "remove from catalog": DELETE sets is_active=false AND deleted_at=now(),
- * so the row disappears from the list and cannot be reactivated. The page's
- * primary deactivate action uses {@link updateCategory} with active:false
- * instead (see story Dev Notes "Deactivate semantics").
- */
-export function deactivateCategory(id: string): Promise<void> {
-  return apiClient<void>(`${BASE_PATH}/${id}`, { method: 'DELETE' });
-}

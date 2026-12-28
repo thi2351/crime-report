@@ -70,17 +70,17 @@ class RedisCaseLockService implements CaseLockService {
 		String redisKey = key(caseId);
 		String raw = ops.get(redisKey);
 		if (raw == null) {
-			throw new IllegalStateException("NOT_FOUND");
+			throw new CaseLockException(CaseLockException.Reason.NOT_FOUND);
 		}
 		CaseLockValue stored = deserialize(raw);
 		if (!stored.officerId().equals(officerId)) {
-			throw new IllegalStateException("NOT_OWNED");
+			throw new CaseLockException(CaseLockException.Reason.NOT_OWNED);
 		}
 		if (!stored.lockToken().equals(lockToken)) {
-			throw new IllegalStateException("INVALID_TOKEN");
+			throw new CaseLockException(CaseLockException.Reason.INVALID_TOKEN);
 		}
 		if (!ops.compareAndExpire(redisKey, raw, ttlMs)) {
-			throw new IllegalStateException("INVALID_TOKEN");
+			throw new CaseLockException(CaseLockException.Reason.INVALID_TOKEN);
 		}
 	}
 
@@ -89,17 +89,17 @@ class RedisCaseLockService implements CaseLockService {
 		String redisKey = key(caseId);
 		String raw = ops.get(redisKey);
 		if (raw == null) {
-			throw new IllegalStateException("NOT_FOUND");
+			throw new CaseLockException(CaseLockException.Reason.NOT_FOUND);
 		}
 		CaseLockValue stored = deserialize(raw);
 		if (!stored.officerId().equals(officerId)) {
-			throw new IllegalStateException("NOT_OWNED");
+			throw new CaseLockException(CaseLockException.Reason.NOT_OWNED);
 		}
 		if (!stored.lockToken().equals(lockToken)) {
-			throw new IllegalStateException("INVALID_TOKEN");
+			throw new CaseLockException(CaseLockException.Reason.INVALID_TOKEN);
 		}
 		if (!ops.compareAndDelete(redisKey, raw)) {
-			throw new IllegalStateException("INVALID_TOKEN");
+			throw new CaseLockException(CaseLockException.Reason.INVALID_TOKEN);
 		}
 	}
 
@@ -127,10 +127,10 @@ class RedisCaseLockService implements CaseLockService {
 		}
 		CaseLockValue stored = deserialize(raw);
 		if (!stored.officerId().equals(officerId)) {
-			throw new IllegalStateException("NOT_OWNED");
+			throw new CaseLockException(CaseLockException.Reason.NOT_OWNED);
 		}
 		if (lockToken != null && !lockToken.isBlank() && !stored.lockToken().equals(lockToken)) {
-			throw new IllegalStateException("INVALID_TOKEN");
+			throw new CaseLockException(CaseLockException.Reason.INVALID_TOKEN);
 		}
 	}
 

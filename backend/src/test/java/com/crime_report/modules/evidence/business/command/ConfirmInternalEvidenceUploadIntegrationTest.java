@@ -6,7 +6,6 @@ import com.crime_report.modules.auth.business.command.LoginCommand;
 import com.crime_report.modules.auth.business.command.LoginHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
 import com.crime_report.modules.evidence.business.query.GetEvidenceContentHandler;
-import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
 import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
 import com.crime_report.modules.evidence.service.EvidenceStorageService;
 import com.crime_report.modules.evidence.service.StoredObjectMetadata;
@@ -120,8 +119,8 @@ class ConfirmInternalEvidenceUploadIntegrationTest {
 		when(storageService.buildStorageKey(any(), any(), anyString()))
 				.thenAnswer(inv -> "cases/" + inv.getArgument(0) + "/" + inv.getArgument(1) + "_" + inv.getArgument(2));
 		when(storageService.bucket()).thenReturn("evidence");
-		when(storageService.createPresignedPutUrl(anyString(), any(), anyInt(), any()))
-				.thenAnswer(inv -> "/api/internal/evidences/" + inv.getArgument(1) + "/content");
+		when(storageService.createPresignedPutUrl(anyString(), anyString(), anyInt()))
+				.thenAnswer(inv -> inv.getArgument(1));
 		when(storageService.getObjectMetadata(anyString()))
 				.thenAnswer(inv -> Optional.of(new StoredObjectMetadata(TWELVE_BYTE_PDF.length, "application/pdf")));
 		doAnswer(inv -> Optional.of(new com.crime_report.modules.evidence.service.StoredObjectContent(

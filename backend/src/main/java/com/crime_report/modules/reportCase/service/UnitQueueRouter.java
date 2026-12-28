@@ -73,10 +73,7 @@ public class UnitQueueRouter {
 						UUID.randomUUID(),
 						caseId,
 						null,
-						null,
-						null,
 						DispatchAuditReason.NO_WARD_UNIT.name(),
-						null,
 						occurredAt);
 			}
 			return;
@@ -87,11 +84,8 @@ public class UnitQueueRouter {
 			dispatchAuditRepository.insert(
 					UUID.randomUUID(),
 					caseId,
-					null,
-					null,
 					decision.targetUnitId(),
 					decision.auditReason().name(),
-					caseRow.urgencyScore(),
 					occurredAt);
 		}
 

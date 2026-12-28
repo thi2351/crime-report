@@ -1,5 +1,5 @@
 import type { InternalCaseStatus, RoutingType } from '@/features/internal/api/internalCaseApi';
-import { AppStatusBadge } from '@/shared/components/app';
+import type { TintedBadge } from '@/shared/components/TintedStatusBadge';
 
 const ASSIGNMENT_LABEL_SELF = 'Bạn';
 const ASSIGNMENT_LABEL_UNKNOWN_OFFICER = 'Cán bộ không xác định';
@@ -36,8 +36,6 @@ export function internalStatusLabel(status: InternalCaseStatus | string): string
   }
   return status;
 }
-
-export type TintedBadge = { color: string; bg: string; label: string };
 
 export function internalStatusTinted(status: InternalCaseStatus | string): TintedBadge {
   const label = internalStatusLabel(status);
@@ -76,43 +74,12 @@ export function urgencyTinted(level: string | null | undefined): TintedBadge {
   }
 }
 
-export function urgencyDotColor(level: string | null | undefined): string {
-  const key = level?.toUpperCase();
-  switch (key) {
-    case 'CRITICAL':
-      return '#DC2626';
-    case 'HIGH':
-      return '#EA580C';
-    case 'MEDIUM':
-      return '#2563EB';
-    case 'LOW':
-      return '#6B7280';
-    default:
-      return '#9E988F';
-  }
-}
-
-export function TintedStatusBadge({ badge }: { badge: TintedBadge }) {
-  return <AppStatusBadge label={badge.label} color={badge.color} backgroundColor={badge.bg} />;
-}
-
 export function urgencyLabel(level: string | null | undefined): string {
   const key = level?.toUpperCase();
   if (key && key in URGENCY_LABELS) {
     return URGENCY_LABELS[key];
   }
   return level ?? '—';
-}
-
-export function formatInternalDate(iso: string | null | undefined): string {
-  if (!iso) return '—';
-  return new Date(iso).toLocaleString('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
 }
 
 export type AssignmentDisplay = {

@@ -14,6 +14,9 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.crime_report.modules.evidence.config.S3EvidenceStorageProperties;
 
+import software.amazon.awssdk.auth.credentials.AwsBasicCredentials;
+import software.amazon.awssdk.auth.credentials.StaticCredentialsProvider;
+import software.amazon.awssdk.regions.Region;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.HeadObjectRequest;
 import software.amazon.awssdk.services.s3.model.HeadObjectResponse;
@@ -92,6 +95,27 @@ class S3EvidenceStorageServiceTest {
 	void writeObject_isNotSupported() {
 		assertThatThrownBy(() -> storageService.writeObject("key", null, 0))
 				.isInstanceOf(UnsupportedOperationException.class);
+	}
+
+	@Test
+	void createPresignedPutUrl_pointsAtBucketNotLocalEndpoint() {
+		S3EvidenceStorageProperties properties = new S3EvidenceStorageProperties();
+		properties.setBucket("crime-report-evidence-test");
+		try (S3Presigner realPresigner = S3Presigner.builder()
+				.region(Region.AP_SOUTHEAST_1)
+				.credentialsProvider(StaticCredentialsProvider.create(AwsBasicCredentials.create("key", "secret")))
+				.build()) {
+			var service = new S3EvidenceStorageService(properties, s3Client, realPresigner);
+
+			String url = service.createPresignedPutUrl(
+					"cases/x/closure/result.pdf", "/api/internal/closure-attachments/1/content", 3600);
+
+			assertThat(url)
+					.startsWith("https://crime-report-evidence-test.s3.")
+					.contains("/cases/x/closure/result.pdf")
+					.contains("X-Amz-Signature=")
+					.doesNotContain("closure-attachments");
+		}
 	}
 
 	@Test

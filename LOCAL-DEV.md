@@ -1,101 +1,202 @@
-# Local development secrets
+# Local development
 
-Nothing in this repository should contain real credentials. Use environment variables or a gitignored `.env` file.
+## Before you start
 
-## Docker Compose (recommended)
+| Need | Version |
+|---|---|
+| Docker Desktop | Current |
+| Java | 17, the version in `backend/pom.xml`. A newer JDK can run the build |
+| Node.js | 20 or newer |
+
+The backend uses the `local` profile when started from Docker or `run-local.ps1`, `test` under Maven, and `prod` in the production image. There is no separate worker process.
+
+To add a migration, create `backend/src/main/resources/db/migration/V{n}__description.sql`. The next free number is V31. Flyway applies it when the backend starts. Do not edit a migration that has already been applied; add a new one.
+
+| Task | Command |
+|---|---|
+| Backend tests | `cd backend` then `.\mvnw.cmd test` on Windows, or `./mvnw test` |
+| Frontend production build | `cd frontend` then `npm ci` then `npm run build` |
+
+PostgreSQL and Redis tests are skipped when Docker is not running.
+
+There are two ways to run the app:
+
+- **Full Docker stack:** everything runs in containers. Use this to try the app.
+- **Hybrid:** PostgreSQL and Redis run in Docker. The backend and the frontend run on your machine. Use this for daily coding.
+
+## Create `infra/.env`
+
+Secrets are not in git. A script generates random values for local use.
 
 ```powershell
-# From repo root (Windows)
+# Windows, from the repo root. Use PowerShell 7 (pwsh), not Windows PowerShell 5.1.
 .\infra\scripts\generate-local-env.ps1
+```
 
+```bash
+# Unix, from the repo root
+bash infra/scripts/generate-local-env.sh
+```
+
+The script stops if `infra/.env` already exists. You can also copy `infra/.env.example` to `infra/.env` and fill it in yourself. `JWT_SECRET` needs at least 32 characters. `ANONYMITY_DEK` is a base64-encoded 32-byte key.
+
+If you generate a new file while an old database volume exists, the database password no longer matches. Reset the database as described below.
+
+## Full Docker stack
+
+```bash
 cd infra
 docker compose up --build
 ```
 
+| URL | Service |
+|-----|---------|
+| http://localhost | Frontend |
+| http://localhost/api | Backend API, through the frontend's nginx |
+
+Port 80 is the only published port. The backend (8080), PostgreSQL (5432), Redis (6379) and Grafana (3000) are reachable only from other containers.
+
+The first start takes longer, because Flyway creates the schema and loads the demo data.
+
+To reset the database, for example after changing a migration:
+
 ```bash
-# Unix
-chmod +x infra/scripts/generate-local-env.sh
-./infra/scripts/generate-local-env.sh
-cd infra && docker compose up --build
+cd infra
+docker compose down -v
+docker compose up --build
 ```
 
-Or copy `infra/.env.example` to `infra/.env` and fill in values yourself (min 32 chars for `JWT_SECRET`; `ANONYMITY_DEK` = base64-encoded 32-byte AES key).
+`down -v` deletes all local data.
 
-### Local URLs (full Docker stack)
+## Hybrid: backend and frontend on your machine
+
+The scripts expect PostgreSQL on `localhost:5432` and Redis on `localhost:6379`. No compose file in the repository publishes these ports, so publish them yourself first.
+
+**1. Create `infra/docker-compose.override.yml`.** This is a personal file. Git does not ignore it, so do not commit it.
+
+```yaml
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:5432:5432"
+  redis:
+    ports:
+      - "127.0.0.1:6379:6379"
+  grafana:
+    ports:
+      - "127.0.0.1:3001:3000"
+```
+
+**2. Start the containers.** Do this before you run a script. Compose reads the override file only when it is called without `-f`, and the Windows scripts call it with `-f`.
+
+```bash
+cd infra
+docker compose stop backend-api frontend
+docker compose up -d postgres redis
+```
+
+**3. Install the frontend packages once.**
+
+```bash
+cd frontend
+npm ci
+```
+
+**4. Start the backend and the frontend.** From the repo root:
+
+```powershell
+# Windows, in pwsh. Opens one terminal for each.
+.\infra\scripts\dev-local.ps1
+```
+
+```bash
+# Unix
+bash infra/scripts/dev-local.sh
+```
 
 | URL | Service |
 |-----|---------|
-| http://localhost:3000 | Frontend (crime-report UI) |
-| http://localhost:3001 | Grafana (ops/admin only — edit dashboards; commanders use proxy embed) |
+| http://localhost:3000 | Frontend (Vite). It forwards `/api` to port 8080 |
 | http://localhost:8080 | Backend API |
 
-Grafana PostgreSQL datasource (from inside the Grafana container): host **`postgres:5432`**, database **`report_case_db`**, credentials from `infra/.env`, SSL **disable**.
+Uploaded evidence is stored in `storage/evidence` at the repo root.
 
-### Hybrid dev (frontend on host)
+### Start only the backend
 
-[infra/scripts/dev-local.ps1](infra/scripts/dev-local.ps1) runs **Vite on host port 3000** with Docker postgres/redis only. In that mode:
-
-- Do **not** start the `frontend` compose service (it would conflict on port 3000).
-- Start Grafana alone if needed: `cd infra && docker compose up -d grafana` (admin UI at http://localhost:3001 for dashboard editing only).
-
-## Commander dashboard (Grafana proxy embed)
-
-Commanders open **Bảng điều hành** at http://localhost:3000/internal/dashboard. The UI loads Grafana through the backend proxy — **not** by pointing the iframe at `:3001`.
-
-Flow:
-
-1. Browser (JWT) → `GET /api/internal/dashboard/grafana-embed-config` — scope derived via `InternalReportCaseLocationFilterPolicy` (`provinceId` / `wardId`).
-2. Browser → `POST /api/internal/dashboard/grafana-session` — sets HttpOnly `GRAFANA_PROXY` cookie on path `/api/internal/dashboard/grafana`.
-3. iframe → `GET /api/internal/dashboard/grafana/d/ffqt9q8wsc1s0c/crime-report-number?...` — proxy validates cookie, overwrites `var-provinceId` / `var-wardId`, forwards to internal Grafana with `X-WEBAUTH-USER`.
-
-Scope matrix (demo users):
-
-| User | Province | Ward | Pickers |
-|------|----------|------|---------|
-| `commander.national.demo` / `admin.demo` | all | all | province + ward |
-| `commander.province.demo` / `commander.demo` | locked `12` | optional | ward only |
-| `commander.ward.demo` | locked `12` | locked `7948` | none |
-
-Direct http://localhost:3001 remains for **operators** to edit dashboards and datasource settings. Commanders should not rely on it for analytics.
-
-Config (`application-local.yml` / `GRAFANA_INTERNAL_URL` in Docker): `app.grafana.internal-url` points at `http://grafana:3000` inside compose; public iframe base is `/api/internal/dashboard/grafana`.
-
-
-Export the same variables before starting Spring Boot with profile `local`:
-
-- `SPRING_DATASOURCE_PASSWORD`
-- `JWT_SECRET` (min 32 characters)
-- `ANONYMITY_DEK` (base64, 32 bytes decoded)
-
-**Windows (recommended):** load `infra/.env` automatically:
+The backend needs these variables from `infra/.env`: `SPRING_DATASOURCE_PASSWORD`, `JWT_SECRET`, `ANONYMITY_DEK` and `SUBJECT_LOOKUP_PEPPER`. On Windows, `run-local.ps1` loads the file for you:
 
 ```powershell
 cd backend
 .\run-local.ps1
 ```
 
-Or manually:
+On Unix, load it yourself:
 
-```powershell
-Get-Content ..\infra\.env | ForEach-Object {
-  if ($_ -match '^\s*([^#=]+)=(.*)$') { Set-Item -Path "env:$($matches[1].Trim())" -Value $matches[2].Trim() }
-}
-.\mvnw spring-boot:run
+```bash
+cd backend
+set -a; source ../infra/.env; set +a
+./mvnw spring-boot:run
 ```
 
-Postgres must be listening on `localhost:5432` (start with `cd infra && docker compose up -d postgres redis`).
+Then start the frontend with `npm run dev` in `frontend/`.
 
-If you see `Could not resolve placeholder 'ANONYMITY_DEK'`, the env file was not loaded. If you see `Connection to localhost:5432 refused`, start Postgres first.
+### Common errors
+
+| Error | Cause |
+|-------|-------|
+| `Could not resolve placeholder 'ANONYMITY_DEK'` | The variables from `infra/.env` were not loaded |
+| `Connection to localhost:5432 refused` | PostgreSQL is not running, or its port is not published (steps 1 and 2) |
+| `Postgres did not become ready in time` | Same cause, reported by `dev-local.ps1` |
+| Port 8080 is already in use | Another backend is running. Stop it, or run `docker compose stop backend-api frontend` in `infra/` |
+
+### Optional tools
+
+`infra/docker-compose.local.yml` adds pgAdmin (port 5050), MailHog (1025 and 8025) and LocalStack (4566):
+
+```bash
+cd infra
+docker compose -f docker-compose.yml -f docker-compose.local.yml up -d pgadmin
+```
+
+It does not publish PostgreSQL or Redis.
+
+## Commander dashboard (Grafana)
+
+Commanders and administrators open **Bảng điều hành** at http://localhost/internal/dashboard. The page shows Grafana in an iframe. The browser reaches Grafana only through the backend:
+
+1. `GET /api/internal/dashboard/grafana-embed-config` returns the province and ward the user may see.
+2. `POST /api/internal/dashboard/grafana-session` sets the HttpOnly cookie `GRAFANA_PROXY`. It is valid for one hour.
+3. The iframe loads `/api/internal/dashboard/grafana/...`. The backend checks the cookie, forces the province and ward filters, and forwards the request to Grafana.
+
+| User | Province | Ward | Pickers |
+|------|----------|------|---------|
+| `admin.demo` | all | all | province + ward |
+| `commander.demo` | locked to `12` | optional | ward only |
+
+A commander with ward scope has both filters locked. There is no demo user for that case.
+
+To edit dashboards, open Grafana directly. This needs the `grafana` port from the override file above:
+
+```bash
+cd infra
+docker compose up -d grafana
+```
+
+Grafana is then at http://localhost:3001. The login is `admin` / `admin`, unless you set `GRAFANA_ADMIN_USER` and `GRAFANA_ADMIN_PASSWORD`. The data source and the dashboard are loaded from `infra/grafana/provisioning`.
+
+In hybrid mode, Grafana still builds its links for http://localhost. If the embedded dashboard does not load on port 3000, set `PUBLIC_BASE_URL=http://localhost:3000` in `infra/.env` and recreate the `grafana` container. This setup has not been tested.
 
 ## Demo database users
 
-Flyway seeds **bcrypt password hashes** for local/demo accounts. Plaintext passwords are **not** stored in git. Integration tests reference a shared test password in test sources only.
+Flyway creates the demo accounts with bcrypt password hashes.
 
 **Local password for all demo accounts:** `Password123!`
 
+**The demo duty shifts end on 2027-01-01 at 00:00 UTC.** Officers and investigators must be on duty to claim a case, and an investigation unit needs an investigator on duty to accept a handoff. After that date, log in as `commander.demo` or `admin.demo` and add new shifts at http://localhost/internal/roster.
+
 ### Demo roster — TP.HCM (province `12`)
 
-Five police units; all internal accounts use password `Password123!`.
+The five original police units:
 
 | Unit code | Unit name | Ward | Duty officers (trực ban) | Investigators (điều tra) | Commander |
 |-----------|-----------|------|--------------------------|--------------------------|-----------|
@@ -139,56 +240,76 @@ Five police units; all internal accounts use password `Password123!`.
 | `citizen.demo`, `citizen.demo2`, `citizen.demo3` | Citizen | Report submission only |
 | `admin.demo` | Admin | System-wide; not tied to a ward |
 
-Sau khi thêm migration seed mới, reset DB local: `cd infra && docker compose down -v && docker compose up --build`.
+### Investigation units
 
-### Demo flows (transfer / escalation)
+The tables above show each investigator's original unit. Later migrations add investigation units and move some investigators' shifts to them:
 
-| Flow | Login | Action |
-|------|-------|--------|
-| Sai phường | `officer.demo` | Điều chỉnh đơn vị phụ trách → phường khác → `officer.ward524` tiếp nhận |
-| Chuyển điều tra | `officer.demo` | Chuyển sang điều tra → chọn `UNIT-W7948` (4 ĐTV trực) → auto-gán một trong `investigator.demo`–`demo4` theo tải |
-| Chuyển cấp tỉnh (xác minh) | `officer.demo` | Điều chỉnh → CATP TP.HCM → `commander.demo` chấp nhận; sau accept auto-gán `officer.p12` |
-| Chuyển cấp tỉnh (điều tra) | `investigator.demo` | Điều chỉnh → CATP TP.HCM → gán `investigator.p12.*` |
+| Unit code | Handles | Investigator on shift |
+|-----------|---------|-----------------------|
+| `UNIT-INV-W7948` | Ward 7948 | `investigator.demo3` |
+| `UNIT-INV-W2572` | Ward 2572 | `investigator.banco.social` |
+| `UNIT-INV-W7692` | Ward 7692 | `investigator.saigon.cyber` |
+| `UNIT-INV-W524` | Ward 524 | `investigator.ward524.social` |
+| `UNIT-PA05` | Cybercrime, province 12 | `investigator.p12.cyber` |
+| `UNIT-CID-P12` | Drugs and economic crime, province 12 | `investigator.p12.drugs` |
 
-**Production:** do not rely on demo seed migrations; provision users separately and rotate all secrets.
+Only `investigator.demo3` and `investigator.p12.cyber` also have the matching jurisdiction. Use `UNIT-INV-W7948` or `UNIT-PA05` to demo a handoff from start to finish.
+
+### Demo flows
+
+New cases go to a unit queue. Nobody is assigned until an officer claims the case. For the flows below, submit a report in ward 7948 (Bến Thành), then log in as `officer.demo` and claim it. Do not report the incident as still happening. A case that is still happening and scores as critical goes to the provincial unit `UNIT-P12` instead.
+
+| Flow | Request | Who accepts | What happens next |
+|------|---------|-------------|-------------------|
+| Sai phường | `officer.demo`: Điều chỉnh đơn vị phụ trách → `UNIT-W524` | `officer.ward524` | `commander.demo` assigns an officer |
+| Chuyển điều tra | `officer.demo`: Chuyển sang điều tra → `UNIT-INV-W7948` | `investigator.demo3` | `investigator.demo3` claims the case (Nhận điều tra) |
+| Chuyển cấp tỉnh (xác minh) | `officer.demo`: Điều chỉnh đơn vị phụ trách → `UNIT-P12` | `commander.demo` or `officer.p12` | `commander.demo` assigns an officer |
+| Chuyển cấp tỉnh (điều tra) | The investigator on the case: Điều chỉnh đơn vị phụ trách → `UNIT-P12` | `commander.demo` or `officer.p12` | `investigator.p12.social` or `investigator.p12.economic` claims the case |
+
+In the first and third flow the case is `VERIFYING` without an officer. The claim button does not work for that status, so a commander has to assign someone under **Đội xử lý** → **Đổi phụ trách chính**. If the list is empty, enter the user id:
+
+| Username | User id |
+|----------|---------|
+| `officer.ward524` | `b0000001-0000-4000-8000-00000000000a` |
+| `officer.p12` | `b0000001-0000-4000-8000-000000000020` |
+
+**Production:** do not use the demo accounts. Create users separately and use new secrets.
 
 ## Grafana demo data
 
-**Documentation**
-
-- [Database structure](_bmad-output/docs/database-structure.md) — schema reference for `report_case_db`
-- [Dashboard visualization brainstorm](_bmad-output/docs/grafana-dashboard-visualization-brainstorm.md) — panel ideas, MoSCoW priorities, starter queries
-
-After Flyway has seeded demo users (`V4`/`V5`) and the stack is running, load historical cases and duty shifts for Grafana dashboards:
+This script loads past cases and duty shifts for the dashboard. Start the stack first and wait until the backend has run the migrations.
 
 ```powershell
-# From repo root (Windows)
+# Windows, from the repo root
 .\infra\scripts\seed-grafana-demo.ps1
 ```
 
 ```bash
-# Unix
-chmod +x infra/scripts/seed-grafana-demo.sh
-./infra/scripts/seed-grafana-demo.sh
+# Unix, from the repo root
+bash infra/scripts/seed-grafana-demo.sh
 ```
 
-This is **idempotent**: rerunning removes prior `GRF-*` cases and `e0000002-*` duty shifts, then reinserts. Each seeded case includes a full **`case_status_histories`** + **`case_events`** lifecycle. **Resolved cases** use two paths: ~68% close at ward (`VERIFYING→RESOLVED`), ~32% via investigation (`VERIFYING→TRANSFERRED→RESOLVED`). Open **`TRANSFERRED`** cases stop at handoff.
+You can run it again. It first deletes the `GRF-*` cases and every duty shift whose id is `e0000002-...` or higher, then inserts new data. Shifts that you added by hand have random ids, so some of them can be deleted too.
 
-| Dataset | Count | Notes |
+Each case gets a full history in `case_events`. About two thirds of the resolved cases are closed at the ward. The others go through investigation.
+
+| Dataset | Approximate count | Notes |
 |---------|------:|-------|
-| `report_cases` (`GRF-*`) | ~3,400 | 2024–2026 TP.HCM; RMO block 10–20/day from prev-month day 1 → anchor |
-| `duty_shifts` (historical + recent) | ~548 | Monthly blocks 2024-01 → 2026-06 plus ~300 shifts over recent month |
-| `new_backlog_over_24h` | ~15–40 | `NEW` and reported >24h before anchor (see query below) |
-| `open_cases_total` | ~250–350 | Not `RESOLVED`/`SPAM` |
+| `report_cases` (`GRF-*`) | 3,400 | From 2024 up to the anchor date |
+| `duty_shifts` | 548 | Monthly shifts from 2024-01 to 2026-06, plus about 300 recent ones |
+| `NEW` for more than 24 hours | 15–40 | See the backlog query below |
+| Open cases | 250–350 | Not `RESOLVED` or `SPAM` |
 
-Options:
+The script prints the real numbers when it finishes.
 
-- `-AnchorDate "2026-07-02T15:30:00+07:00"` — override anchor (default: 1 hour before seed time, `Asia/Ho_Chi_Minh`)
-- `-NoReset` / `--no-reset` — append without deleting existing `GRF-*` rows
+| Windows | Unix | Meaning |
+|---------|------|---------|
+| `-AnchorDate "2026-07-02T15:30:00+07:00"` | `--anchor-date "2026-07-02T15:30:00+07:00"` | End date of the data. Default: one hour ago |
+| `-NoReset` | `--no-reset` | Keep the existing `GRF-*` rows |
 
-Grafana PostgreSQL datasource: host **`postgres:5432`**, database **`report_case_db`**, user/password from `infra/.env`, SSL **disable**.
+### Example panel queries
 
-Example panel queries (time-series panels: use **daily** `date_trunc`, not monthly). More panel ideas and SQL: [dashboard brainstorm](_bmad-output/docs/grafana-dashboard-visualization-brainstorm.md#query-patterns-appendix).
+For time-series panels, group by day, set the format to **Time series** and the minimum interval to **1d**. A range such as **Last 90 days** works well.
 
 ```sql
 -- Crime Category Case Trend (categories + total, 1 point per day)
@@ -225,8 +346,6 @@ SELECT time, metric, cases
 FROM daily_total_cases
 ORDER BY time, metric;
 ```
-
-Panel: Format **Time series**, Min interval **1d**. Dashboard time range e.g. **Last 90 days**.
 
 ```sql
 -- Total cases per day only (single series)
@@ -282,11 +401,11 @@ WITH milestones AS (
   SELECT
     rc.id AS case_id,
     rc.reported_at,
-    MIN(csh.changed_at) FILTER (WHERE csh.to_status = 'VERIFYING') AS verifying_at,
-    MIN(csh.changed_at) FILTER (WHERE csh.to_status = 'TRANSFERRED_TO_INVESTIGATION') AS transferred_at,
-    MIN(csh.changed_at) FILTER (WHERE csh.to_status = 'RESOLVED') AS resolved_at
+    MIN(ce.created_at) FILTER (WHERE ce.payload->>'toStatus' = 'VERIFYING') AS verifying_at,
+    MIN(ce.created_at) FILTER (WHERE ce.payload->>'toStatus' = 'TRANSFERRED_TO_INVESTIGATION') AS transferred_at,
+    MIN(ce.created_at) FILTER (WHERE ce.payload->>'toStatus' = 'RESOLVED') AS resolved_at
   FROM report_cases rc
-  LEFT JOIN case_status_histories csh ON csh.case_id = rc.id
+  LEFT JOIN case_events ce ON ce.case_id = rc.id
   WHERE rc.deleted_at IS NULL AND rc.case_code LIKE 'GRF-%'
   GROUP BY rc.id, rc.reported_at
 ),
@@ -318,8 +437,8 @@ SELECT transition_name AS "Giai đoạn", COUNT(*) AS "Số case",
 FROM filtered GROUP BY transition_name;
 ```
 
-## Before pushing to GitHub
+## Before you push
 
-- Confirm `infra/.env` is not tracked (`git status`).
-- Never commit AWS keys, JWT secrets, DEKs, or production DB passwords.
-- If secrets were ever committed, rotate them and rewrite git history before pushing.
+- Check with `git status` that `infra/.env` and `infra/docker-compose.override.yml` are not staged.
+- Never commit AWS keys, JWT secrets, encryption keys or production passwords.
+- If a secret was ever committed, replace it and rewrite the git history before you push.
