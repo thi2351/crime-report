@@ -16,7 +16,7 @@ import { canEditCaseNotes } from '@/features/internal/internalCaseAccess';
 import { formatDateTime } from '@/shared/formatDateTime';
 import { SectionLabel } from '@/shared/components/SectionLabel';
 import { apiErrorMessage } from '@/shared/api/apiError';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Box, Tab, Tabs } from '@mui/material';
 
 const NEW_NOTE_TAB = '__new__';
 
@@ -179,23 +179,29 @@ export function CaseNotesPanel({
       )}
 
       {!loading && !loadError && hasAnyTabs && activeTab && (
-        <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList className="flex-wrap h-auto">
+        <Box>
+          <Tabs
+            value={activeTab}
+            onChange={(_, value: string) => setActiveTab(value)}
+            variant="scrollable"
+            allowScrollButtonsMobile
+          >
             {notes.map((note, index) => (
-              <TabsTrigger key={note.id} value={note.id}>
-                {COPY.noteTabLabel} {index + 1}
-              </TabsTrigger>
+              <Tab key={note.id} value={note.id} label={`${COPY.noteTabLabel} ${index + 1}`} />
             ))}
             {canEdit && (
-              <TabsTrigger value={NEW_NOTE_TAB}>
-                <Plus className="h-3 w-3" />
-                {COPY.newTabLabel}
-              </TabsTrigger>
+              <Tab
+                value={NEW_NOTE_TAB}
+                icon={<Plus className="h-3 w-3" />}
+                iconPosition="start"
+                label={COPY.newTabLabel}
+              />
             )}
-          </TabsList>
+          </Tabs>
 
           {notes.map((note) => (
-            <TabsContent key={note.id} value={note.id} className="space-y-2">
+            activeTab === note.id ? (
+            <div key={note.id} className="mt-3 space-y-2">
               <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
                 <span>v{note.currentVersion}</span>
                 <span>{note.editedByUsername}</span>
@@ -237,11 +243,12 @@ export function CaseNotesPanel({
                   dangerouslySetInnerHTML={{ __html: sanitizeHtml(note.bodyHtml) }}
                 />
               )}
-            </TabsContent>
+            </div>
+            ) : null
           ))}
 
-          {canEdit && (
-            <TabsContent value={NEW_NOTE_TAB} className="space-y-2">
+          {canEdit && activeTab === NEW_NOTE_TAB && (
+            <div className="mt-3 space-y-2">
               <ReactQuill
                 theme="snow"
                 value={newDraft}
@@ -263,9 +270,9 @@ export function CaseNotesPanel({
                 )}
                 {creating ? COPY.saving : COPY.create}
               </button>
-            </TabsContent>
+            </div>
           )}
-        </Tabs>
+        </Box>
       )}
     </section>
   );

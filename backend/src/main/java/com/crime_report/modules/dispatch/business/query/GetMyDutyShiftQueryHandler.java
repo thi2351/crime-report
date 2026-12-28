@@ -3,7 +3,6 @@ package com.crime_report.modules.dispatch.business.query;
 import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.dispatch.docentities.repository.DispatchQueryRepository;
 import com.crime_report.modules.dispatch.webmodels.DutyShiftMeResponse;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -19,7 +18,6 @@ public class GetMyDutyShiftQueryHandler {
 		this.dispatchQueryRepository = dispatchQueryRepository;
 	}
 
-	@PreAuthorize("hasAuthority('unit_shift:read')")
 	public DutyShiftMeResponse handle() {
 		var user = currentUserService.requireCurrentUser();
 		return dispatchQueryRepository.findActiveShiftForUser(user.id())

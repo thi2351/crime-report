@@ -49,9 +49,10 @@ public final class CaseActivityTestSupport {
 	public static void seedPublicTimeline(
 			CaseActivityRecorder recorder,
 			UUID caseId,
+			UUID actorUserId,
 			Instant reportedAt,
 			Instant reviewAt) {
-		recorder.recordCaseSubmitted(caseId, UUID.randomUUID(), reportedAt);
+		recorder.recordCaseSubmitted(caseId, actorUserId, reportedAt);
 		recorder.recordStatusChanged(
 				caseId,
 				null,

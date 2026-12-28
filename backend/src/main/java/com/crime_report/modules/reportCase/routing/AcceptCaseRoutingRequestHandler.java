@@ -7,7 +7,6 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.crime_report.modules.auth.service.CurrentUserService;
-import com.crime_report.modules.dispatch.docentities.repository.CaseDispatchAuditJdbcRepository;
 import com.crime_report.modules.dispatch.docentities.repository.DispatchQueryRepository;
 import com.crime_report.modules.reportCase.lifecycle.CaseAssignmentJdbcRepository;
 import com.crime_report.modules.reportCase.routing.CaseRoutingRequestJdbcRepository;
@@ -30,7 +29,6 @@ public class AcceptCaseRoutingRequestHandler {
 	private final PoliceUnitJdbcRepository policeUnitRepository;
 	private final ReportCaseJdbcRepository reportCaseRepository;
 	private final CaseAssignmentJdbcRepository caseAssignmentRepository;
-	private final CaseDispatchAuditJdbcRepository dispatchAuditRepository;
 	private final DispatchQueryRepository dispatchQueryRepository;
 	private final CaseRoutingPolicy routingPolicy;
 	private final CurrentUserService currentUserService;
@@ -42,7 +40,6 @@ public class AcceptCaseRoutingRequestHandler {
 			PoliceUnitJdbcRepository policeUnitRepository,
 			ReportCaseJdbcRepository reportCaseRepository,
 			CaseAssignmentJdbcRepository caseAssignmentRepository,
-			CaseDispatchAuditJdbcRepository dispatchAuditRepository,
 			DispatchQueryRepository dispatchQueryRepository,
 			CaseRoutingPolicy routingPolicy,
 			CurrentUserService currentUserService,
@@ -52,7 +49,6 @@ public class AcceptCaseRoutingRequestHandler {
 		this.policeUnitRepository = policeUnitRepository;
 		this.reportCaseRepository = reportCaseRepository;
 		this.caseAssignmentRepository = caseAssignmentRepository;
-		this.dispatchAuditRepository = dispatchAuditRepository;
 		this.dispatchQueryRepository = dispatchQueryRepository;
 		this.routingPolicy = routingPolicy;
 		this.currentUserService = currentUserService;
@@ -114,13 +110,6 @@ public class AcceptCaseRoutingRequestHandler {
 					routingPolicy.wardCodeOnAccept(toUnit, request.routingType()),
 					now);
 		}
-
-		dispatchAuditRepository.insert(
-				UUID.randomUUID(),
-				request.caseId(),
-				null,
-				routingPolicy.acceptAuditReason(request.routingType()),
-				now);
 
 		if (!routingPolicy.isInvestigationHandoff(request.routingType())) {
 			activityRecorder.recordRoutingAccepted(

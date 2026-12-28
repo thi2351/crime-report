@@ -22,7 +22,7 @@ class ReportCaseResponseMapperTest {
 	private final ReportCaseResponseMapper mapper = new ReportCaseResponseMapper();
 
 	@Test
-	void citizenDetailMapsPublicFieldsAndFiltersDeletedEvidence() {
+	void citizenDetailMapsPublicFieldsAndEvidence() {
 		Instant now = Instant.parse("2026-01-15T10:00:00Z");
 		Instant expiresAt = Instant.now().plusSeconds(3600);
 		UUID caseId = UUID.randomUUID();
@@ -53,13 +53,12 @@ class ReportCaseResponseMapperTest {
 
 		var pending = evidence(caseId, "pending.jpg", EvidenceUploadStatus.PendingUpload, expiresAt);
 		var uploaded = evidence(caseId, "done.jpg", EvidenceUploadStatus.Uploaded, null);
-		var deleted = evidence(caseId, "removed.jpg", EvidenceUploadStatus.Deleted, null);
 
 		var summary = new EvidenceSummaryResponse(2, 1, 1, 0);
 		var timeline = List.of(new PublicTimelineEntry(
 				PublicCaseStatus.RECEIVED, "Your report has been received.", now.minusSeconds(3600)));
 
-		var response = mapper.toCitizenDetail(row, List.of(pending, uploaded, deleted), summary, timeline, null);
+		var response = mapper.toCitizenDetail(row, List.of(pending, uploaded), summary, timeline, null);
 
 		assertThat(response.publicStatus()).isEqualTo(PublicCaseStatus.UNDER_REVIEW);
 		assertThat(response.closureResult()).isNull();
@@ -73,7 +72,7 @@ class ReportCaseResponseMapperTest {
 	}
 
 	@Test
-	void internalDetailMapsCategoryLocationHistoryAndFiltersDeletedEvidence() {
+	void internalDetailMapsCategoryLocationHistoryAndUrgencyAnswers() {
 		Instant now = Instant.parse("2026-01-15T10:00:00Z");
 		Instant expiresAt = Instant.now().plusSeconds(3600);
 		UUID caseId = UUID.randomUUID();
@@ -92,7 +91,7 @@ class ReportCaseResponseMapperTest {
 				80,
 				"HIGH",
 				"Preliminary",
-				null,
+				"{\"HAS_WEAPON\":true,\"HAS_INJURED_PEOPLE\":true}",
 			"12",
 			"7948",
 			"456 Officer Street",
@@ -106,7 +105,6 @@ class ReportCaseResponseMapperTest {
 				reportCase, "DRUGS", "Ma túy", "officer.demo", "CAP Phường Bến Thành", "CAP Phường Xóm Chiếu");
 		var pending = evidence(caseId, "pending.jpg", EvidenceUploadStatus.PendingUpload, expiresAt);
 		var uploaded = evidence(caseId, "done.jpg", EvidenceUploadStatus.Uploaded, null);
-		var deleted = evidence(caseId, "removed.jpg", EvidenceUploadStatus.Deleted, null);
 		var summary = new EvidenceSummaryResponse(2, 1, 1, 0);
 		var activityLog = List.of(new CaseEventView(
 				UUID.randomUUID(),
@@ -126,10 +124,11 @@ class ReportCaseResponseMapperTest {
 				"NEW",
 				"VERIFYING"));
 
-		var response = mapper.toInternalDetail(detailRow, List.of(pending, uploaded, deleted), summary, activityLog, List.of());
+		var response = mapper.toInternalDetail(detailRow, List.of(pending, uploaded), summary, activityLog, List.of());
 
 		assertThat(response.categoryCode()).isEqualTo("DRUGS");
 		assertThat(response.urgencyLevel()).isEqualTo("HIGH");
+		assertThat(response.urgencyAnswers()).containsEntry("HAS_WEAPON", true).containsEntry("HAS_INJURED_PEOPLE", true);
 		assertThat(response.location().wardCode()).isEqualTo("7948");
 		assertThat(response.version()).isEqualTo(3);
 		assertThat(response.primaryOfficerUsername()).isEqualTo("officer.demo");

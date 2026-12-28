@@ -7,7 +7,7 @@ Citizens report crimes and public-order incidents online and follow their progre
 - Backend package layout: [backend/MODULE-LAYOUT.md](backend/MODULE-LAYOUT.md)
 - Database migrations: [backend/src/main/resources/db/migration/README.md](backend/src/main/resources/db/migration/README.md)
 
-Extended docs live in a local, untracked `docs/` folder (start at `docs/index.md`). A fresh clone does not contain it.
+Design specs live in a local, untracked SpecKit baseline. Start at `docs/index.md`, which points at `specs/000-crime-report/`. A fresh clone does not contain those files.
 
 ## Stack
 

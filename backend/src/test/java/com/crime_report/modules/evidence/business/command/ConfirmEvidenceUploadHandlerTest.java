@@ -200,21 +200,6 @@ class ConfirmEvidenceUploadHandlerTest {
 	}
 
 	@Test
-	void confirm_rejectsDeletedStatus() {
-		UUID evidenceId = UUID.randomUUID();
-		EvidenceFileEntity evidence = pendingEvidence(evidenceId, userId);
-		evidence.setUploadStatus(EvidenceUploadStatus.Deleted);
-		String friendlyEvidenceId = evidence.getFriendlyEvidenceId();
-		when(evidenceRepository.findByFriendlyEvidenceId(friendlyEvidenceId)).thenReturn(Optional.of(evidence));
-		doNothing().when(caseAccessPolicy).requireCaseOwner(user, evidence.getCaseId());
-		doNothing().when(uploadPolicy).requireInitiator(user, userId);
-
-		assertThatThrownBy(() -> handler.handle(new ConfirmEvidenceUploadCommand(friendlyEvidenceId)))
-				.isInstanceOf(ValidatorException.class)
-				.satisfies(ex -> assertThat(((ValidatorException) ex).getHttpCode().value()).isEqualTo(403));
-	}
-
-	@Test
 	void confirm_rejectsInternalUploaderType() {
 		UUID evidenceId = UUID.randomUUID();
 		EvidenceFileEntity evidence = pendingEvidence(evidenceId, userId);

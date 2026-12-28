@@ -3,13 +3,13 @@ package com.crime_report.modules.reportCase.unit;
 import com.crime_report.shared.exception.ReportCaseErrors;
 import com.crime_report.modules.auth.domain.CurrentUser;
 import com.crime_report.modules.auth.domain.Jurisdiction;
+import com.crime_report.modules.auth.domain.ScopeLevel;
 import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.reportCase.unit.PoliceUnitJdbcRepository;
 import com.crime_report.modules.reportCase.unit.PoliceUnitRow;
 import com.crime_report.modules.reportCase.lifecycle.InternalReportCaseLocationFilterPolicy;
 import com.crime_report.modules.reportCase.unit.PoliceUnitSummaryResponse;
 import com.crime_report.shared.exception.Errors;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -33,7 +33,6 @@ public class GetInternalPoliceUnitsQueryHandler {
 		this.locationFilterPolicy = locationFilterPolicy;
 	}
 
-	@PreAuthorize("hasAuthority('report_case:read')")
 	public List<PoliceUnitSummaryResponse> handle(String provinceCode, String wardCode) {
 		CurrentUser user = currentUserService.requireCurrentUser();
 		var filter = locationFilterPolicy.validateAndNormalize(user, provinceCode, wardCode);
@@ -53,10 +52,10 @@ public class GetInternalPoliceUnitsQueryHandler {
 		}
 		Map<UUID, PoliceUnitRow> merged = new LinkedHashMap<>();
 		for (Jurisdiction jurisdiction : user.jurisdictions()) {
-			if ("ALL".equalsIgnoreCase(jurisdiction.scopeLevel())) {
+			if (ScopeLevel.is(jurisdiction.scopeLevel(), ScopeLevel.ALL)) {
 				return policeUnitRepository.listAllActive();
 			}
-			String ward = "PROVINCE".equalsIgnoreCase(jurisdiction.scopeLevel())
+			String ward = ScopeLevel.is(jurisdiction.scopeLevel(), ScopeLevel.PROVINCE)
 					? null
 					: jurisdiction.wardCode();
 			for (PoliceUnitRow unit : policeUnitRepository.listActiveInScope(jurisdiction.provinceCode(), ward)) {

@@ -1,5 +1,7 @@
 package com.crime_report.modules.auth.integration;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.modules.auth.business.command.LoginCommand;
 import com.crime_report.modules.auth.business.command.LoginHandler;
 import com.crime_report.modules.auth.business.command.RefreshTokenHandler;
@@ -7,7 +9,6 @@ import com.crime_report.testsupport.CitizenTestFixtures;
 import com.crime_report.modules.auth.business.command.RegisterCitizenHandler;
 import com.crime_report.modules.auth.service.JwtTokenService;
 import com.crime_report.shared.exception.ValidatorException;
-import com.crime_report.testsupport.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -15,8 +16,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@IntegrationTest
-class AuthModuleIntegrationTest {
+class AuthModuleIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	@Autowired
 	private RegisterCitizenHandler registerHandler;

@@ -6,8 +6,6 @@ import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import com.crime_report.modules.auth.domain.CurrentUser;
-import com.crime_report.modules.dispatch.docentities.repository.CaseDispatchAuditJdbcRepository;
-import com.crime_report.modules.dispatch.domain.DispatchAuditReason;
 import com.crime_report.modules.reportCase.routing.CaseRoutingRequestJdbcRepository;
 import com.crime_report.modules.reportCase.lifecycle.ReportCaseJdbcRepository;
 import com.crime_report.modules.reportCase.lifecycle.InternalCaseStatus;
@@ -25,17 +23,14 @@ public class CaseRoutingInitiator {
 
 	private final ReportCaseJdbcRepository reportCaseRepository;
 	private final CaseRoutingRequestJdbcRepository routingRequestRepository;
-	private final CaseDispatchAuditJdbcRepository dispatchAuditRepository;
 	private final CaseActivityRecorder activityRecorder;
 
 	public CaseRoutingInitiator(
 			ReportCaseJdbcRepository reportCaseRepository,
 			CaseRoutingRequestJdbcRepository routingRequestRepository,
-			CaseDispatchAuditJdbcRepository dispatchAuditRepository,
 			CaseActivityRecorder activityRecorder) {
 		this.reportCaseRepository = reportCaseRepository;
 		this.routingRequestRepository = routingRequestRepository;
-		this.dispatchAuditRepository = dispatchAuditRepository;
 		this.activityRecorder = activityRecorder;
 	}
 
@@ -51,8 +46,7 @@ public class CaseRoutingInitiator {
 			RoutingType routingType,
 			UUID fromUnitId,
 			UUID toUnitId,
-			String reason,
-			DispatchAuditReason auditReason) {
+			String reason) {
 		UUID caseId = caseRow.id();
 		InternalCaseStatus statusBefore = caseRow.internalStatus();
 		String trimmedReason = reason.trim();
@@ -79,8 +73,6 @@ public class CaseRoutingInitiator {
 			}
 			throw ex;
 		}
-
-		dispatchAuditRepository.insert(UUID.randomUUID(), caseId, null, auditReason.name(), now);
 
 		activityRecorder.recordStatusChangedByOfficer(
 				caseId, user, statusBefore, InternalCaseStatus.WAITING_FOR_TRANSFER, trimmedReason, now);

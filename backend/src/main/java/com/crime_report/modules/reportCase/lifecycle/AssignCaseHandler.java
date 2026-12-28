@@ -11,7 +11,6 @@ import com.crime_report.modules.reportCase.activity.CaseActivityRecorder;
 import com.crime_report.modules.reportCase.lifecycle.CaseStaffTargetValidator;
 import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.exception.ReportCaseErrors;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
@@ -47,7 +46,6 @@ public class AssignCaseHandler {
 	}
 
 	@Transactional
-	@PreAuthorize("hasAuthority('report_case:assign')")
 	public void handle(AssignCaseCommand command) {
 		CurrentUser commander = currentUserService.requireCurrentUser();
 		try (var intent = mutationGuard.openAssignIntent(command.caseId(), commander.id())) {

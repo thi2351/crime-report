@@ -27,6 +27,7 @@ import {
   AppPageHeader,
   AppSectionCard,
   AppSelect,
+  AppConfirmDialog,
   AppTextField,
   AppTextarea,
 } from '@/shared/components/app';
@@ -101,6 +102,7 @@ export function AdminCategoriesPage() {
 
   const [rowBusyId, setRowBusyId] = useState<string | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
+  const [pendingToggle, setPendingToggle] = useState<AdminCategory | null>(null);
   const loadGenerationRef = useRef(0);
 
   async function loadPageData() {
@@ -234,18 +236,21 @@ export function AdminCategoriesPage() {
     }
   }
 
-  async function toggleActive(category: AdminCategory) {
-    const nextActive = !category.active;
-    const confirmMessage = nextActive
-      ? `Kích hoạt lại danh mục "${category.name}"?`
-      : `Vô hiệu hóa danh mục "${category.name}"?`;
-    if (!window.confirm(confirmMessage)) {
+  function toggleActive(category: AdminCategory) {
+    setPendingToggle(category);
+  }
+
+  async function confirmToggleActive() {
+    if (!pendingToggle) {
       return;
     }
+    const category = pendingToggle;
+    const nextActive = !category.active;
     setRowBusyId(category.id);
     setRowError(null);
     try {
       await updateCategory(category.id, { active: nextActive });
+      setPendingToggle(null);
       await loadPageData();
     } catch (err) {
       setRowError(extractApiError(err).detail);
@@ -493,6 +498,23 @@ export function AdminCategoriesPage() {
           className={rowError ? 'mt-4' : undefined}
         />
       </AppSectionCard>
+      <AppConfirmDialog
+        open={pendingToggle !== null}
+        onClose={() => {
+          if (!rowBusyId) {
+            setPendingToggle(null);
+          }
+        }}
+        onConfirm={() => void confirmToggleActive()}
+        title={
+          pendingToggle?.active
+            ? `Vô hiệu hóa danh mục "${pendingToggle.name}"?`
+            : `Kích hoạt lại danh mục "${pendingToggle?.name ?? ''}"?`
+        }
+        confirmLabel={pendingToggle?.active ? 'Vô hiệu hóa' : 'Kích hoạt'}
+        confirmColor={pendingToggle?.active ? 'error' : 'primary'}
+        confirming={rowBusyId !== null}
+      />
     </div>
   );
 }

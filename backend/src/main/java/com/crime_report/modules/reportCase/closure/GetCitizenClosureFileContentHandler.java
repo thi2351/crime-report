@@ -10,7 +10,6 @@ import com.crime_report.modules.reportCase.closure.CaseClosureResultRow;
 import com.crime_report.shared.exception.ErrorItem;
 import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.exception.ReportCaseErrors;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,7 +36,6 @@ public class GetCitizenClosureFileContentHandler {
 	}
 
 	@Transactional(readOnly = true)
-	@PreAuthorize("hasAuthority('report_case:read_own')")
 	public ClosureFileContentResult handle(String caseCode) {
 		var user = currentUserService.requireCurrentUser();
 		var caseRow = reportCaseRepository.requireByCaseCode(caseCode);

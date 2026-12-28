@@ -1,10 +1,11 @@
 package com.crime_report.modules.auth.integration;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.modules.auth.business.command.LoginCommand;
 import com.crime_report.modules.auth.business.command.LoginHandler;
 import com.crime_report.testsupport.CitizenTestFixtures;
 import com.crime_report.modules.auth.business.command.RegisterCitizenHandler;
-import com.crime_report.testsupport.IntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -19,8 +20,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@IntegrationTest
-class AuthSecurityIntegrationTest {
+class AuthSecurityIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	@Autowired
 	private WebApplicationContext webApplicationContext;

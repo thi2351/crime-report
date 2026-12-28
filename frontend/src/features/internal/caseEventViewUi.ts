@@ -1,3 +1,5 @@
+import { INTERNAL_STATUS_LABELS } from '@/features/internal/internalCaseUi';
+
 export type CaseEventDetailItem = {
   label: string;
   value: unknown;
@@ -135,10 +137,10 @@ function isStatusChange(entry: CaseEventView | undefined): entry is CaseEventVie
 
 /** Labels to codes, for responses without status codes. Both handoff labels have been in use. */
 const STATUS_CODE_BY_LABEL: Record<string, string> = {
-  'Mới': 'NEW',
-  'Đang xác minh': 'VERIFYING',
+  ...Object.fromEntries(
+    Object.entries(INTERNAL_STATUS_LABELS).map(([code, label]) => [label, code]),
+  ),
   'Đã chuyển điều tra': 'TRANSFERRED_TO_INVESTIGATION',
-  'Chuyển điều tra': 'TRANSFERRED_TO_INVESTIGATION',
 };
 
 function hasStatusCodes(entry: CaseEventView): boolean {

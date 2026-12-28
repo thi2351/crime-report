@@ -1,8 +1,9 @@
 package com.crime_report.modules.dashboard.controller;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.modules.auth.business.command.LoginCommand;
 import com.crime_report.modules.auth.business.command.LoginHandler;
-import com.crime_report.testsupport.IntegrationTest;
 import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,8 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@IntegrationTest
-class GrafanaDashboardProxyIntegrationTest {
+class GrafanaDashboardProxyIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	private static HttpServer grafanaStub;
 	private static int grafanaPort;

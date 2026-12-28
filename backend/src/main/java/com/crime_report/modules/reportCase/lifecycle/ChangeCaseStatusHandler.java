@@ -2,7 +2,6 @@ package com.crime_report.modules.reportCase.lifecycle;
 
 import com.crime_report.shared.exception.ReportCaseErrors;
 import java.time.Instant;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.crime_report.modules.reportCase.lifecycle.CaseAccessPolicy;
@@ -37,7 +36,6 @@ public class ChangeCaseStatusHandler {
 	}
 
 	@Transactional
-	@PreAuthorize("hasAuthority('report_case:change_status')")
 	public void handle(ChangeCaseStatusCommand command) {
 		var user = currentUserService.requireCurrentUser();
 		var caseRow = reportCaseRepository.requireById(command.caseId());

@@ -3,9 +3,8 @@ package com.crime_report.modules.caselocking.service;
 import com.crime_report.modules.caselocking.business.command.AcquireCaseLockResult;
 import com.crime_report.modules.caselocking.domain.CaseLockStatus;
 import com.crime_report.modules.caselocking.domain.CaseLockValue;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import tools.jackson.databind.json.JsonMapper;
 import org.springframework.data.redis.core.script.RedisScript;
 
 import java.time.Instant;
@@ -17,7 +16,7 @@ import java.util.UUID;
 public class RedisCaseLockService implements CaseLockService {
 
 	private static final String KEY_PREFIX = "case_lock:";
-	private static final ObjectMapper MAPPER = new ObjectMapper();
+	private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
 	// Epoch millis, not Instant — no jackson-datatype-jsr310 on the classpath here.
 	private record WirePayload(UUID officerId, String lockToken, long lockedAtEpochMs) {
@@ -142,7 +141,7 @@ public class RedisCaseLockService implements CaseLockService {
 		try {
 			return MAPPER.writeValueAsString(new WirePayload(
 					value.officerId(), value.lockToken(), value.lockedAt().toEpochMilli()));
-		} catch (JsonProcessingException ex) {
+		} catch (Exception ex) {
 			throw new IllegalStateException("Failed to serialize case lock value", ex);
 		}
 	}
@@ -151,7 +150,7 @@ public class RedisCaseLockService implements CaseLockService {
 		try {
 			WirePayload wire = MAPPER.readValue(raw, WirePayload.class);
 			return new CaseLockValue(wire.officerId(), wire.lockToken(), Instant.ofEpochMilli(wire.lockedAtEpochMs()));
-		} catch (JsonProcessingException ex) {
+		} catch (Exception ex) {
 			throw new IllegalStateException("Failed to deserialize case lock value", ex);
 		}
 	}

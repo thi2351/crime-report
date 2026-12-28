@@ -1,5 +1,7 @@
 package com.crime_report.modules.caselocking.service;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.modules.auth.business.command.LoginCommand;
 import com.crime_report.modules.auth.business.command.LoginHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
@@ -13,7 +15,6 @@ import com.crime_report.modules.reportCase.lifecycle.ChangeCaseStatusHandler;
 import com.crime_report.modules.reportCase.lifecycle.InternalCaseStatus;
 import com.crime_report.shared.exception.ValidatorException;
 import com.crime_report.testsupport.CaseStaffTestFixtures;
-import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.QueuedCaseTestFixtures;
 import com.crime_report.testsupport.TestSecurityContext;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,12 +32,11 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@IntegrationTest
-class CaseMutationGuardIntegrationTest {
+class CaseMutationGuardIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	private static final UUID OFFICER_A = UUID.fromString("b0000001-0000-4000-8000-000000000002");
 	private static final UUID INVESTIGATOR = UUID.fromString("b0000001-0000-4000-8000-000000000003");
-	private static final UUID COMMANDER_WARD = UUID.fromString("b0000001-0000-4000-8000-000000000004");
+	private static final UUID COMMANDER_WARD = UUID.fromString("b0000001-0000-4000-8000-000000000021");
 	private static final UUID UNIT_W7948 = UUID.fromString("f0000001-0000-4000-8000-000000000001");
 
 	@Autowired
@@ -65,17 +65,7 @@ class CaseMutationGuardIntegrationTest {
 
 	@BeforeEach
 	void cleanData() {
-		jdbc.update("""
-				DELETE FROM case_assignments WHERE case_id IN (
-				    SELECT id FROM report_cases WHERE case_code LIKE 'RC-MUT-%'
-				)
-				""");
-		jdbc.update("""
-				DELETE FROM case_events WHERE case_id IN (
-				    SELECT id FROM report_cases WHERE case_code LIKE 'RC-MUT-%'
-				)
-				""");
-		jdbc.update("DELETE FROM report_cases WHERE case_code LIKE 'RC-MUT-%'");
+		com.crime_report.testsupport.TestCaseCleanup.deleteCasesWhere(jdbc, "case_code LIKE 'RC-MUT-%'");
 	}
 
 	@Test

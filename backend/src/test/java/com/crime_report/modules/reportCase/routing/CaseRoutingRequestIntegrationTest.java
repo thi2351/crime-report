@@ -1,9 +1,10 @@
 package com.crime_report.modules.reportCase.routing;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.modules.auth.business.command.LoginCommand;
 import com.crime_report.modules.auth.business.command.LoginHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
-import com.crime_report.modules.dispatch.domain.DispatchAuditReason;
 import com.crime_report.modules.reportCase.lifecycle.GetInternalReportCaseDetailQueryHandler;
 import com.crime_report.modules.reportCase.routing.GetRoutingTargetUnitsQueryHandler;
 import com.crime_report.modules.reportCase.routing.ListPendingRoutingRequestsQueryHandler;
@@ -12,7 +13,7 @@ import com.crime_report.modules.reportCase.routing.RoutingRequestStatus;
 import com.crime_report.modules.reportCase.routing.RoutingType;
 import com.crime_report.shared.exception.ValidatorException;
 import com.crime_report.testsupport.CaseStaffTestFixtures;
-import com.crime_report.testsupport.IntegrationTest;
+import com.crime_report.testsupport.TestCaseCleanup;
 import com.crime_report.testsupport.TestSecurityContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,8 +31,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@IntegrationTest
-class CaseRoutingRequestIntegrationTest {
+class CaseRoutingRequestIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	private static final UUID CATEGORY_ID = UUID.fromString("e0000001-0000-4000-8000-000000000001");
 	private static final UUID OFFICER_7948 = UUID.fromString("b0000001-0000-4000-8000-000000000002");
@@ -72,16 +72,7 @@ class CaseRoutingRequestIntegrationTest {
 
 	@BeforeEach
 	void cleanRoutingData() {
-		jdbc.update("""
-				DELETE FROM case_assignments WHERE case_id IN (
-				    SELECT id FROM report_cases WHERE case_code LIKE 'RC-ROUTE-%'
-				)
-				""");
-		jdbc.update("DELETE FROM case_routing_requests");
-		jdbc.update("DELETE FROM case_dispatch_audits");
-		jdbc.update("""
-				DELETE FROM report_cases WHERE case_code LIKE 'RC-ROUTE-%'
-				""");
+		TestCaseCleanup.deleteCasesWhere(jdbc, "case_code LIKE 'RC-ROUTE-%'");
 		ensureWard524DutyShift();
 	}
 
@@ -113,7 +104,6 @@ class CaseRoutingRequestIntegrationTest {
 	@Test
 	void transferAcceptQueuesAtTargetUnit() {
 		UUID caseId = insertVerifyingCase("RC-ROUTE-ACCEPT", OFFICER_7948, "12", "7948", 1);
-		CaseStaffTestFixtures.seedPrimaryStaff(jdbc, caseId, OFFICER_7948);
 		assertThat(activeAssignmentCount(caseId)).isGreaterThan(0L);
 		authenticate("officer.demo");
 
@@ -149,7 +139,7 @@ class CaseRoutingRequestIntegrationTest {
 				UNIT_W524,
 				UNIT_W7948,
 				"Wrong ward reported");
-		assertThat(auditExists(caseId, DispatchAuditReason.TRANSFER_ACCEPTED.name())).isTrue();
+		assertThat(eventCount(caseId, "ROUTING_ACCEPTED")).isEqualTo(1L);
 
 		authenticate("officer.demo");
 		var detail = detailHandler.handle(caseId);
@@ -174,7 +164,7 @@ class CaseRoutingRequestIntegrationTest {
 		assertThat(loadCaseStatus(caseId)).isEqualTo(InternalCaseStatus.VERIFYING.name());
 		assertThat(loadOfficerId(caseId)).isNull();
 		assertThat(eventCount(caseId, "CASE_QUEUED")).isEqualTo(1L);
-		assertThat(auditExists(caseId, DispatchAuditReason.TRANSFER_REJECTED.name())).isTrue();
+		assertThat(eventCount(caseId, "ROUTING_REJECTED")).isEqualTo(1L);
 
 		authenticate("officer.demo");
 		assertThat(detailHandler.handle(caseId).caseCode()).isEqualTo("RC-ROUTE-REJECT");
@@ -200,7 +190,7 @@ class CaseRoutingRequestIntegrationTest {
 		assertThat(loadOfficerId(caseId)).isNull();
 		assertThat(eventCount(caseId, "CASE_QUEUED")).isEqualTo(1L);
 		assertThat(eventCount(caseId, "UNIT_TRANSFERRED")).isEqualTo(1L);
-		assertThat(auditExists(caseId, DispatchAuditReason.ESCALATE_ACCEPTED.name())).isTrue();
+		assertThat(eventCount(caseId, "ROUTING_ACCEPTED")).isEqualTo(1L);
 	}
 
 	@Test
@@ -210,7 +200,7 @@ class CaseRoutingRequestIntegrationTest {
 
 		initiateHandler.handle(new InitiateCaseRoutingRequestCommand(caseId, UNIT_W524, "First", 1));
 
-		assertThat(auditExists(caseId, DispatchAuditReason.OFFICER_INITIATED_REROUTE.name())).isTrue();
+		assertThat(eventCount(caseId, "ROUTING_REQUESTED")).isEqualTo(1L);
 
 		assertThatThrownBy(() -> initiateHandler.handle(new InitiateCaseRoutingRequestCommand(
 				caseId, UNIT_W524, "Second", 2)))
@@ -251,11 +241,10 @@ class CaseRoutingRequestIntegrationTest {
 				"""
 				INSERT INTO report_cases (
 				    id, case_code, category_id, description, occurred_at, reported_at, status,
-				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
-				    province_code, ward_code, address_text,
-				    handling_unit_id, receiving_unit_id, auto_assigned, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				    province_code, ward_code, address_text, incident_location,
+				    handling_unit_id, receiving_unit_id, version, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ST_SetSRID(ST_MakePoint(106.7, 10.8), 4326)::geography, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				"RC-ROUTE-INV",
@@ -264,9 +253,6 @@ class CaseRoutingRequestIntegrationTest {
 				Timestamp.from(now),
 				Timestamp.from(now),
 				InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION.name(),
-				false,
-				false,
-				false,
 				50,
 				"MEDIUM",
 				"Preliminary",
@@ -275,7 +261,6 @@ class CaseRoutingRequestIntegrationTest {
 				"Test",
 				UNIT_W7948,
 				UNIT_W7948,
-				false,
 				1,
 				Timestamp.from(now),
 				Timestamp.from(now));
@@ -302,11 +287,10 @@ class CaseRoutingRequestIntegrationTest {
 				"""
 				INSERT INTO report_cases (
 				    id, case_code, category_id, description, occurred_at, reported_at, status,
-				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
-				    province_code, ward_code, address_text,
-				    handling_unit_id, receiving_unit_id, auto_assigned, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				    province_code, ward_code, address_text, incident_location,
+				    handling_unit_id, receiving_unit_id, version, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ST_SetSRID(ST_MakePoint(106.7, 10.8), 4326)::geography, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				"RC-ROUTE-INV-ACCEPT",
@@ -315,9 +299,6 @@ class CaseRoutingRequestIntegrationTest {
 				Timestamp.from(now),
 				Timestamp.from(now),
 				InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION.name(),
-				false,
-				false,
-				false,
 				50,
 				"MEDIUM",
 				"Preliminary",
@@ -326,7 +307,6 @@ class CaseRoutingRequestIntegrationTest {
 				"Test",
 				UNIT_W7948,
 				UNIT_W7948,
-				false,
 				1,
 				Timestamp.from(now),
 				Timestamp.from(now));
@@ -344,7 +324,7 @@ class CaseRoutingRequestIntegrationTest {
 		assertThat(loadCaseStatus(caseId)).isEqualTo(InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION.name());
 		assertThat(loadOfficerId(caseId)).isNull();
 		assertThat(eventCount(caseId, "CASE_QUEUED")).isEqualTo(1L);
-		assertThat(auditExists(caseId, DispatchAuditReason.ESCALATE_ACCEPTED.name())).isTrue();
+		assertThat(eventCount(caseId, "ROUTING_ACCEPTED")).isEqualTo(1L);
 	}
 
 	@Test
@@ -388,11 +368,10 @@ class CaseRoutingRequestIntegrationTest {
 				"""
 				INSERT INTO report_cases (
 				    id, case_code, category_id, description, occurred_at, reported_at, status,
-				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
-				    province_code, ward_code, address_text,
-				    handling_unit_id, receiving_unit_id, auto_assigned, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				    province_code, ward_code, address_text, incident_location,
+				    handling_unit_id, receiving_unit_id, version, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ST_SetSRID(ST_MakePoint(106.7, 10.8), 4326)::geography, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
@@ -401,9 +380,6 @@ class CaseRoutingRequestIntegrationTest {
 				Timestamp.from(now),
 				Timestamp.from(now),
 				InternalCaseStatus.VERIFYING.name(),
-				false,
-				false,
-				false,
 				50,
 				"MEDIUM",
 				"Preliminary",
@@ -412,7 +388,6 @@ class CaseRoutingRequestIntegrationTest {
 				"Test",
 				ward.equals("7948") ? UNIT_W7948 : UNIT_W524,
 				ward.equals("7948") ? UNIT_W7948 : UNIT_W524,
-				false,
 				version,
 				Timestamp.from(now),
 				Timestamp.from(now));
@@ -455,15 +430,6 @@ class CaseRoutingRequestIntegrationTest {
 		return jdbc.queryForObject("SELECT status FROM report_cases WHERE id = ?", String.class, caseId);
 	}
 
-	private boolean auditExists(UUID caseId, String reason) {
-		Long count = jdbc.queryForObject(
-				"SELECT COUNT(*) FROM case_dispatch_audits WHERE case_id = ? AND reason = ?",
-				Long.class,
-				caseId,
-				reason);
-		return count != null && count > 0;
-	}
-
 	private Long eventCount(UUID caseId, String eventType) {
 		return jdbc.queryForObject(
 				"SELECT COUNT(*) FROM case_events WHERE case_id = ? AND event_type = ?",
@@ -486,11 +452,12 @@ class CaseRoutingRequestIntegrationTest {
 				""",
 				String.class,
 				caseId);
-		assertThat(payloadJson).contains("\"sourceUnitId\":\"" + sourceUnitId + "\"");
-		assertThat(payloadJson).contains("\"targetUnitId\":\"" + targetUnitId + "\"");
-		assertThat(payloadJson).contains("\"receivingUnitId\":\"" + receivingUnitId + "\"");
-		assertThat(payloadJson).contains("\"approvedByUserId\":");
-		assertThat(payloadJson).contains("\"reason\":\"" + reason + "\"");
+		var payload = com.crime_report.modules.reportCase.activity.CaseActivityPayloadMapper.parsePayload(payloadJson);
+		assertThat(payload).containsEntry("sourceUnitId", sourceUnitId.toString());
+		assertThat(payload).containsEntry("targetUnitId", targetUnitId.toString());
+		assertThat(payload).containsEntry("receivingUnitId", receivingUnitId.toString());
+		assertThat(payload).containsKey("approvedByUserId");
+		assertThat(payload).containsEntry("reason", reason);
 	}
 
 	private Long activeAssignmentCount(UUID caseId) {

@@ -3,7 +3,6 @@ package com.crime_report.modules.reportCase.routing;
 import com.crime_report.shared.exception.RoutingErrors;
 import java.util.List;
 import java.util.UUID;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.crime_report.modules.reportCase.lifecycle.CaseAccessPolicy;
@@ -34,7 +33,6 @@ public class GetInvestigationTargetUnitsQueryHandler {
 	}
 
 	@Transactional(readOnly = true)
-	@PreAuthorize("hasAuthority('report_case:read')")
 	public List<InvestigationTargetUnitResponse> handle(UUID caseId) {
 		var user = currentUserService.requireCurrentUser();
 		var caseRow = reportCaseRepository.requireById(caseId);

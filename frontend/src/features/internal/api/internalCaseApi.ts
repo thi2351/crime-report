@@ -3,6 +3,28 @@ import { apiClient } from '@/shared/api/apiClient';
 import type { PageResponse } from '@/features/report-case/api/reportCaseApi';
 import type { CaseEventView } from '@/features/internal/caseEventViewUi';
 
+export const URGENCY_ANSWER_LABELS: Record<string, string> = {
+  HAS_WEAPON: 'Có vũ khí',
+  IS_HAPPENING_NOW: 'Đang diễn ra',
+  HAS_INJURED_PEOPLE: 'Có người bị thương',
+};
+
+export function urgencyAnswerIsTrue(
+  answers: Record<string, boolean> | null | undefined,
+  code: string,
+): boolean {
+  return Boolean(answers?.[code]);
+}
+
+export function trueUrgencyAnswers(
+  answers: Record<string, boolean> | null | undefined,
+): Array<{ code: string; label: string }> {
+  if (!answers) return [];
+  return Object.entries(answers)
+    .filter(([, value]) => value)
+    .map(([code]) => ({ code, label: URGENCY_ANSWER_LABELS[code] ?? code }));
+}
+
 export type InternalCaseStatus =
   | 'NEW'
   | 'VERIFYING'
@@ -24,9 +46,7 @@ export type InternalCaseSummary = {
   provinceCode: string | null;
   wardCode: string | null;
   reportedAt: string;
-  hasWeapon: boolean;
-  isHappeningNow: boolean;
-  hasInjuredPeople: boolean;
+  urgencyAnswers: Record<string, boolean> | null;
   handlingUnitId: string | null;
   primaryOfficerId: string | null;
   primaryOfficerUsername: string | null;
@@ -76,9 +96,7 @@ export type InternalCaseDetail = {
   description: string;
   occurredAt: string | null;
   reportedAt: string;
-  hasWeapon: boolean;
-  isHappeningNow: boolean;
-  hasInjuredPeople: boolean;
+  urgencyAnswers: Record<string, boolean> | null;
   urgencyScore: number | null;
   urgencyLevel: string | null;
   urgencyStatus: string | null;

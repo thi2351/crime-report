@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.lifecycle;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.modules.auth.business.command.LoginCommand;
 import com.crime_report.modules.auth.business.command.LoginHandler;
 import com.crime_report.modules.auth.business.command.RegisterCitizenHandler;
@@ -11,7 +13,6 @@ import com.crime_report.modules.reportCase.lifecycle.InternalCaseStatus;
 import com.crime_report.modules.reportCase.lifecycle.InternalReportCaseListFilterValidator;
 import com.crime_report.modules.reportCase.lifecycle.UnitQueueRouter;
 import com.crime_report.testsupport.DispatchRoutingTestFixtures;
-import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,10 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * E2E submit → route → unit queue list; assignedToMe excludes unclaimed cases.
  */
-@IntegrationTest
-@TestPropertySource(properties =
-		"spring.datasource.url=jdbc:h2:mem:report_case_test_internal_list_dispatch;MODE=PostgreSQL;DB_CLOSE_DELAY=-1")
-class GetInternalReportCasesDispatchIntegrationTest {
+class GetInternalReportCasesDispatchIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	private static final UUID UNIT_W7948 = UUID.fromString("f0000001-0000-4000-8000-000000000001");
 	private static final String DISPATCH_LIST_CASE_DESCRIPTION = "Dispatch to list integration test case";
@@ -71,13 +69,7 @@ class GetInternalReportCasesDispatchIntegrationTest {
 
 	@BeforeEach
 	void resetDispatchListCases() {
-		jdbc.update("DELETE FROM case_dispatch_audits");
-		jdbc.update("""
-				DELETE FROM citizen_case_links WHERE case_id IN (
-				    SELECT id FROM report_cases WHERE description = ?
-				)
-				""", DISPATCH_LIST_CASE_DESCRIPTION);
-		jdbc.update("DELETE FROM report_cases WHERE description = ?", DISPATCH_LIST_CASE_DESCRIPTION);
+		com.crime_report.testsupport.TestCaseCleanup.deleteGeneratedCases(jdbc);
 	}
 
 	@Test

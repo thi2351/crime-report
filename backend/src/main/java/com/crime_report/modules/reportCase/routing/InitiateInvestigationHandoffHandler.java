@@ -3,12 +3,10 @@ package com.crime_report.modules.reportCase.routing;
 import com.crime_report.shared.exception.ReportCaseErrors;
 import com.crime_report.shared.exception.RoutingErrors;
 import java.util.UUID;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.crime_report.modules.reportCase.lifecycle.CaseAccessPolicy;
 import com.crime_report.modules.auth.service.CurrentUserService;
-import com.crime_report.modules.dispatch.domain.DispatchAuditReason;
 import com.crime_report.modules.reportCase.unit.PoliceUnitJdbcRepository;
 import com.crime_report.modules.reportCase.lifecycle.ReportCaseJdbcRepository;
 import com.crime_report.modules.reportCase.lifecycle.InternalCaseStatus;
@@ -48,7 +46,6 @@ public class InitiateInvestigationHandoffHandler {
 	}
 
 	@Transactional
-	@PreAuthorize("hasAuthority('report_case:change_status')")
 	public UUID handle(InitiateInvestigationHandoffCommand command) {
 		var user = currentUserService.requireCurrentUser();
 		var caseRow = reportCaseRepository.requireById(command.caseId());
@@ -68,8 +65,7 @@ public class InitiateInvestigationHandoffHandler {
 				RoutingType.INVESTIGATION,
 				fromUnit.id(),
 				toUnit.id(),
-				command.reason(),
-				DispatchAuditReason.OFFICER_INITIATED_INVESTIGATION_HANDOFF);
+				command.reason());
 	}
 
 	private static void requireWardCapSource(PoliceUnitRow fromUnit) {

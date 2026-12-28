@@ -1,8 +1,9 @@
 package com.crime_report.modules.caselocking.controller;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.modules.auth.business.command.LoginCommand;
 import com.crime_report.modules.auth.business.command.LoginHandler;
-import com.crime_report.testsupport.IntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,8 +22,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@IntegrationTest
-class CaseLockHttpIntegrationTest {
+class CaseLockHttpIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	private static final UUID OFFICER_A = UUID.fromString("b0000001-0000-4000-8000-000000000012");
 	private static final UUID OFFICER_B = UUID.fromString("b0000001-0000-4000-8000-000000000013");

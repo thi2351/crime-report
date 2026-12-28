@@ -10,7 +10,6 @@ import com.crime_report.modules.reportCase.note.NoteHtmlSanitizer;
 import com.crime_report.modules.reportCase.note.CaseNoteSummaryResponse;
 import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.exception.ReportCaseErrors;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
@@ -45,7 +44,6 @@ public class UpdateCaseNoteHandler {
 	}
 
 	@Transactional
-	@PreAuthorize("hasAuthority('report_case:change_status')")
 	public CaseNoteSummaryResponse handle(UpdateCaseNoteCommand command) {
 		var user = currentUserService.requireCurrentUser();
 		caseNotePolicy.requireMutateCase(user, command.caseId());

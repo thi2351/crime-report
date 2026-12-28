@@ -1,11 +1,12 @@
 package com.crime_report.modules.reportCase.lifecycle;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.modules.auth.business.command.LoginCommand;
 import com.crime_report.modules.auth.business.command.LoginHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
 import com.crime_report.modules.reportCase.lifecycle.InternalCaseStatus;
 import com.crime_report.shared.exception.ValidatorException;
-import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.QueuedCaseTestFixtures;
 import com.crime_report.testsupport.TestSecurityContext;
 import org.junit.jupiter.api.AfterEach;
@@ -30,15 +31,14 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@IntegrationTest
-class ClaimCaseIntegrationTest {
+class ClaimCaseIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	private static final UUID CATEGORY_ID = UUID.fromString("e0000001-0000-4000-8000-000000000001");
 	private static final UUID OFFICER_DEMO = UUID.fromString("b0000001-0000-4000-8000-000000000002");
-	private static final UUID OFFICER_DEMO2 = UUID.fromString("b0000001-0000-4000-8000-000000000008");
+	private static final UUID OFFICER_DEMO2 = UUID.fromString("b0000001-0000-4000-8000-000000000005");
 	private static final UUID INVESTIGATOR_CYBER = UUID.fromString("b0000001-0000-4000-8000-000000000018");
 	private static final UUID OFFICER_W524 = UUID.fromString("b0000001-0000-4000-8000-00000000000a");
-	private static final UUID COMMANDER_WARD = UUID.fromString("b0000001-0000-4000-8000-000000000004");
+	private static final UUID COMMANDER_WARD = UUID.fromString("b0000001-0000-4000-8000-000000000021");
 	private static final UUID UNIT_W7948 = UUID.fromString("f0000001-0000-4000-8000-000000000001");
 	private static final UUID UNIT_PA05 = UUID.fromString("f0000001-0000-4000-8000-000000000006");
 
@@ -59,17 +59,7 @@ class ClaimCaseIntegrationTest {
 
 	@BeforeEach
 	void cleanClaimData() {
-		jdbc.update("""
-				DELETE FROM case_assignments WHERE case_id IN (
-				    SELECT id FROM report_cases WHERE case_code LIKE 'RC-CLAIM-%'
-				)
-				""");
-		jdbc.update("""
-				DELETE FROM case_events WHERE case_id IN (
-				    SELECT id FROM report_cases WHERE case_code LIKE 'RC-CLAIM-%'
-				)
-				""");
-		jdbc.update("DELETE FROM report_cases WHERE case_code LIKE 'RC-CLAIM-%'");
+		com.crime_report.testsupport.TestCaseCleanup.deleteCasesWhere(jdbc, "case_code LIKE 'RC-CLAIM-%'");
 	}
 
 	@AfterEach
@@ -77,9 +67,10 @@ class ClaimCaseIntegrationTest {
 		jdbc.update(
 				"""
 				UPDATE duty_shifts
-				SET ends_at = ?
+				SET starts_at = ?, ends_at = ?
 				WHERE user_id = ? AND unit_id = ? AND role_on_duty = 'INVESTIGATOR'
 				""",
+				Timestamp.from(Instant.parse("2026-01-01T00:00:00Z")),
 				Timestamp.from(Instant.parse("2027-01-01T00:00:00Z")),
 				INVESTIGATOR_CYBER,
 				UNIT_PA05);
@@ -185,7 +176,8 @@ class ClaimCaseIntegrationTest {
 	void investigatorOffDutyClaimDenied() {
 		UUID caseId = insertInvestigationQueueCase("RC-CLAIM-INVOFF");
 		jdbc.update(
-				"UPDATE duty_shifts SET ends_at = ? WHERE user_id = ?",
+				"UPDATE duty_shifts SET starts_at = ?, ends_at = ? WHERE user_id = ?",
+				Timestamp.from(Instant.parse("2019-12-01T00:00:00Z")),
 				Timestamp.from(Instant.parse("2020-01-01T00:00:00Z")),
 				INVESTIGATOR_CYBER);
 		authenticate("investigator.p12.cyber");
@@ -274,11 +266,10 @@ class ClaimCaseIntegrationTest {
 				"""
 				INSERT INTO report_cases (
 				    id, case_code, category_id, description, occurred_at, reported_at, status,
-				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
-				    province_code, ward_code, address_text,
+				    province_code, ward_code, address_text, incident_location,
 				    handling_unit_id, receiving_unit_id, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ST_SetSRID(ST_MakePoint(106.7, 10.8), 4326)::geography, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
@@ -287,9 +278,6 @@ class ClaimCaseIntegrationTest {
 				Timestamp.from(reportedAt),
 				Timestamp.from(reportedAt),
 				InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION.name(),
-				false,
-				false,
-				false,
 				50,
 				"MEDIUM",
 				"Preliminary",

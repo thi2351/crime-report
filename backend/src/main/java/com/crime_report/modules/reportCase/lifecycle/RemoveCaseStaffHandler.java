@@ -10,7 +10,6 @@ import com.crime_report.modules.reportCase.lifecycle.ReportCaseRow;
 import com.crime_report.modules.reportCase.activity.CaseActivityRecorder;
 import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.exception.ReportCaseErrors;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
@@ -38,7 +37,6 @@ public class RemoveCaseStaffHandler {
 	}
 
 	@Transactional
-	@PreAuthorize("hasAuthority('report_case:assign')")
 	public void handle(RemoveCaseStaffCommand command) {
 		CurrentUser commander = currentUserService.requireCurrentUser();
 		ReportCaseRow caseRow = reportCaseRepository.requireById(command.caseId());

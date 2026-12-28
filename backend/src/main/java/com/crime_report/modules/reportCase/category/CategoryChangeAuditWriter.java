@@ -8,13 +8,12 @@ import org.springframework.stereotype.Service;
 import com.crime_report.modules.reportCase.category.CategoryChangeAuditEntity;
 import com.crime_report.modules.reportCase.category.CrimeCategoryEntity;
 import com.crime_report.modules.reportCase.category.CategoryChangeAuditJpaRepository;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 
 @Service
 public class CategoryChangeAuditWriter {
 
-	private static final ObjectMapper MAPPER = new ObjectMapper();
+	private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
 	private final CategoryChangeAuditJpaRepository auditRepository;
 
@@ -49,7 +48,7 @@ public class CategoryChangeAuditWriter {
 		map.put("deletedAt", c.getDeletedAt() != null ? c.getDeletedAt().toString() : null);
 		try {
 			return MAPPER.writeValueAsString(map);
-		} catch (JsonProcessingException e) {
+		} catch (Exception e) {
 			throw new IllegalStateException("Failed to serialize category snapshot", e);
 		}
 	}

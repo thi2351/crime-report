@@ -1,15 +1,15 @@
 package com.crime_report.modules.reportCase.activity;
 
 import com.crime_report.modules.reportCase.activity.CaseActivitySubjectType;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
 public final class CaseActivityPayloadMapper {
 
-	private static final ObjectMapper MAPPER = new ObjectMapper();
+	private static final JsonMapper MAPPER = JsonMapper.builder().build();
 
 	private CaseActivityPayloadMapper() {
 	}

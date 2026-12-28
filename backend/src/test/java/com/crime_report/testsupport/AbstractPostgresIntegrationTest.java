@@ -6,8 +6,6 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.junit.jupiter.Container;
-import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.utility.DockerImageName;
 
 /**
@@ -24,16 +22,18 @@ import org.testcontainers.utility.DockerImageName;
 		"spring.jpa.hibernate.ddl-auto=validate"
 })
 @ActiveProfiles({"test", "postgres-it"})
-@Testcontainers(disabledWithoutDocker = true)
 @ExtendWith(SecurityContextClearExtension.class)
 public abstract class AbstractPostgresIntegrationTest {
 
-	@Container
 	static final PostgreSQLContainer<?> POSTGRES =
 			new PostgreSQLContainer<>(DockerImageName.parse("postgis/postgis:16-3.4").asCompatibleSubstituteFor("postgres"))
 					.withDatabaseName("report_case_test")
 					.withUsername("app")
 					.withPassword("app");
+
+	static {
+		POSTGRES.start();
+	}
 
 	@DynamicPropertySource
 	static void registerPostgres(DynamicPropertyRegistry registry) {

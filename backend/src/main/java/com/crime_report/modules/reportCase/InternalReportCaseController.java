@@ -12,6 +12,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RestController;
 import com.crime_report.modules.auth.domain.CitizenContactProfile;
 import com.crime_report.modules.reportCase.lifecycle.AddCaseStaffCommand;
@@ -57,7 +58,7 @@ import jakarta.validation.Valid;
 
 /**
  * HTTP gate: {@code SecurityConfig} requires internal roles for {@code /api/internal/**}.
- * Fine-grained {@code @PreAuthorize} is enforced on handlers; documented per endpoint below.
+ * Fine-grained {@code @PreAuthorize} is enforced on each endpoint.
  */
 @RestController
 @RequestMapping("/api/internal/report-cases")
@@ -109,7 +110,7 @@ public class InternalReportCaseController {
 		this.initiateClosureAttachmentHandler = initiateClosureAttachmentHandler;
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('report_case:read')} — {@link GetInternalReportCasesQueryHandler} */
+	@PreAuthorize("hasAuthority('report_case:read')")
 	@GetMapping
 	public PageResponse<InternalReportCaseSummaryResponse> list(
 			@RequestParam(defaultValue = "0") int page,
@@ -133,19 +134,19 @@ public class InternalReportCaseController {
 		return listHandler.handle(query);
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('report_case:read')} — {@link GetInternalReportCaseDetailQueryHandler} */
+	@PreAuthorize("hasAuthority('report_case:read')")
 	@GetMapping("/{caseId}")
 	public InternalReportCaseDetailResponse detail(@PathVariable UUID caseId) {
 		return detailHandler.handle(caseId);
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('report_case:read')} — {@link GetInvestigationTargetUnitsQueryHandler} */
+	@PreAuthorize("hasAuthority('report_case:read')")
 	@GetMapping("/{caseId}/investigation-target-units")
 	public List<InvestigationTargetUnitResponse> investigationTargetUnits(@PathVariable UUID caseId) {
 		return investigationTargetUnitsHandler.handle(caseId);
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('report_case:change_status')} — {@link InitiateInvestigationHandoffHandler} */
+	@PreAuthorize("hasAuthority('report_case:change_status')")
 	@PostMapping("/{caseId}/investigation-handoff-requests")
 	@org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.CREATED)
 	public InitiateCaseRoutingResponse initiateInvestigationHandoff(
@@ -159,20 +160,20 @@ public class InternalReportCaseController {
 		return new InitiateCaseRoutingResponse(routingRequestId);
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('report_case:assign')} — {@link AssignCaseHandler} */
+	@PreAuthorize("hasAuthority('report_case:assign')")
 	@PatchMapping("/{caseId}/assignment")
 	public void assign(@PathVariable UUID caseId, @Valid @RequestBody AssignCaseRequest request) {
 		assignHandler.handle(new AssignCaseCommand(
 				caseId, request.assignedOfficerId(), request.version()));
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('report_case:change_status')} — {@link ClaimCaseHandler} */
+	@PreAuthorize("hasAuthority('report_case:change_status')")
 	@PostMapping("/{caseId}/claim")
 	public InternalReportCaseDetailResponse claim(@PathVariable UUID caseId) {
 		return claimCaseHandler.handle(new ClaimCaseCommand(caseId));
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('report_case:assign')} — {@link AddCaseStaffHandler} */
+	@PreAuthorize("hasAuthority('report_case:assign')")
 	@PostMapping("/{caseId}/staff")
 	public InternalReportCaseDetailResponse addStaff(
 			@PathVariable UUID caseId,
@@ -181,13 +182,13 @@ public class InternalReportCaseController {
 				caseId, request.userId(), request.assignmentRole()));
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('report_case:assign')} — {@link RemoveCaseStaffHandler} */
+	@PreAuthorize("hasAuthority('report_case:assign')")
 	@DeleteMapping("/{caseId}/staff/{userId}")
 	public void removeStaff(@PathVariable UUID caseId, @PathVariable UUID userId) {
 		removeCaseStaffHandler.handle(new RemoveCaseStaffCommand(caseId, userId));
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('report_case:change_status')} — {@link CloseCaseHandler} */
+	@PreAuthorize("hasAuthority('report_case:change_status')")
 	@PostMapping("/{caseId}/close")
 	public void close(@PathVariable UUID caseId, @Valid @RequestBody CloseCaseRequest request) {
 		closeCaseHandler.handle(new CloseCaseCommand(
@@ -199,13 +200,13 @@ public class InternalReportCaseController {
 				request.lockToken()));
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('report_case:change_status')} — {@link ReopenCaseHandler} */
+	@PreAuthorize("hasAuthority('report_case:change_status')")
 	@PostMapping("/{caseId}/reopen")
 	public void reopen(@PathVariable UUID caseId, @Valid @RequestBody ReopenCaseRequest request) {
 		reopenCaseHandler.handle(new ReopenCaseCommand(caseId, request.version(), request.lockToken()));
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('report_case:change_status')} — {@link InitiateClosureAttachmentHandler} */
+	@PreAuthorize("hasAuthority('report_case:change_status')")
 	@PostMapping("/{caseId}/closure-attachments/initiate")
 	@org.springframework.web.bind.annotation.ResponseStatus(org.springframework.http.HttpStatus.CREATED)
 	public InitiateClosureAttachmentResponse initiateClosureAttachment(
@@ -214,7 +215,7 @@ public class InternalReportCaseController {
 		return initiateClosureAttachmentHandler.handle(caseId, request);
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('report_case:change_status')} — {@link ChangeCaseStatusHandler} */
+	@PreAuthorize("hasAuthority('report_case:change_status')")
 	@PatchMapping("/{caseId}/status")
 	public void changeStatus(@PathVariable UUID caseId, @RequestBody ChangeCaseStatusRequest request) {
 		changeStatusHandler.handle(new ChangeCaseStatusCommand(
@@ -224,8 +225,8 @@ public class InternalReportCaseController {
 
 	/**
 	 * Audited reporter-identity decrypt (FR-19; UI hidden in MVP). Every attempt is logged.
-	 * PreAuthorize (handler): {@code hasAuthority('reporter_identity:decrypt')} — {@link DecryptReporterIdentityHandler}
 	 */
+	@PreAuthorize("hasAuthority('reporter_identity:decrypt')")
 	@PostMapping("/{caseId}/reporter-identity/decrypt")
 	public ReporterContactResponse decryptReporterIdentity(
 			@PathVariable UUID caseId,

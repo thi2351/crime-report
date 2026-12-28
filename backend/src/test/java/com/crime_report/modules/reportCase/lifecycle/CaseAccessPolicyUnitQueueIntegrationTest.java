@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.lifecycle;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.modules.auth.business.command.LoginCommand;
 import com.crime_report.modules.auth.business.command.LoginHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
@@ -11,7 +13,6 @@ import com.crime_report.modules.reportCase.lifecycle.GetInternalReportCaseDetail
 import com.crime_report.modules.reportCase.lifecycle.CaseAssignmentJdbcRepository;
 import com.crime_report.modules.reportCase.lifecycle.InternalCaseStatus;
 import com.crime_report.shared.exception.ValidatorException;
-import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.QueuedCaseTestFixtures;
 import com.crime_report.testsupport.TestSecurityContext;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,8 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@IntegrationTest
-class CaseAccessPolicyUnitQueueIntegrationTest {
+class CaseAccessPolicyUnitQueueIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	private static final UUID OFFICER_DEMO = UUID.fromString("b0000001-0000-4000-8000-000000000002");
 	private static final UUID INVESTIGATOR_DEMO = UUID.fromString("b0000001-0000-4000-8000-000000000003");
@@ -62,17 +62,7 @@ class CaseAccessPolicyUnitQueueIntegrationTest {
 
 	@BeforeEach
 	void cleanAccessTestData() {
-		jdbc.update("""
-				DELETE FROM case_assignments WHERE case_id IN (
-				    SELECT id FROM report_cases WHERE case_code LIKE 'RC-ACCESS-%'
-				)
-				""");
-		jdbc.update("""
-				DELETE FROM case_events WHERE case_id IN (
-				    SELECT id FROM report_cases WHERE case_code LIKE 'RC-ACCESS-%'
-				)
-				""");
-		jdbc.update("DELETE FROM report_cases WHERE case_code LIKE 'RC-ACCESS-%'");
+		com.crime_report.testsupport.TestCaseCleanup.deleteCasesWhere(jdbc, "case_code LIKE 'RC-ACCESS-%'");
 	}
 
 	@Test
@@ -92,8 +82,6 @@ class CaseAccessPolicyUnitQueueIntegrationTest {
 	@Test
 	void t05b_supportingStaffCanMutate() {
 		UUID caseId = insertInvestigationCase("RC-ACCESS-T05B", OFFICER_DEMO, UNIT_W7948);
-		caseAssignmentRepository.insertPrimary(
-				caseId, OFFICER_DEMO, OFFICER_DEMO, Instant.parse("2026-06-27T09:00:00Z"));
 		caseAssignmentRepository.insertSupporting(
 				caseId, INVESTIGATOR_DEMO, OFFICER_DEMO, Instant.parse("2026-06-27T10:00:00Z"));
 

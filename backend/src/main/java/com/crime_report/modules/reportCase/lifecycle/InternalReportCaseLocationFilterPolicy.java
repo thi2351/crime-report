@@ -3,6 +3,7 @@ package com.crime_report.modules.reportCase.lifecycle;
 import com.crime_report.shared.exception.ReportCaseErrors;
 import com.crime_report.modules.auth.domain.CurrentUser;
 import com.crime_report.modules.auth.domain.Jurisdiction;
+import com.crime_report.modules.auth.domain.ScopeLevel;
 import com.crime_report.modules.auth.service.JurisdictionMatcher;
 import com.crime_report.modules.location.docentities.repository.LocationJdbcRepository;
 import com.crime_report.shared.exception.ErrorItem;
@@ -60,7 +61,7 @@ public class InternalReportCaseLocationFilterPolicy {
 	}
 
 	private static boolean matchesLocationFilter(Jurisdiction jurisdiction, String provinceCode, String wardCode) {
-		if ("ALL".equalsIgnoreCase(jurisdiction.scopeLevel())) {
+		if (ScopeLevel.is(jurisdiction.scopeLevel(), ScopeLevel.ALL)) {
 			return true;
 		}
 		if (!matchesCode(jurisdiction.provinceCode(), provinceCode)) {

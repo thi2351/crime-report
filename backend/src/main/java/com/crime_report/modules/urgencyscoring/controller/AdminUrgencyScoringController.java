@@ -1,5 +1,6 @@
 package com.crime_report.modules.urgencyscoring.controller;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -27,11 +28,13 @@ public class AdminUrgencyScoringController {
 		this.updateHandler = updateHandler;
 	}
 
+	@PreAuthorize("hasAuthority('crime_category:manage')")
 	@GetMapping
 	public UrgencyScoringConfigResponse get() {
 		return getHandler.handle();
 	}
 
+	@PreAuthorize("hasAuthority('crime_category:manage')")
 	@PutMapping
 	public UrgencyScoringConfigResponse update(@Valid @RequestBody UpdateUrgencyScoringConfigRequest request) {
 		return updateHandler.handle(request);

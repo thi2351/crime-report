@@ -1,5 +1,7 @@
 package com.crime_report.modules.dispatch.service;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.testsupport.UrgencyTestFixtures;
 
 import com.crime_report.modules.anonymity.service.StubSubjectLookupKeyDeriver;
@@ -13,7 +15,6 @@ import com.crime_report.modules.reportCase.lifecycle.SubmitReportCaseHandler;
 import com.crime_report.modules.reportCase.lifecycle.InternalCaseStatus;
 import com.crime_report.modules.reportCase.lifecycle.UnitQueueRouter;
 import com.crime_report.testsupport.CitizenTestFixtures;
-import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.QueuedCaseTestFixtures;
 import com.crime_report.testsupport.TestSecurityContext;
 import org.junit.jupiter.api.BeforeEach;
@@ -31,10 +32,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@IntegrationTest
-@TestPropertySource(properties =
-		"spring.datasource.url=jdbc:h2:mem:report_case_test_urgency_routing;MODE=PostgreSQL;DB_CLOSE_DELAY=-1")
-class UrgencyIntakeRoutingIntegrationTest {
+class UrgencyIntakeRoutingIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	private static final UUID UNIT_W7948 = UUID.fromString("f0000001-0000-4000-8000-000000000001");
 	private static final UUID UNIT_P12 = UUID.fromString("f0000001-0000-4000-8000-000000000002");
@@ -65,14 +63,8 @@ class UrgencyIntakeRoutingIntegrationTest {
 
 	@BeforeEach
 	void resetCases() {
-		jdbc.update("DELETE FROM case_events");
-		jdbc.update("DELETE FROM case_dispatch_audits");
-		jdbc.update("""
-				DELETE FROM citizen_case_links WHERE case_id IN (
-				    SELECT id FROM report_cases WHERE description LIKE 'Urgency routing test%'
-				)
-				""");
-		jdbc.update("DELETE FROM report_cases WHERE description LIKE 'Urgency routing test%'");
+		com.crime_report.testsupport.TestCaseCleanup.deleteCasesWhere(
+				jdbc, "description LIKE 'Urgency routing test%'");
 	}
 
 	@Test
@@ -120,8 +112,8 @@ class UrgencyIntakeRoutingIntegrationTest {
 	}
 
 	@Test
-	void legacyColumnFallbackEscalatesWhenJsonEmpty() {
-		UUID caseId = insertLegacyCriticalCaseWithHappeningNowColumnOnly();
+	void criticalHappeningNowAnswersEscalateToProvince() {
+		UUID caseId = insertCriticalCaseWithHappeningNowAnswer();
 
 		unitQueueRouter.routeOnCitizenSubmit(caseId);
 
@@ -135,37 +127,32 @@ class UrgencyIntakeRoutingIntegrationTest {
 		assertThat(reason).isEqualTo(DispatchAuditReason.URGENCY_PROVINCIAL_ESCALATION.name());
 	}
 
-	private UUID insertLegacyCriticalCaseWithHappeningNowColumnOnly() {
+	private UUID insertCriticalCaseWithHappeningNowAnswer() {
 		UUID caseId = UUID.randomUUID();
 		Instant now = Instant.parse("2026-06-27T08:00:00Z");
 		jdbc.update(
 				"""
 				INSERT INTO report_cases (
 				    id, case_code, category_id, description, occurred_at, reported_at,
-				    status, has_weapon, is_happening_now, has_injured_people,
-				    urgency_score, urgency_level, urgency_status, urgency_answers,
-				    province_code, ward_code, address_text,
-				    handling_unit_id, primary_officer_id, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				    status, urgency_score, urgency_level, urgency_status, urgency_answers,
+				    province_code, ward_code, address_text, incident_location,
+				    handling_unit_id, version, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?, ?, ?, ST_SetSRID(ST_MakePoint(106.7, 10.8), 4326)::geography, ?, ?, ?, ?)
 				""",
 				caseId,
-				"URG-LEGACY-" + caseId.toString().substring(0, 8),
+				"URG-ANSWERS-" + caseId.toString().substring(0, 8),
 				QueuedCaseTestFixtures.DEFAULT_CATEGORY_ID,
-				"Urgency routing test legacy fallback",
+				"Urgency routing test answers",
 				Timestamp.from(now),
 				Timestamp.from(now),
 				InternalCaseStatus.NEW.name(),
-				false,
-				true,
-				false,
 				85,
 				"CRITICAL",
 				"Preliminary",
-				null,
+				"{\"IS_HAPPENING_NOW\":true}",
 				"12",
 				"7948",
 				"Test address",
-				null,
 				null,
 				1,
 				Timestamp.from(now),

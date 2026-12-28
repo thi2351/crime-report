@@ -19,7 +19,6 @@ import com.crime_report.modules.reportCase.closure.ClosureResultConstants;
 import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.exception.EvidenceErrors;
 import com.crime_report.shared.exception.ReportCaseErrors;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
@@ -60,7 +59,6 @@ public class CloseCaseHandler {
 	}
 
 	@Transactional
-	@PreAuthorize("hasAuthority('report_case:change_status')")
 	public void handle(CloseCaseCommand command) {
 		var user = currentUserService.requireCurrentUser();
 		var caseRow = closureCasePolicy.requireOpenCaseForClosure(user, command.caseId());

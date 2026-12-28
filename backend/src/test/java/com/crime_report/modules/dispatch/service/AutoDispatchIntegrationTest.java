@@ -1,5 +1,7 @@
 package com.crime_report.modules.dispatch.service;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.testsupport.UrgencyTestFixtures;
 
 import com.crime_report.modules.anonymity.service.StubSubjectLookupKeyDeriver;
@@ -12,7 +14,6 @@ import com.crime_report.modules.reportCase.lifecycle.SubmitReportCaseCommand;
 import com.crime_report.modules.reportCase.lifecycle.SubmitReportCaseHandler;
 import com.crime_report.modules.reportCase.lifecycle.UnitQueueRouter;
 import com.crime_report.testsupport.CitizenTestFixtures;
-import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -27,10 +28,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@IntegrationTest
-@TestPropertySource(properties =
-		"spring.datasource.url=jdbc:h2:mem:report_case_test_dispatch;MODE=PostgreSQL;DB_CLOSE_DELAY=-1")
-class AutoDispatchIntegrationTest {
+class AutoDispatchIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	private static final UUID UNIT_W7948 = UUID.fromString("f0000001-0000-4000-8000-000000000001");
 
@@ -60,18 +58,8 @@ class AutoDispatchIntegrationTest {
 
 	@BeforeEach
 	void resetDispatchIntegrationCases() {
-		jdbc.update("DELETE FROM case_events");
-		jdbc.update("DELETE FROM case_dispatch_audits");
-		jdbc.update("""
-				DELETE FROM citizen_case_links WHERE case_id IN (
-				    SELECT id FROM report_cases
-				    WHERE description IN ('Auto-dispatch integration test case', 'seed case')
-				)
-				""");
-		jdbc.update("""
-				DELETE FROM report_cases
-				WHERE description IN ('Auto-dispatch integration test case', 'seed case')
-				""");
+		com.crime_report.testsupport.TestCaseCleanup.deleteCasesWhere(
+				jdbc, "description IN ('Auto-dispatch integration test case', 'seed case')");
 	}
 
 	@Test
@@ -82,7 +70,6 @@ class AutoDispatchIntegrationTest {
 		assertThat(row.officerId()).isNull();
 		assertThat(row.unitId()).isEqualTo(UNIT_W7948);
 		assertThat(row.receivingUnitId()).isEqualTo(UNIT_W7948);
-		assertThat(row.autoAssigned()).isFalse();
 		assertThat(row.status()).isEqualTo("NEW");
 
 		assertThat(eventCount(caseId, "CASE_QUEUED")).isEqualTo(1L);
@@ -166,14 +153,18 @@ class AutoDispatchIntegrationTest {
 	private CaseRow loadCaseRow(UUID caseId) {
 		return jdbc.queryForObject(
 				"""
-				SELECT primary_officer_id, handling_unit_id, receiving_unit_id, auto_assigned, status
-				FROM report_cases WHERE id = ?
+				SELECT pca.user_id AS primary_officer_id, rc.handling_unit_id, rc.receiving_unit_id, rc.status
+				FROM report_cases rc
+				LEFT JOIN case_assignments pca
+				  ON pca.case_id = rc.id
+				 AND pca.assignment_role = 'PRIMARY'
+				 AND pca.removed_at IS NULL
+				WHERE rc.id = ?
 				""",
 				(rs, rowNum) -> new CaseRow(
 						rs.getObject("primary_officer_id", UUID.class),
 						rs.getObject("handling_unit_id", UUID.class),
 						rs.getObject("receiving_unit_id", UUID.class),
-						rs.getBoolean("auto_assigned"),
 						rs.getString("status")),
 				caseId);
 	}
@@ -191,7 +182,6 @@ class AutoDispatchIntegrationTest {
 			UUID officerId,
 			UUID unitId,
 			UUID receivingUnitId,
-			boolean autoAssigned,
 			String status) {
 	}
 }

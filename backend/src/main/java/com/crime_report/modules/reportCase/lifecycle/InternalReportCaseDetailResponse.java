@@ -3,6 +3,7 @@ package com.crime_report.modules.reportCase.lifecycle;
 import com.crime_report.modules.reportCase.activity.CaseEventView;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 public record InternalReportCaseDetailResponse(
@@ -14,9 +15,7 @@ public record InternalReportCaseDetailResponse(
 		String description,
 		Instant occurredAt,
 		Instant reportedAt,
-		boolean hasWeapon,
-		boolean isHappeningNow,
-		boolean hasInjuredPeople,
+		Map<String, Boolean> urgencyAnswers,
 		Integer urgencyScore,
 		String urgencyLevel,
 		String urgencyStatus,

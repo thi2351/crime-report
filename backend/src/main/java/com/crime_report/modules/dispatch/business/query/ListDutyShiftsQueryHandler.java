@@ -11,7 +11,6 @@ import com.crime_report.modules.reportCase.unit.PoliceUnitJdbcRepository;
 import com.crime_report.modules.reportCase.unit.PoliceUnitRow;
 import com.crime_report.shared.exception.DutyShiftErrors;
 import com.crime_report.shared.exception.Errors;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,7 +37,6 @@ public class ListDutyShiftsQueryHandler {
 	}
 
 	@Transactional(readOnly = true)
-	@PreAuthorize("hasAuthority('unit_shift:read')")
 	public List<DutyShiftResponse> handle(ListDutyShiftsQuery query) {
 		CurrentUser user = currentUserService.requireCurrentUser();
 		if (query.unitId() == null && query.userId() == null) {

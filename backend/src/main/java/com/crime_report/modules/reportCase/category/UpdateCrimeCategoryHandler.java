@@ -12,7 +12,6 @@ import com.crime_report.modules.urgencyscoring.service.CategoryUrgencyCriterionS
 import com.crime_report.modules.urgencyscoring.domain.UrgencyLevel;
 import com.crime_report.modules.urgencyscoring.domain.RuleBasedUrgencyScorer;
 import com.crime_report.shared.exception.Errors;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
@@ -40,7 +39,6 @@ public class UpdateCrimeCategoryHandler {
 	}
 
 	@Transactional
-	@PreAuthorize("hasAuthority('crime_category:manage')")
 	public AdminCategoryResponse handle(UpdateCrimeCategoryCommand command) {
 		var entity = categoryRepository.findById(command.categoryId())
 				.filter(c -> c.getDeletedAt() == null)

@@ -1,5 +1,5 @@
 import DOMPurify from 'dompurify';
-import { History, Loader2 } from 'lucide-react';
+import { Loader2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 import {
@@ -7,12 +7,7 @@ import {
   type CaseNoteVersion,
 } from '@/features/internal/api/internalNotesApi';
 import { formatDateTime } from '@/shared/formatDateTime';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { AppDialog } from '@/shared/components/app';
 
 const COPY = {
   title: 'Lịch sử phiên bản',
@@ -61,54 +56,50 @@ export function NoteVersionHistoryDialog({
   }, [open, caseId, noteId]);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-base">
-            <History className="h-4 w-4" />
-            {COPY.title}
-          </DialogTitle>
-        </DialogHeader>
+    <AppDialog
+      open={open}
+      onClose={() => onOpenChange(false)}
+      title={COPY.title}
+      maxWidth="md"
+    >
+      {loading && (
+        <div className="flex justify-center py-8">
+          <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+        </div>
+      )}
 
-        {loading && (
-          <div className="flex justify-center py-8">
-            <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-          </div>
-        )}
+      {error && <p className="text-sm text-red-600">{error}</p>}
 
-        {error && <p className="text-sm text-red-600">{error}</p>}
+      {!loading && !error && versions.length === 0 && (
+        <p className="text-sm text-muted-foreground">{COPY.empty}</p>
+      )}
 
-        {!loading && !error && versions.length === 0 && (
-          <p className="text-sm text-muted-foreground">{COPY.empty}</p>
-        )}
-
-        {!loading && versions.length > 0 && (
-          <ol className="space-y-3">
-            {versions.map((v) => (
-              <li
-                key={v.version}
-                className={`rounded-lg border p-3 space-y-2 ${
-                  highlightVersion === v.version
-                    ? 'border-primary/40 bg-primary/[0.04]'
-                    : 'border-border bg-card'
-                }`}
-              >
-                <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
-                  <span className="font-medium text-foreground">
-                    {COPY.versionLabel} {v.version}
-                  </span>
-                  <span>{v.editedByUsername}</span>
-                  <time dateTime={v.editedAt}>{formatDateTime(v.editedAt)}</time>
-                </div>
-                <div
-                  className="prose prose-sm max-w-none text-[13px] text-foreground/90"
-                  dangerouslySetInnerHTML={{ __html: sanitizeHtml(v.bodyHtml) }}
-                />
-              </li>
-            ))}
-          </ol>
-        )}
-      </DialogContent>
-    </Dialog>
+      {!loading && versions.length > 0 && (
+        <ol className="max-h-[70vh] space-y-3 overflow-y-auto">
+          {versions.map((v) => (
+            <li
+              key={v.version}
+              className={`space-y-2 rounded-lg border p-3 ${
+                highlightVersion === v.version
+                  ? 'border-primary/40 bg-primary/[0.04]'
+                  : 'border-border bg-card'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                <span className="font-medium text-foreground">
+                  {COPY.versionLabel} {v.version}
+                </span>
+                <span>{v.editedByUsername}</span>
+                <time dateTime={v.editedAt}>{formatDateTime(v.editedAt)}</time>
+              </div>
+              <div
+                className="prose prose-sm max-w-none text-[13px] text-foreground/90"
+                dangerouslySetInnerHTML={{ __html: sanitizeHtml(v.bodyHtml) }}
+              />
+            </li>
+          ))}
+        </ol>
+      )}
+    </AppDialog>
   );
 }

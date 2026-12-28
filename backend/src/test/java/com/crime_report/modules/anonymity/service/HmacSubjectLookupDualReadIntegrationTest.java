@@ -7,6 +7,7 @@ import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
 import com.crime_report.modules.reportCase.lifecycle.GetCitizenReportCasesQuery;
 import com.crime_report.modules.reportCase.lifecycle.GetCitizenReportCasesQueryHandler;
 import com.crime_report.modules.auth.service.JwtTokenService;
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
 import com.crime_report.testsupport.CitizenTestFixtures;
 import com.crime_report.testsupport.SecurityContextClearExtension;
 import com.crime_report.testsupport.TestSecurityContext;
@@ -25,16 +26,12 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest
-@ActiveProfiles("test")
-@ExtendWith(SecurityContextClearExtension.class)
 @TestPropertySource(properties = {
 		"app.anonymity.dek=WdQx2JytnIEFvRAkeCgIr1GwYiVqiI4BCukliA+LyvM=",
 		"app.anonymity.key-id=dek-v1",
-		"app.anonymity.subject-lookup-pepper=test-hmac-pepper-value",
-		"spring.datasource.url=jdbc:h2:mem:report_case_test_hmac_dual;MODE=PostgreSQL;DB_CLOSE_DELAY=-1"
+		"app.anonymity.subject-lookup-pepper=test-hmac-pepper-value"
 })
-class HmacSubjectLookupDualReadIntegrationTest {
+class HmacSubjectLookupDualReadIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	private static final UUID CATEGORY_ID = UUID.fromString("e0000001-0000-4000-8000-000000000001");
 
@@ -71,10 +68,9 @@ class HmacSubjectLookupDualReadIntegrationTest {
 		jdbc.update(
 				"""
 				INSERT INTO report_cases (id, case_code, category_id, description, occurred_at,
-				    reported_at, status, has_weapon, is_happening_now, has_injured_people,
-				    urgency_score, urgency_level, urgency_status, province_code, ward_code,
-				    address_text, version, created_at, updated_at)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				    reported_at, status, urgency_score, urgency_level, urgency_status, province_code, ward_code,
+				    address_text, incident_location, version, created_at, updated_at)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ST_SetSRID(ST_MakePoint(106.7, 10.8), 4326)::geography, ?, ?, ?)
 				""",
 				caseId,
 				"RC-DUAL-LEGACY",
@@ -83,9 +79,6 @@ class HmacSubjectLookupDualReadIntegrationTest {
 				Timestamp.from(now),
 				Timestamp.from(now),
 				"NEW",
-				false,
-				false,
-				false,
 				1,
 				"MEDIUM",
 				"Preliminary",

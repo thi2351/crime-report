@@ -1,12 +1,13 @@
 package com.crime_report.modules.auth.integration;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.modules.auth.business.command.LoginCommand;
 import com.crime_report.modules.auth.business.command.LoginHandler;
 import com.crime_report.modules.auth.docentities.repository.PermissionJpaRepository;
 import com.crime_report.modules.auth.docentities.repository.RoleJpaRepository;
 import com.crime_report.modules.auth.docentities.repository.UserJpaRepository;
 import com.crime_report.modules.auth.service.JwtTokenService;
-import com.crime_report.testsupport.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -14,8 +15,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@IntegrationTest
-class FlywaySeedIntegrationTest {
+class FlywaySeedIntegrationTest extends AbstractPostgresIntegrationTest {
 
     @Autowired
     private LoginHandler loginHandler;

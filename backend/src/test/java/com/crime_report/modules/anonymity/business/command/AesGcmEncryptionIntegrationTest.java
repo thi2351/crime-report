@@ -1,5 +1,7 @@
 package com.crime_report.modules.anonymity.business.command;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.testsupport.UrgencyTestFixtures;
 
 import com.crime_report.modules.anonymity.docentities.repository.ReporterIdentityJpaRepository;
@@ -33,18 +35,11 @@ import static org.assertj.core.api.Assertions.assertThat;
  * DEK via {@link TestPropertySource} (which activates the conditional AES bean). Cannot reuse the
  * {@code @IntegrationTest} meta-annotation because that cannot add the DEK property.
  */
-@SpringBootTest
-@ActiveProfiles("test")
-@ExtendWith(SecurityContextClearExtension.class)
 @TestPropertySource(properties = {
 		"app.anonymity.dek=WdQx2JytnIEFvRAkeCgIr1GwYiVqiI4BCukliA+LyvM=",
-		"app.anonymity.key-id=dek-v1",
-		// Isolated in-mem DB: this test needs a separate Spring context (extra properties), and the
-		// default named H2 (DB_CLOSE_DELAY=-1) is shared across contexts — re-running the non-idempotent
-		// demo seed there collides on police_units PKs. A distinct DB keeps this context self-contained.
-		"spring.datasource.url=jdbc:h2:mem:report_case_test_aes;MODE=PostgreSQL;DB_CLOSE_DELAY=-1"
+		"app.anonymity.key-id=dek-v1"
 })
-class AesGcmEncryptionIntegrationTest {
+class AesGcmEncryptionIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	@Autowired
 	private RegisterCitizenHandler registerHandler;

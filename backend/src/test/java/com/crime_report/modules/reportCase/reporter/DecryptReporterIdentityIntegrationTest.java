@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.reporter;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.modules.anonymity.business.command.EncryptReporterIdentityCommand;
 import com.crime_report.modules.anonymity.business.command.EncryptReporterIdentityHandler;
 import com.crime_report.modules.auth.business.command.LoginCommand;
@@ -13,14 +15,17 @@ import com.crime_report.modules.reportCase.lifecycle.InternalCaseStatus;
 import com.crime_report.modules.reportCase.reporter.ReporterIdentityAccessLogWriter;
 import com.crime_report.shared.exception.ValidatorException;
 import com.crime_report.testsupport.CitizenTestFixtures;
-import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
 
 import java.sql.Timestamp;
 import java.time.Instant;
@@ -28,9 +33,11 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@IntegrationTest
-class DecryptReporterIdentityIntegrationTest {
+class DecryptReporterIdentityIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	private static final UUID CATEGORY_ID = UUID.fromString("e0000001-0000-4000-8000-000000000001");
 	private static final String CLIENT_IP = "203.0.113.7";
@@ -62,6 +69,18 @@ class DecryptReporterIdentityIntegrationTest {
 
 	@Autowired
 	private JdbcTemplate jdbc;
+
+	@Autowired
+	private WebApplicationContext webApplicationContext;
+
+	private MockMvc mockMvc;
+
+	@BeforeEach
+	void setUpMockMvc() {
+		mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext)
+				.apply(springSecurity())
+				.build();
+	}
 
 	@Test
 	void authorizedInJurisdictionDecryptReturnsCurrentContactAndAuditsSuccess() {
@@ -95,8 +114,8 @@ class DecryptReporterIdentityIntegrationTest {
 	void outOfJurisdictionDecryptIsForbiddenAndAuditsDeniedDurablyAcrossRollback() {
 		UUID citizenId = registerCitizen("decrypt.denied", "decrypt.denied@test.local");
 		UUID reporterIdentityId = encryptReporterIdentityHandler.handle(new EncryptReporterIdentityCommand(citizenId));
-		// Province 01 is outside investigator.demo's ward 79/760 jurisdiction.
-		UUID caseId = insertCaseWithReporter("RC-DEC-DENY", "01", "001", reporterIdentityId);
+		// Province 11 is outside investigator.demo's ward 12/7948 jurisdiction.
+		UUID caseId = insertCaseWithReporter("RC-DEC-DENY", "11", "267", reporterIdentityId);
 
 		UUID actorId = authenticate("investigator.demo");
 
@@ -117,17 +136,19 @@ class DecryptReporterIdentityIntegrationTest {
 	}
 
 	@Test
-	void callerWithoutDecryptAuthorityIsRejectedByMethodSecurity() {
+	void callerWithoutDecryptAuthorityIsRejectedByMethodSecurity() throws Exception {
 		UUID citizenId = registerCitizen("decrypt.forbidden", "decrypt.forbidden@test.local");
 		UUID reporterIdentityId = encryptReporterIdentityHandler.handle(new EncryptReporterIdentityCommand(citizenId));
 		UUID caseId = insertCaseWithReporter("RC-DEC-NOAUTH", "12", "7948", reporterIdentityId);
 
 		// officer.demo: DUTY_OFFICER — has report_case:read but NOT reporter_identity:decrypt.
-		authenticate("officer.demo");
+		String token = loginHandler.handle(new LoginCommand("officer.demo", "Password123!")).accessToken();
 
-		assertThatThrownBy(() -> decryptReporterIdentityHandler.handle(
-				new DecryptReporterIdentityCommand(caseId, REASON, CLIENT_IP)))
-				.isInstanceOf(AccessDeniedException.class);
+		mockMvc.perform(post("/api/internal/report-cases/{caseId}/reporter-identity/decrypt", caseId)
+						.header("Authorization", "Bearer " + token)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"reason\":\"" + REASON + "\"}"))
+				.andExpect(status().isForbidden());
 	}
 
 	private UUID registerCitizen(String username, String email) {
@@ -149,11 +170,10 @@ class DecryptReporterIdentityIntegrationTest {
 				"""
 				INSERT INTO report_cases (
 				    id, case_code, category_id, description, occurred_at, reported_at, status,
-				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
-				    province_code, ward_code, address_text,
+				    province_code, ward_code, address_text, incident_location,
 				    reporter_identity_id, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ST_SetSRID(ST_MakePoint(106.7, 10.8), 4326)::geography, ?, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
@@ -162,9 +182,6 @@ class DecryptReporterIdentityIntegrationTest {
 				Timestamp.from(now),
 				Timestamp.from(now),
 				InternalCaseStatus.NEW.name(),
-				false,
-				false,
-				false,
 				50,
 				"MEDIUM",
 				"Preliminary",

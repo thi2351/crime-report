@@ -4,6 +4,7 @@ import com.crime_report.modules.caselocking.business.command.AcquireCaseLockResu
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.core.script.RedisScript;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -43,5 +44,21 @@ class RedisCaseLockServiceUnitTest {
 
 		assertThat(result.acquired()).isFalse();
 		assertThat(result.lockedByOfficerId()).isEqualTo(OTHER_OFFICER_ID);
+	}
+
+	@Test
+	void storedLockJsonRoundTripsOfficerAndLockedAt() {
+		RedisAtomicLockOps ops = mock(RedisAtomicLockOps.class);
+		long lockedAtEpochMs = 1_700_000_000_000L;
+		String storedRaw = "{\"officerId\":\"" + OTHER_OFFICER_ID + "\",\"lockToken\":\"stored-token\",\"lockedAtEpochMs\":"
+				+ lockedAtEpochMs + "}";
+		when(ops.get(anyString())).thenReturn(storedRaw);
+		when(ops.getExpireMs(anyString())).thenReturn(60_000L);
+
+		var status = new RedisCaseLockService(ops, 120_000L).getStatus(CASE_ID);
+
+		assertThat(status).isPresent();
+		assertThat(status.get().lockedByOfficerId()).isEqualTo(OTHER_OFFICER_ID);
+		assertThat(status.get().lockedAt()).isEqualTo(Instant.ofEpochMilli(lockedAtEpochMs));
 	}
 }

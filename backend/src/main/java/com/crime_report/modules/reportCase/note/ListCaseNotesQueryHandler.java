@@ -5,7 +5,6 @@ import com.crime_report.modules.reportCase.note.CaseNoteVersionJdbcRepository;
 import com.crime_report.modules.reportCase.note.CaseNotePolicy;
 import com.crime_report.modules.reportCase.note.CaseNoteResponseMapper;
 import com.crime_report.modules.reportCase.note.CaseNoteSummaryResponse;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
@@ -31,7 +30,6 @@ public class ListCaseNotesQueryHandler {
 	}
 
 	@Transactional(readOnly = true)
-	@PreAuthorize("hasAuthority('report_case:read')")
 	public List<CaseNoteSummaryResponse> handle(UUID caseId) {
 		var user = currentUserService.requireCurrentUser();
 		caseNotePolicy.requireReadCase(user, caseId);

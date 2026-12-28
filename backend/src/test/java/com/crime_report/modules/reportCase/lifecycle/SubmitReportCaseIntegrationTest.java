@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.lifecycle;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.testsupport.UrgencyTestFixtures;
 
 import com.crime_report.shared.exception.EvidenceErrors;
@@ -16,14 +18,13 @@ import com.crime_report.modules.reportCase.category.CrimeCategoryJpaRepository;
 import com.crime_report.modules.reportCase.lifecycle.PublicCaseStatus;
 import com.crime_report.shared.exception.ValidatorException;
 import com.crime_report.testsupport.CitizenTestFixtures;
-import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -58,10 +59,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * {@code create-drop} lifecycle of this context (driven by the {@code @MockitoBean}) from
  * contaminating the shared {@code report_case_test} database used by other test classes.
  */
-@IntegrationTest
-@TestPropertySource(properties =
-		"spring.datasource.url=jdbc:h2:mem:report_case_test_submit;MODE=PostgreSQL;DB_CLOSE_DELAY=-1")
-class SubmitReportCaseIntegrationTest {
+class SubmitReportCaseIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	/** Replaces the live MinIO-backed bean so tests never open a real HTTP connection. */
 	@MockitoBean
@@ -173,7 +171,7 @@ class SubmitReportCaseIntegrationTest {
 				"""
 				SELECT COUNT(*) FROM case_events
 				WHERE case_id = ? AND event_type = 'STATUS_CHANGED'
-				  AND payload LIKE '%"toStatus":"NEW"%'
+				  AND payload::text LIKE '%"toStatus": "NEW"%'
 				""",
 				Integer.class, result.caseId());
 		assertThat(newStatusEventCount).isGreaterThanOrEqualTo(1);
@@ -385,10 +383,6 @@ class SubmitReportCaseIntegrationTest {
 	@Test
 	void submitWithoutAuthentication_throwsAuthenticationException() {
 		int caseCountBefore = countReportCases();
-		// SecurityContextClearExtension (via @IntegrationTest) guarantees an empty context.
-		// Spring Security 6 throws AuthenticationCredentialsNotFoundException (a subtype of
-		// AuthenticationException) when no principal is present — distinct from
-		// AccessDeniedException (wrong authority on an authenticated caller).
 		assertThatThrownBy(() -> submitHandler.handle(new SubmitReportCaseCommand(
 				"SOCIAL_ORDER",
 				"Unauthenticated submit attempt",
@@ -402,7 +396,8 @@ class SubmitReportCaseIntegrationTest {
 				List.of(),
 				true,
 				"fake-lookup-key")))
-				.isInstanceOf(AuthenticationException.class);
+				.isInstanceOf(ValidatorException.class)
+				.satisfies(ex -> assertThat(((ValidatorException) ex).getHttpCode()).isEqualTo(HttpStatus.UNAUTHORIZED));
 		assertThat(countReportCases()).isEqualTo(caseCountBefore);
 	}
 

@@ -14,6 +14,8 @@ import {
   type InternalCaseStatus,
   type InternalCaseSummary,
   type PendingRoutingRequest,
+  trueUrgencyAnswers,
+  urgencyAnswerIsTrue,
 } from '@/features/internal/api/internalCaseApi';
 import { canResolveRouting } from '@/features/internal/internalCaseAccess';
 import { DutyShiftChip } from '@/features/internal/components/DutyShiftChip';
@@ -360,8 +362,8 @@ export function OfficerCasesPage() {
           .toLowerCase();
         if (!haystack.includes(officerQuery)) return false;
       }
-      if (notesFilter === 'happeningNow' && !c.isHappeningNow) return false;
-      if (notesFilter === 'weapon' && !c.hasWeapon) return false;
+      if (notesFilter === 'happeningNow' && !urgencyAnswerIsTrue(c.urgencyAnswers, 'IS_HAPPENING_NOW')) return false;
+      if (notesFilter === 'weapon' && !urgencyAnswerIsTrue(c.urgencyAnswers, 'HAS_WEAPON')) return false;
       if (notesFilter === 'mine' && c.primaryOfficerId !== currentUserId) return false;
       if (notesFilter === 'unassigned' && c.primaryOfficerId) return false;
       return true;
@@ -594,16 +596,17 @@ export function OfficerCasesPage() {
           );
           return (
             <div className="flex flex-wrap gap-1 py-0.5">
-              {c.isHappeningNow && (
-                <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium leading-snug text-destructive">
-                  {COPY.happeningNow}
+              {trueUrgencyAnswers(c.urgencyAnswers).map((answer) => (
+                <span
+                  key={answer.code}
+                  className={
+                    answer.code === 'IS_HAPPENING_NOW'
+                      ? 'rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium leading-snug text-destructive'
+                      : 'rounded bg-warning/10 px-1.5 py-0.5 text-[10px] font-medium leading-snug text-warning'
+                  }>
+                  {answer.label}
                 </span>
-              )}
-              {c.hasWeapon && (
-                <span className="rounded bg-warning/10 px-1.5 py-0.5 text-[10px] font-medium leading-snug text-warning">
-                  {COPY.hasWeapon}
-                </span>
-              )}
+              ))}
               {assignment.isMine && (
                 <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium leading-snug text-primary">
                   {COPY.badgeMine}

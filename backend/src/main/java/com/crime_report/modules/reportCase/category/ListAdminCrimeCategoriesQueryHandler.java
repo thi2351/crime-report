@@ -4,7 +4,6 @@ import com.crime_report.modules.reportCase.category.CrimeCategoryEntity;
 import com.crime_report.modules.reportCase.category.CrimeCategoryJpaRepository;
 import com.crime_report.modules.reportCase.category.AdminCategoryResponse;
 import com.crime_report.modules.urgencyscoring.service.CategoryUrgencyCriterionService;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
@@ -23,7 +22,6 @@ public class ListAdminCrimeCategoriesQueryHandler {
 	}
 
 	@Transactional(readOnly = true)
-	@PreAuthorize("hasAuthority('crime_category:manage')")
 	public List<AdminCategoryResponse> handle() {
 		return categoryRepository.findAllByDeletedAtIsNull().stream()
 				.map(this::toResponse)

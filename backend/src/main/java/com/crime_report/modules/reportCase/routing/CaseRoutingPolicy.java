@@ -7,7 +7,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Component;
 import com.crime_report.modules.auth.domain.CurrentUser;
 import com.crime_report.modules.auth.domain.Jurisdiction;
-import com.crime_report.modules.dispatch.domain.DispatchAuditReason;
+import com.crime_report.modules.auth.domain.ScopeLevel;
 import com.crime_report.modules.reportCase.routing.CaseRoutingRequestRow;
 import com.crime_report.modules.reportCase.lifecycle.InternalCaseStatus;
 import com.crime_report.modules.reportCase.unit.PoliceUnitRow;
@@ -149,24 +149,6 @@ public class CaseRoutingPolicy {
 		return routingType == RoutingType.INVESTIGATION;
 	}
 
-	public String acceptAuditReason(RoutingType routingType) {
-		if (isInvestigationHandoff(routingType)) {
-			return DispatchAuditReason.INVESTIGATION_HANDOFF_ACCEPTED.name();
-		}
-		return isEscalation(routingType)
-				? DispatchAuditReason.ESCALATE_ACCEPTED.name()
-				: DispatchAuditReason.TRANSFER_ACCEPTED.name();
-	}
-
-	public String rejectAuditReason(RoutingType routingType) {
-		if (isInvestigationHandoff(routingType)) {
-			return DispatchAuditReason.INVESTIGATION_HANDOFF_REJECTED.name();
-		}
-		return isEscalation(routingType)
-				? DispatchAuditReason.ESCALATE_REJECTED.name()
-				: DispatchAuditReason.TRANSFER_REJECTED.name();
-	}
-
 	public String wardCodeOnAccept(PoliceUnitRow toUnit, RoutingType routingType) {
 		return isEscalation(routingType) ? null : toUnit.wardCode();
 	}
@@ -197,10 +179,10 @@ public class CaseRoutingPolicy {
 	}
 
 	private static boolean matchesProvinceEscalation(Jurisdiction jurisdiction, String targetProvinceCode) {
-		if ("ALL".equalsIgnoreCase(jurisdiction.scopeLevel())) {
+		if (ScopeLevel.is(jurisdiction.scopeLevel(), ScopeLevel.ALL)) {
 			return true;
 		}
-		if ("PROVINCE".equalsIgnoreCase(jurisdiction.scopeLevel())) {
+		if (ScopeLevel.is(jurisdiction.scopeLevel(), ScopeLevel.PROVINCE)) {
 			return jurisdiction.provinceCode() != null
 					&& targetProvinceCode != null
 					&& jurisdiction.provinceCode().equals(targetProvinceCode);

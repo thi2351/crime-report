@@ -19,7 +19,6 @@ import com.crime_report.modules.reportCase.lifecycle.ReportCaseInsertService;
 import com.crime_report.modules.urgencyscoring.domain.UrgencyAnswerMaps;
 import com.crime_report.modules.urgencyscoring.service.UrgencyScoringService;
 import com.crime_report.shared.exception.Errors;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
@@ -67,7 +66,6 @@ public class SubmitReportCaseHandler {
 	}
 
 	@Transactional
-	@PreAuthorize("hasAuthority('report_case:submit_own')")
 	public SubmitReportCaseResult handle(SubmitReportCaseCommand command) {
 		var citizen = currentUserService.requireCurrentUser();
 		// Ensure the citizen has a complete contact profile so police can reach them; the

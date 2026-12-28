@@ -6,7 +6,6 @@ import com.crime_report.modules.urgencyscoring.webmodels.UrgencyScoringConfigRes
 import com.crime_report.modules.urgencyscoring.webmodels.UpdateUrgencyScoringConfigRequest;
 import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.exception.ReportCaseErrors;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -22,7 +21,6 @@ public class UpdateUrgencyScoringConfigHandler {
 	}
 
 	@Transactional
-	@PreAuthorize("hasAuthority('crime_category:manage')")
 	public UrgencyScoringConfigResponse handle(UpdateUrgencyScoringConfigRequest request) {
 		validateThresholds(request);
 		Instant now = Instant.now();

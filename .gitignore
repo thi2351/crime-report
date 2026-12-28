@@ -28,8 +28,10 @@ backend/target/
 frontend/node_modules/
 frontend/dist/
 
-# Documents (local only — not committed)
+# Documents and SpecKit specs (local only — not committed)
 docs/
+specs/
+.specify/
 ARCHITECTURE.md
 mvp-public-report-case-architecture.md
 backend.zip

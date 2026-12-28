@@ -6,7 +6,6 @@ import com.crime_report.modules.dispatch.service.DutyShiftAccessPolicy;
 import com.crime_report.modules.reportCase.unit.PoliceUnitJdbcRepository;
 import com.crime_report.shared.exception.DutyShiftErrors;
 import com.crime_report.shared.exception.Errors;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,7 +29,6 @@ public class DeleteDutyShiftHandler {
 	}
 
 	@Transactional
-	@PreAuthorize("hasAuthority('unit_shift:modify')")
 	public void handle(DeleteDutyShiftCommand command) {
 		var user = currentUserService.requireCurrentUser();
 		var shift = dutyShiftRepository.requireById(command.shiftId());

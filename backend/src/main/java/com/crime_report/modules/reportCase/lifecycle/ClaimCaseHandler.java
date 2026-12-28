@@ -3,7 +3,6 @@ package com.crime_report.modules.reportCase.lifecycle;
 import com.crime_report.shared.exception.RoutingErrors;
 import java.time.Instant;
 import java.util.UUID;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.crime_report.modules.auth.domain.CurrentUser;
@@ -47,7 +46,6 @@ public class ClaimCaseHandler {
 	}
 
 	@Transactional
-	@PreAuthorize("hasAuthority('report_case:change_status')")
 	public InternalReportCaseDetailResponse handle(ClaimCaseCommand command) {
 		CurrentUser user = currentUserService.requireCurrentUser();
 		ReportCaseRow caseRow = reportCaseRepository.requireById(command.caseId());

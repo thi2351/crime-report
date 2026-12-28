@@ -12,6 +12,7 @@ import com.crime_report.modules.reportCase.note.CreateCaseNoteRequest;
 import com.crime_report.modules.reportCase.note.UpdateCaseNoteRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -43,13 +44,13 @@ public class InternalCaseNoteController {
 		this.versionsHandler = versionsHandler;
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('report_case:read')} — {@link ListCaseNotesQueryHandler} */
+	@PreAuthorize("hasAuthority('report_case:read')")
 	@GetMapping
 	public List<CaseNoteSummaryResponse> list(@PathVariable UUID caseId) {
 		return listHandler.handle(caseId);
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('report_case:change_status')} + case staff — {@link CreateCaseNoteHandler} */
+	@PreAuthorize("hasAuthority('report_case:change_status')")
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	public CaseNoteSummaryResponse create(
@@ -58,7 +59,7 @@ public class InternalCaseNoteController {
 		return createHandler.handle(new CreateCaseNoteCommand(caseId, request.bodyHtml()));
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('report_case:change_status')} + case staff — {@link UpdateCaseNoteHandler} */
+	@PreAuthorize("hasAuthority('report_case:change_status')")
 	@PutMapping("/{noteId}")
 	public CaseNoteSummaryResponse update(
 			@PathVariable UUID caseId,
@@ -67,7 +68,7 @@ public class InternalCaseNoteController {
 		return updateHandler.handle(new UpdateCaseNoteCommand(caseId, noteId, request.bodyHtml()));
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('report_case:read')} — {@link GetCaseNoteVersionsQueryHandler} */
+	@PreAuthorize("hasAuthority('report_case:read')")
 	@GetMapping("/{noteId}/versions")
 	public List<CaseNoteVersionResponse> versions(
 			@PathVariable UUID caseId,

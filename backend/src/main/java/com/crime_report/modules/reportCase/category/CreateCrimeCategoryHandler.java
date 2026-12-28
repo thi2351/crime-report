@@ -12,7 +12,6 @@ import com.crime_report.modules.urgencyscoring.service.CategoryUrgencyCriterionS
 import com.crime_report.shared.exception.CrimeCategoryErrors;
 import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.exception.ReportCaseErrors;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
@@ -41,7 +40,6 @@ public class CreateCrimeCategoryHandler {
 	}
 
 	@Transactional
-	@PreAuthorize("hasAuthority('crime_category:manage')")
 	public AdminCategoryResponse handle(CreateCrimeCategoryCommand command) {
 		if (categoryRepository.existsByCode(command.code().toUpperCase())) {
 			throw Errors.badRequest(CrimeCategoryErrors.CRIME_CATEGORY_DUPLICATE_CODE);
@@ -64,7 +62,7 @@ public class CreateCrimeCategoryHandler {
 		entity.setCreatedAt(now);
 		entity.setUpdatedAt(now);
 
-		entity = categoryRepository.save(entity);
+		entity = categoryRepository.saveAndFlush(entity);
 		if (command.enabledCriterionCodes() != null) {
 			categoryCriterionService.replaceEnabledCodes(entity.getId(), command.enabledCriterionCodes());
 		} else {

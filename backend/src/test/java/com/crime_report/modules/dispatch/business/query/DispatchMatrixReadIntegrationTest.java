@@ -1,12 +1,13 @@
 package com.crime_report.modules.dispatch.business.query;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.modules.auth.business.command.LoginCommand;
 import com.crime_report.modules.auth.business.command.LoginHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
 import com.crime_report.modules.dispatch.business.query.GetDispatchMatrixQuery;
 import com.crime_report.modules.dispatch.business.query.GetDispatchMatrixQueryHandler;
 import com.crime_report.shared.exception.ValidatorException;
-import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
@@ -20,8 +21,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@IntegrationTest
-class DispatchMatrixReadIntegrationTest {
+class DispatchMatrixReadIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	private static final UUID UNIT_W7948 = UUID.fromString("f0000001-0000-4000-8000-000000000001");
 	private static final UUID UNIT_W2572 = UUID.fromString("f0000001-0000-4000-8000-000000000003");

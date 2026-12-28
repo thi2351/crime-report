@@ -45,7 +45,7 @@ public class IntakeRoutingPolicy {
 
 	private static boolean shouldEscalateToProvince(ReportCaseRow caseRow) {
 		return UrgencyLevel.CRITICAL.name().equals(caseRow.urgencyLevel())
-				&& UrgencyAnswerMaps.isHappeningNow(caseRow.urgencyAnswersJson(), caseRow.isHappeningNow());
+				&& UrgencyAnswerMaps.isHappeningNow(UrgencyAnswerMaps.fromJson(caseRow.urgencyAnswersJson()));
 	}
 
 	public record IntakeRouteDecision(UUID targetUnitId, DispatchAuditReason auditReason) {

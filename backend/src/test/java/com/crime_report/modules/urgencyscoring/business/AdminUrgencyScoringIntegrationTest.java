@@ -1,5 +1,7 @@
 package com.crime_report.modules.urgencyscoring.business;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.testsupport.UrgencyTestFixtures;
 
 import com.crime_report.modules.anonymity.service.StubSubjectLookupKeyDeriver;
@@ -17,7 +19,6 @@ import com.crime_report.modules.urgencyscoring.business.query.GetCitizenUrgencyC
 import com.crime_report.modules.urgencyscoring.webmodels.CreateUrgencyCriterionRequest;
 import com.crime_report.modules.urgencyscoring.webmodels.UpdateUrgencyCriterionRequest;
 import com.crime_report.testsupport.CitizenTestFixtures;
-import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -32,10 +33,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@IntegrationTest
-@TestPropertySource(properties =
-		"spring.datasource.url=jdbc:h2:mem:report_case_test_urgency_admin;MODE=PostgreSQL;DB_CLOSE_DELAY=-1")
-class AdminUrgencyScoringIntegrationTest {
+class AdminUrgencyScoringIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	@MockitoBean
 	EvidenceStorageService storageService;
@@ -72,12 +70,8 @@ class AdminUrgencyScoringIntegrationTest {
 
 	@BeforeEach
 	void resetCases() {
-		jdbc.update("""
-				DELETE FROM citizen_case_links WHERE case_id IN (
-				    SELECT id FROM report_cases WHERE description LIKE 'Urgency scoring admin test%'
-				)
-				""");
-		jdbc.update("DELETE FROM report_cases WHERE description LIKE 'Urgency scoring admin test%'");
+		com.crime_report.testsupport.TestCaseCleanup.deleteCasesWhere(
+				jdbc, "description LIKE 'Urgency scoring admin test%'");
 	}
 
 	@Test

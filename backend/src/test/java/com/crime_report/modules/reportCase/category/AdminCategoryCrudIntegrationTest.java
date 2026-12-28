@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.category;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.modules.reportCase.lifecycle.SubmitReportCaseCommand;
 import com.crime_report.modules.reportCase.lifecycle.SubmitReportCaseHandler;
 import com.crime_report.testsupport.UrgencyTestFixtures;
@@ -15,7 +17,6 @@ import com.crime_report.modules.reportCase.category.AdminCategoryResponse;
 import com.crime_report.modules.urgencyscoring.business.query.GetCitizenUrgencyCriteriaQueryHandler;
 import com.crime_report.modules.urgencyscoring.webmodels.CitizenUrgencyCriterionResponse;
 import com.crime_report.shared.exception.ValidatorException;
-import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -36,8 +37,7 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@IntegrationTest
-class AdminCategoryCrudIntegrationTest {
+class AdminCategoryCrudIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	@Autowired
 	private LoginHandler loginHandler;
@@ -176,7 +176,9 @@ class AdminCategoryCrudIntegrationTest {
 				"INSERT INTO crime_categories (id, code, name, description, default_urgency_level, default_department_type, is_active, deleted_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
 				UUID.fromString("e0000001-0000-4000-8000-000000000099"),
 				"DEACTIVATED_TEST", "Deactivated", null, "LOW", "POLICE", false,
-				Instant.now(), Instant.now(), Instant.now());
+				java.sql.Timestamp.from(Instant.now()),
+				java.sql.Timestamp.from(Instant.now()),
+				java.sql.Timestamp.from(Instant.now()));
 
 		var citizenLogin = loginHandler.handle(new LoginCommand("citizen.demo", "Password123!"));
 		TestSecurityContext.setJwt(jwtDecoder.decode(citizenLogin.accessToken()), jwtAuthenticationConverter);

@@ -31,6 +31,8 @@ V1 to V6 replace an older chain of 18 development migrations. There is no V7, V8
 | V28 | `V28__ward_province_referential_integrity.sql` | Foreign keys for province and ward codes, stored as integers |
 | V29 | `V29__ward_province_string_fk.sql` | Changes these codes back to text and keeps the foreign keys |
 | V30 | `V30__drop_unit_notifications.sql` | Drops `unit_notifications` |
+| V31 | `V31__drop_duplicate_urgency_and_unused_schema.sql` | Drops duplicate urgency columns and unused schema |
+| V32 | `V32__demo_commander_scopes.sql` | Seeds ward, province, and national demo commanders |
 
 V11 and V16 also contain demo units, so V4 and V5 are not the only files with demo data.
 
@@ -42,7 +44,7 @@ docker compose down -v
 docker compose up --build
 ```
 
-`down -v` deletes all local data. Flyway then runs V1 to V30 when the backend starts.
+`down -v` deletes all local data. Flyway then runs V1 to V32 when the backend starts.
 
 ## Existing database (old V1–V18 chain)
 
@@ -50,9 +52,4 @@ Drop and recreate it, or baseline at V4 after manual verification. Do not replay
 
 ## Tests
 
-Most integration tests use H2, with tables created by Hibernate. `TestMigrationSeedRunner` then loads:
-
-- from this folder: V2, V19 and V21
-- from `backend/src/test/resources/db`: `V22__urgency_scoring_test_h2.sql`, `V23__dynamic_urgency_scoring_test_h2.sql` and `test_demo_seed_h2.sql`
-
-Tests that extend `AbstractPostgresIntegrationTest` run the real migrations in a PostGIS container. They are skipped when Docker is not available.
+Integration tests that extend `AbstractPostgresIntegrationTest` run the real migrations in a PostGIS container. Redis lock tests still boot the `test` profile against H2.

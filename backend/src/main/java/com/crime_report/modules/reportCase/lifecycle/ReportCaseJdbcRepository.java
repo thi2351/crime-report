@@ -16,11 +16,9 @@ import com.crime_report.modules.urgencyscoring.domain.UrgencyAnswerMaps;
 import com.crime_report.modules.urgencyscoring.domain.UrgencyLevel;
 import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.pagination.SortDirection;
-import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
-import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -70,17 +68,11 @@ public class ReportCaseJdbcRepository {
 	}
 
 	public void insert(NewReportCase row) {
-		if (usesH2()) {
-			insertForH2(row);
-			return;
-		}
-		var legacy = UrgencyAnswerMaps.legacyMirrorBooleansFromJson(row.urgencyAnswersJson());
 		jdbc.update(
 				"""
 				INSERT INTO report_cases (
 				    id, case_code, category_id, description,
 				    occurred_at, reported_at, status,
-				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
 				    urgency_answers,
 				    province_code, ward_code, address_text,
@@ -88,7 +80,6 @@ public class ReportCaseJdbcRepository {
 				    created_at, updated_at
 				) VALUES (
 				    ?, ?, ?, ?,
-				    ?, ?, ?,
 				    ?, ?, ?,
 				    ?, ?, ?,
 				    ?::jsonb,
@@ -104,9 +95,6 @@ public class ReportCaseJdbcRepository {
 				row.occurredAt() == null ? null : Timestamp.from(row.occurredAt()),
 				Timestamp.from(row.reportedAt()),
 				row.status(),
-				legacy.hasWeapon(),
-				legacy.isHappeningNow(),
-				legacy.hasInjuredPeople(),
 				row.urgencyScore(),
 				row.urgencyLevel(),
 				row.urgencyStatus(),
@@ -127,16 +115,11 @@ public class ReportCaseJdbcRepository {
 	 * Uses {@code ON CONFLICT (case_code) DO NOTHING} so a duplicate does not abort the transaction.
 	 */
 	public Optional<String> insertIfCaseCodeNotExists(NewReportCase row) {
-		if (usesH2()) {
-			return insertIfCaseCodeNotExistsForH2(row);
-		}
-		var legacy = UrgencyAnswerMaps.legacyMirrorBooleansFromJson(row.urgencyAnswersJson());
 		var codes = jdbc.query(
 				"""
 				INSERT INTO report_cases (
 				    id, case_code, category_id, description,
 				    occurred_at, reported_at, status,
-				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
 				    urgency_answers,
 				    province_code, ward_code, address_text,
@@ -144,7 +127,6 @@ public class ReportCaseJdbcRepository {
 				    created_at, updated_at
 				) VALUES (
 				    ?, ?, ?, ?,
-				    ?, ?, ?,
 				    ?, ?, ?,
 				    ?, ?, ?,
 				    ?::jsonb,
@@ -163,9 +145,6 @@ public class ReportCaseJdbcRepository {
 				row.occurredAt() == null ? null : Timestamp.from(row.occurredAt()),
 				Timestamp.from(row.reportedAt()),
 				row.status(),
-				legacy.hasWeapon(),
-				legacy.isHappeningNow(),
-				legacy.hasInjuredPeople(),
 				row.urgencyScore(),
 				row.urgencyLevel(),
 				row.urgencyStatus(),
@@ -182,96 +161,11 @@ public class ReportCaseJdbcRepository {
 		return codes.stream().findFirst();
 	}
 
-	private Optional<String> insertIfCaseCodeNotExistsForH2(NewReportCase row) {
-		try {
-			insertForH2(row);
-			return Optional.of(row.caseCode());
-		}
-		catch (DuplicateKeyException ex) {
-			if (isCaseCodeConflict(ex)) {
-				return Optional.empty();
-			}
-			throw ex;
-		}
-	}
-
-	private boolean isCaseCodeConflict(DuplicateKeyException ex) {
-		Throwable cause = ex;
-		while (cause != null) {
-			if (cause instanceof SQLException sqlEx && "23505".equals(sqlEx.getSQLState())) {
-				return true;
-			}
-			String message = cause.getMessage();
-			if (message != null && message.toLowerCase().contains("case_code")) {
-				return true;
-			}
-			cause = cause.getCause();
-		}
-		return false;
-	}
-
-	private void insertForH2(NewReportCase row) {
-		var legacy = UrgencyAnswerMaps.legacyMirrorBooleansFromJson(row.urgencyAnswersJson());
-		jdbc.update(
-				"""
-				INSERT INTO report_cases (
-				    id, case_code, category_id, description,
-				    occurred_at, reported_at, status,
-				    has_weapon, is_happening_now, has_injured_people,
-				    urgency_score, urgency_level, urgency_status,
-				    urgency_answers,
-				    province_code, ward_code, address_text,
-				    reporter_identity_id, version,
-				    created_at, updated_at
-				) VALUES (
-				    ?, ?, ?, ?,
-				    ?, ?, ?,
-				    ?, ?, ?,
-				    ?, ?, ?,
-				    ?,
-				    ?, ?, ?,
-				    ?, ?,
-				    ?, ?
-				)
-				""",
-				row.id(),
-				row.caseCode(),
-				row.categoryId(),
-				row.description(),
-				row.occurredAt() == null ? null : Timestamp.from(row.occurredAt()),
-				Timestamp.from(row.reportedAt()),
-				row.status(),
-				legacy.hasWeapon(),
-				legacy.isHappeningNow(),
-				legacy.hasInjuredPeople(),
-				row.urgencyScore(),
-				row.urgencyLevel(),
-				row.urgencyStatus(),
-				row.urgencyAnswersJson(),
-				row.provinceCode(),
-				row.wardCode(),
-				row.addressText(),
-				row.reporterIdentityId(),
-				row.version(),
-				Timestamp.from(row.createdAt()),
-				Timestamp.from(row.updatedAt()));
-	}
-
-	private boolean usesH2() {
-		try (var connection = Objects.requireNonNull(jdbc.getDataSource()).getConnection()) {
-			return connection.getMetaData().getURL().contains(":h2:");
-		}
-		catch (SQLException ex) {
-			throw new IllegalStateException("Failed to detect database type", ex);
-		}
-	}
-
 	public Optional<ReportCaseRow> findById(UUID id) {
 		var rows = jdbc.query(
 				"""
 				SELECT rc.id, rc.case_code, rc.category_id, rc.description,
 				       rc.occurred_at, rc.reported_at, rc.status,
-				       rc.has_weapon, rc.is_happening_now, rc.has_injured_people,
 				       rc.urgency_score, rc.urgency_level, rc.urgency_status, rc.urgency_answers,
 				       rc.province_code, rc.ward_code, rc.address_text,
 				       rc.handling_unit_id, pca.user_id AS primary_officer_id, rc.receiving_unit_id, rc.version, rc.created_at
@@ -296,7 +190,6 @@ public class ReportCaseJdbcRepository {
 				"""
 				SELECT rc.id, rc.case_code, rc.category_id, rc.description,
 				       rc.occurred_at, rc.reported_at, rc.status,
-				       rc.has_weapon, rc.is_happening_now, rc.has_injured_people,
 				       rc.urgency_score, rc.urgency_level, rc.urgency_status, rc.urgency_answers,
 				       rc.province_code, rc.ward_code, rc.address_text,
 				       rc.handling_unit_id, pca.user_id AS primary_officer_id, rc.receiving_unit_id, rc.version, rc.created_at
@@ -408,7 +301,7 @@ public class ReportCaseJdbcRepository {
 		int updated = jdbc.update(
 				"""
 				UPDATE report_cases
-				SET status = ?, handling_unit_id = ?, auto_assigned = FALSE,
+				SET status = ?, handling_unit_id = ?,
 				    version = version + 1, updated_at = ?
 				WHERE id = ? AND status = ? AND deleted_at IS NULL
 				""",
@@ -433,7 +326,6 @@ public class ReportCaseJdbcRepository {
 				SET handling_unit_id = ?,
 				    receiving_unit_id = COALESCE(receiving_unit_id, ?),
 				    status = ?,
-				    auto_assigned = FALSE,
 				    version = version + 1,
 				    updated_at = ?
 				WHERE id = ? AND deleted_at IS NULL
@@ -467,7 +359,6 @@ public class ReportCaseJdbcRepository {
 				UPDATE report_cases
 				SET handling_unit_id = ?,
 				    ward_code = ?,
-				    auto_assigned = FALSE,
 				    status = ?,
 				    version = version + 1,
 				    updated_at = ?
@@ -496,7 +387,6 @@ public class ReportCaseJdbcRepository {
 					"""
 					UPDATE report_cases
 					SET status = ?,
-					    auto_assigned = FALSE,
 					    version = version + 1,
 					    updated_at = ?
 					WHERE id = ?
@@ -515,8 +405,7 @@ public class ReportCaseJdbcRepository {
 		return jdbc.update(
 				"""
 				UPDATE report_cases
-				SET auto_assigned = FALSE,
-				    version = version + 1,
+				SET version = version + 1,
 				    updated_at = ?
 				WHERE id = ?
 				  AND status = ?
@@ -535,8 +424,7 @@ public class ReportCaseJdbcRepository {
 		return jdbc.update(
 				"""
 				UPDATE report_cases
-				SET auto_assigned = FALSE,
-				    version = version + 1,
+				SET version = version + 1,
 				    updated_at = ?
 				WHERE id = ? AND version = ? AND deleted_at IS NULL
 				""",
@@ -740,7 +628,6 @@ public class ReportCaseJdbcRepository {
 		return """
 				SELECT rc.id, rc.case_code, rc.category_id, rc.description,
 				       rc.occurred_at, rc.reported_at, rc.status,
-				       rc.has_weapon, rc.is_happening_now, rc.has_injured_people,
 				       rc.urgency_score, rc.urgency_level, rc.urgency_status, rc.urgency_answers,
 				       rc.province_code, rc.ward_code, rc.address_text,
 				       rc.handling_unit_id, pca.user_id AS primary_officer_id, rc.receiving_unit_id, rc.version, rc.created_at,
@@ -752,7 +639,6 @@ public class ReportCaseJdbcRepository {
 		return """
 				SELECT rc.id, rc.case_code, rc.category_id, rc.description,
 				       rc.occurred_at, rc.reported_at, rc.status,
-				       rc.has_weapon, rc.is_happening_now, rc.has_injured_people,
 				       rc.urgency_score, rc.urgency_level, rc.urgency_status, rc.urgency_answers,
 				       rc.province_code, rc.ward_code, rc.address_text,
 				       rc.handling_unit_id, pca.user_id AS primary_officer_id, rc.receiving_unit_id, rc.version, rc.created_at,
@@ -790,6 +676,8 @@ public class ReportCaseJdbcRepository {
 	}
 
 	private static ReportCaseRow mapReportCaseRow(java.sql.ResultSet rs) throws java.sql.SQLException {
+		String urgencyAnswers = rs.getString("urgency_answers");
+		var answers = UrgencyAnswerMaps.fromJson(urgencyAnswers);
 		return new ReportCaseRow(
 				rs.getObject("id", UUID.class),
 				rs.getString("case_code"),
@@ -798,13 +686,13 @@ public class ReportCaseJdbcRepository {
 				toInstant(rs.getTimestamp("occurred_at")),
 				toInstant(rs.getTimestamp("reported_at")),
 				rs.getString("status"),
-				rs.getBoolean("has_weapon"),
-				rs.getBoolean("is_happening_now"),
-				rs.getBoolean("has_injured_people"),
+				UrgencyAnswerMaps.hasWeapon(answers),
+				UrgencyAnswerMaps.isHappeningNow(answers),
+				UrgencyAnswerMaps.hasInjuredPeople(answers),
 				(Integer) rs.getObject("urgency_score"),
 				rs.getString("urgency_level"),
 				rs.getString("urgency_status"),
-				rs.getString("urgency_answers"),
+				urgencyAnswers,
 				rs.getString("province_code"),
 				rs.getString("ward_code"),
 				rs.getString("address_text"),

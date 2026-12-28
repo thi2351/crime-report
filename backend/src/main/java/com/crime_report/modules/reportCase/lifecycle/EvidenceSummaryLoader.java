@@ -58,7 +58,7 @@ public class EvidenceSummaryLoader {
 			switch (status) {
 				case PendingUpload -> pendingUpload += value;
 				case Uploaded -> uploaded += value;
-				case Expired, Deleted -> expired += value;
+				case Expired -> expired += value;
 			}
 		}
 

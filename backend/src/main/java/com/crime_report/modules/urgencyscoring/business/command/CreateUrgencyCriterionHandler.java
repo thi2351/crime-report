@@ -8,7 +8,6 @@ import com.crime_report.modules.urgencyscoring.webmodels.UrgencyCriterionMapper;
 import com.crime_report.modules.urgencyscoring.webmodels.UrgencyCriterionResponse;
 import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.exception.ReportCaseErrors;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -28,7 +27,6 @@ public class CreateUrgencyCriterionHandler {
 	}
 
 	@Transactional
-	@PreAuthorize("hasAuthority('crime_category:manage')")
 	public UrgencyCriterionResponse handle(CreateUrgencyCriterionRequest request) {
 		String code = request.code().trim().toUpperCase();
 		if (criterionRepository.existsByCode(code)) {

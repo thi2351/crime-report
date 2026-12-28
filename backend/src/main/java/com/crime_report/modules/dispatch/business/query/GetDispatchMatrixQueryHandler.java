@@ -6,7 +6,6 @@ import com.crime_report.modules.dispatch.service.DutyShiftAccessPolicy;
 import com.crime_report.modules.dispatch.webmodels.DispatchMatrixOfficerResponse;
 import com.crime_report.modules.dispatch.webmodels.DispatchMatrixResponse;
 import com.crime_report.modules.reportCase.unit.PoliceUnitJdbcRepository;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,7 +32,6 @@ public class GetDispatchMatrixQueryHandler {
 	}
 
 	@Transactional(readOnly = true)
-	@PreAuthorize("hasAuthority('unit_shift:read')")
 	public DispatchMatrixResponse handle(GetDispatchMatrixQuery query) {
 		var user = currentUserService.requireCurrentUser();
 		var unit = policeUnitRepository.requireById(query.unitId());

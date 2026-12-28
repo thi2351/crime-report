@@ -6,7 +6,6 @@ import com.crime_report.modules.reportCase.category.CrimeCategoryEntity;
 import com.crime_report.modules.reportCase.category.CrimeCategoryJpaRepository;
 import com.crime_report.modules.reportCase.category.CategoryChangeAuditWriter;
 import com.crime_report.shared.exception.Errors;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
@@ -27,7 +26,6 @@ public class DeactivateCrimeCategoryHandler {
 	}
 
 	@Transactional
-	@PreAuthorize("hasAuthority('crime_category:manage')")
 	public void handle(DeactivateCrimeCategoryCommand command) {
 		var entity = categoryRepository.findById(command.categoryId())
 				.filter(c -> c.getDeletedAt() == null)

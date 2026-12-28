@@ -9,7 +9,6 @@ import com.crime_report.modules.reportCase.activity.CaseActivityRecorder;
 import com.crime_report.modules.reportCase.closure.ClosureCasePolicy;
 import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.exception.ReportCaseErrors;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
@@ -40,7 +39,6 @@ public class ReopenCaseHandler {
 	}
 
 	@Transactional
-	@PreAuthorize("hasAuthority('report_case:change_status')")
 	public void handle(ReopenCaseCommand command) {
 		var user = currentUserService.requireCurrentUser();
 		var caseRow = closureCasePolicy.requireClosedCaseForReopen(user, command.caseId());

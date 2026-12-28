@@ -1,18 +1,18 @@
 package com.crime_report.modules.dispatch.business.command;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.modules.auth.business.command.LoginCommand;
 import com.crime_report.modules.auth.business.command.LoginHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
 import com.crime_report.shared.exception.DutyShiftErrors;
 import com.crime_report.shared.exception.ValidatorException;
-import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.authorization.AuthorizationDeniedException;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 
 import java.sql.Timestamp;
@@ -22,8 +22,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@IntegrationTest
-class DutyShiftSchedulingIntegrationTest {
+class DutyShiftSchedulingIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	private static final UUID UNIT_W7948 = UUID.fromString("f0000001-0000-4000-8000-000000000001");
 	private static final UUID UNIT_W2572 = UUID.fromString("f0000001-0000-4000-8000-000000000003");
@@ -122,7 +121,8 @@ class DutyShiftSchedulingIntegrationTest {
 				"INVESTIGATOR",
 				SHIFT_START,
 				SHIFT_END)))
-				.isInstanceOf(AuthorizationDeniedException.class);
+				.isInstanceOf(ValidatorException.class)
+				.satisfies(ex -> assertThat(((ValidatorException) ex).getHttpCode()).isEqualTo(HttpStatus.FORBIDDEN));
 	}
 
 	@Test
@@ -227,11 +227,10 @@ class DutyShiftSchedulingIntegrationTest {
 				"""
 				INSERT INTO report_cases (
 				    id, case_code, category_id, description, occurred_at, reported_at, status,
-				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
-				    province_code, ward_code, address_text,
+				    province_code, ward_code, address_text, incident_location,
 				    version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ST_SetSRID(ST_MakePoint(106.7, 10.8), 4326)::geography, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
@@ -240,9 +239,6 @@ class DutyShiftSchedulingIntegrationTest {
 				Timestamp.from(reportedAt),
 				Timestamp.from(reportedAt),
 				"NEW",
-				false,
-				false,
-				false,
 				50,
 				"MEDIUM",
 				"Preliminary",

@@ -6,7 +6,6 @@ import com.crime_report.modules.reportCase.lifecycle.ReportCaseResponseMapper;
 import com.crime_report.modules.reportCase.lifecycle.InternalReportCaseSummaryResponse;
 import com.crime_report.shared.pagination.PageResponse;
 import com.crime_report.shared.pagination.Pagination;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,7 +26,6 @@ public class GetInternalReportCasesQueryHandler {
 	}
 
 	@Transactional(readOnly = true)
-	@PreAuthorize("hasAuthority('report_case:read')")
 	public PageResponse<InternalReportCaseSummaryResponse> handle(GetInternalReportCasesQuery query) {
 		var user = currentUserService.requireCurrentUser();
 

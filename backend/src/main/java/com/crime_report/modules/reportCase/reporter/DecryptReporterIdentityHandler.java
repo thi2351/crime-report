@@ -2,7 +2,6 @@ package com.crime_report.modules.reportCase.reporter;
 
 import com.crime_report.shared.exception.ReportCaseErrors;
 import java.util.UUID;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import com.crime_report.modules.anonymity.docentities.repository.ReporterIdentityJpaRepository;
 import com.crime_report.modules.anonymity.service.ReporterIdentityEncryptor;
@@ -21,8 +20,8 @@ import com.crime_report.shared.exception.ValidatorException;
  * contact. Every attempt — success or jurisdiction denial — writes a {@code reporter_identity_access_log}
  * row via {@link ReporterIdentityAccessLogWriter} (REQUIRES_NEW, so DENIED rows survive the rethrow).
  *
- * <p>The coarse {@code reporter_identity:decrypt} authority is enforced by {@link PreAuthorize}; a
- * caller lacking it is rejected by method security before this body runs (not table-audited in MVP).
+ * <p>The coarse {@code reporter_identity:decrypt} authority is enforced at the HTTP boundary; a
+ * caller lacking it is rejected before this body runs (not table-audited in MVP).
  */
 @Service
 public class DecryptReporterIdentityHandler {
@@ -52,7 +51,6 @@ public class DecryptReporterIdentityHandler {
 		this.accessLogWriter = accessLogWriter;
 	}
 
-	@PreAuthorize("hasAuthority('reporter_identity:decrypt')")
 	public CitizenContactProfile handle(DecryptReporterIdentityCommand command) {
 		var actor = currentUserService.requireCurrentUser();
 		var caseRow = reportCaseRepository.requireDetailById(command.caseId()).reportCase();

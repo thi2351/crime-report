@@ -1,10 +1,11 @@
 package com.crime_report.modules.auth.integration;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.modules.auth.business.command.LoginCommand;
 import com.crime_report.modules.auth.business.command.LoginHandler;
 import com.crime_report.modules.auth.business.command.RefreshTokenHandler;
 import com.crime_report.modules.auth.service.JwtTokenService;
-import com.crime_report.testsupport.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -14,8 +15,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@IntegrationTest
-class InternalJwtClaimsIntegrationTest {
+class InternalJwtClaimsIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	private static final UUID COMMANDER_ROLE_ID = UUID.fromString("a0000001-0000-4000-8000-000000000005");
 	private static final String PASSWORD_HASH =
@@ -73,13 +73,13 @@ class InternalJwtClaimsIntegrationTest {
 				"PROVINCE",
 				"12",
 				null,
-				UUID.fromString("d0000001-0000-4000-8000-000000000010"));
+				UUID.fromString("f0000001-0000-4000-8000-000000000002"));
 
 		var login = loginHandler.handle(new LoginCommand("commander.province.test", "Password123!"));
 
 		assertThat(login.user().scopeLevel()).isEqualTo("PROVINCE");
 		assertThat(login.user().jurisdictionIds())
-				.containsExactly("d0000001-0000-4000-8000-000000000010");
+				.containsExactly("f0000001-0000-4000-8000-000000000002");
 	}
 
 	@Test

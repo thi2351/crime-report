@@ -1,5 +1,7 @@
 package com.crime_report.modules.evidence.business.command;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.modules.evidence.service.StoredObjectContent;
 import com.crime_report.testsupport.UrgencyTestFixtures;
 
@@ -21,7 +23,6 @@ import com.crime_report.modules.reportCase.lifecycle.InternalCaseStatus;
 import com.crime_report.shared.exception.ValidatorException;
 import com.crime_report.testsupport.CaseStaffTestFixtures;
 import com.crime_report.testsupport.CitizenTestFixtures;
-import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -56,13 +57,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@IntegrationTest
 @TestPropertySource(properties = {
-		"spring.datasource.url=jdbc:h2:mem:report_case_test_confirm_internal_evidence;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
 		"app.evidence.storage.mode=local",
 		"app.evidence.storage.local.public-base-url=http://localhost:8080"
 })
-class ConfirmInternalEvidenceUploadIntegrationTest {
+class ConfirmInternalEvidenceUploadIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	private static final UUID OFFICER_DEMO_ID = UUID.fromString("b0000001-0000-4000-8000-000000000002");
 	private static final UUID CATEGORY_ID = UUID.fromString("e0000001-0000-4000-8000-000000000001");
@@ -287,11 +286,10 @@ class ConfirmInternalEvidenceUploadIntegrationTest {
 		jdbc.update(
 				"""
 				UPDATE report_cases
-				SET status = ?, primary_officer_id = ?, handling_unit_id = ?
+				SET status = ?, handling_unit_id = ?
 				WHERE id = ?
 				""",
 				InternalCaseStatus.VERIFYING.name(),
-				officerId,
 				WARD_UNIT_ID,
 				caseId);
 		CaseStaffTestFixtures.seedPrimaryStaff(jdbc, caseId, officerId);
@@ -336,11 +334,10 @@ class ConfirmInternalEvidenceUploadIntegrationTest {
 				"""
 				INSERT INTO report_cases (
 				    id, case_code, category_id, description, occurred_at, reported_at, status,
-				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
-				    province_code, ward_code, address_text,
+				    province_code, ward_code, address_text, incident_location,
 				    handling_unit_id, receiving_unit_id, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ST_SetSRID(ST_MakePoint(106.7, 10.8), 4326)::geography, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
@@ -349,9 +346,6 @@ class ConfirmInternalEvidenceUploadIntegrationTest {
 				Timestamp.from(now),
 				Timestamp.from(now),
 				status.name(),
-				false,
-				false,
-				false,
 				50,
 				"MEDIUM",
 				"Preliminary",

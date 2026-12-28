@@ -10,7 +10,7 @@
 
 The backend uses the `local` profile when started from Docker or `run-local.ps1`, `test` under Maven, and `prod` in the production image. There is no separate worker process.
 
-To add a migration, create `backend/src/main/resources/db/migration/V{n}__description.sql`. The next free number is V31. Flyway applies it when the backend starts. Do not edit a migration that has already been applied; add a new one.
+To add a migration, create `backend/src/main/resources/db/migration/V{n}__description.sql`. The next free number is V33. Flyway applies it when the backend starts. Do not edit a migration that has already been applied; add a new one.
 
 | Task | Command |
 |---|---|

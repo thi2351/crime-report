@@ -9,25 +9,15 @@ import com.crime_report.modules.reportCase.activity.CaseEventSource;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
-import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 
 @Repository
 public class CaseEventJdbcRepository {
 
 	private static final String INSERT = """
-			INSERT INTO case_events (
-			    id, case_id, event_type, actor_kind, actor_user_id, actor_unit_id, actor_role,
-			    actor_label, source, severity, summary, payload, previous_state, new_state,
-			    visibility, is_visible_to_case_team, created_at
-			) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-			""";
-
-	private static final String INSERT_POSTGRES = """
 			INSERT INTO case_events (
 			    id, case_id, event_type, actor_kind, actor_user_id, actor_unit_id, actor_role,
 			    actor_label, source, severity, summary, payload, previous_state, new_state,
@@ -78,10 +68,9 @@ public class CaseEventJdbcRepository {
 			CaseActivityVisibility visibility,
 			boolean visibleToCaseTeam,
 			Instant createdAt) {
-		var sql = usesH2() ? INSERT : INSERT_POSTGRES;
 		var payload = payloadJson != null ? payloadJson : "{}";
 		jdbc.update(
-				sql,
+				INSERT,
 				id,
 				caseId,
 				eventType.name(),
@@ -141,12 +130,4 @@ public class CaseEventJdbcRepository {
 		return timestamp == null ? null : timestamp.toInstant();
 	}
 
-	private boolean usesH2() {
-		try (var connection = Objects.requireNonNull(jdbc.getDataSource()).getConnection()) {
-			return connection.getMetaData().getURL().contains(":h2:");
-		}
-		catch (SQLException ex) {
-			throw new IllegalStateException("Failed to detect database type", ex);
-		}
-	}
 }

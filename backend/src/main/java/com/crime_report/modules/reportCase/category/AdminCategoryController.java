@@ -12,6 +12,7 @@ import com.crime_report.modules.reportCase.category.CreateCategoryRequest;
 import com.crime_report.modules.reportCase.category.UpdateCategoryRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -26,7 +27,7 @@ import java.util.UUID;
 
 /**
  * HTTP gate: {@code SecurityConfig} allows {@code ADMIN} role on {@code /api/internal/**}.
- * Fine-grained {@code @PreAuthorize} is enforced on handlers; documented per endpoint below.
+ * Fine-grained {@code @PreAuthorize} is enforced on each endpoint.
  */
 @RestController
 @RequestMapping("/api/internal/admin/categories")
@@ -47,13 +48,13 @@ public class AdminCategoryController {
 		this.deactivateHandler = deactivateHandler;
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('crime_category:manage')} — {@link ListAdminCrimeCategoriesQueryHandler} */
+	@PreAuthorize("hasAuthority('crime_category:manage')")
 	@GetMapping
 	public List<AdminCategoryResponse> list() {
 		return listHandler.handle();
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('crime_category:manage')} — {@link CreateCrimeCategoryHandler} */
+	@PreAuthorize("hasAuthority('crime_category:manage')")
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	public AdminCategoryResponse create(@Valid @RequestBody CreateCategoryRequest request) {
@@ -68,7 +69,7 @@ public class AdminCategoryController {
 				request.enabledCriterionCodes()));
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('crime_category:manage')} — {@link UpdateCrimeCategoryHandler} */
+	@PreAuthorize("hasAuthority('crime_category:manage')")
 	@PatchMapping("/{categoryId}")
 	public AdminCategoryResponse update(@PathVariable UUID categoryId,
 			@Valid @RequestBody UpdateCategoryRequest request) {
@@ -83,7 +84,7 @@ public class AdminCategoryController {
 				request.enabledCriterionCodes()));
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('crime_category:manage')} — {@link DeactivateCrimeCategoryHandler} */
+	@PreAuthorize("hasAuthority('crime_category:manage')")
 	@DeleteMapping("/{categoryId}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void deactivate(@PathVariable UUID categoryId) {

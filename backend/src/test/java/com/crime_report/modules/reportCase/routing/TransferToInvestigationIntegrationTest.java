@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.routing;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.modules.reportCase.lifecycle.ChangeCaseStatusCommand;
 import com.crime_report.modules.reportCase.lifecycle.ChangeCaseStatusHandler;
 import com.crime_report.modules.reportCase.lifecycle.ClaimCaseCommand;
@@ -12,7 +14,6 @@ import com.crime_report.modules.reportCase.routing.InvestigationTargetScope;
 import com.crime_report.modules.reportCase.lifecycle.InternalCaseStatus;
 import com.crime_report.shared.exception.ValidatorException;
 import com.crime_report.testsupport.CaseStaffTestFixtures;
-import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,10 +31,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@IntegrationTest
-@TestPropertySource(properties =
-		"spring.datasource.url=jdbc:h2:mem:transfer_investigation_test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1")
-class TransferToInvestigationIntegrationTest {
+class TransferToInvestigationIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	private static final UUID CATEGORY_SOCIAL_ORDER = UUID.fromString("e0000001-0000-4000-8000-000000000001");
 	private static final UUID CATEGORY_CYBER = UUID.fromString("e0000001-0000-4000-8000-000000000004");
@@ -78,19 +76,7 @@ class TransferToInvestigationIntegrationTest {
 
 	@BeforeEach
 	void cleanRoutingData() {
-		jdbc.update("""
-				DELETE FROM case_events WHERE case_id IN (
-				    SELECT id FROM report_cases WHERE case_code LIKE 'RC-XFER-%'
-				)
-				""");
-		jdbc.update("DELETE FROM case_routing_requests");
-		jdbc.update("DELETE FROM case_dispatch_audits");
-		jdbc.update("""
-				DELETE FROM case_assignments WHERE case_id IN (
-				    SELECT id FROM report_cases WHERE case_code LIKE 'RC-XFER-%'
-				)
-				""");
-		jdbc.update("DELETE FROM report_cases WHERE case_code LIKE 'RC-XFER-%'");
+		com.crime_report.testsupport.TestCaseCleanup.deleteCasesWhere(jdbc, "case_code LIKE 'RC-XFER-%'");
 	}
 
 	@AfterEach
@@ -98,9 +84,10 @@ class TransferToInvestigationIntegrationTest {
 		jdbc.update(
 				"""
 				UPDATE duty_shifts
-				SET ends_at = ?
+				SET starts_at = ?, ends_at = ?
 				WHERE unit_id IN (?, ?, ?) AND role_on_duty = 'INVESTIGATOR'
 				""",
+				Timestamp.from(Instant.parse("2026-01-01T00:00:00Z")),
 				Timestamp.from(ACTIVE_SHIFT_END),
 				UNIT_PA05,
 				UNIT_INV_W7948,
@@ -201,7 +188,8 @@ class TransferToInvestigationIntegrationTest {
 		authenticate("officer.demo");
 
 		jdbc.update(
-				"UPDATE duty_shifts SET ends_at = ? WHERE unit_id = ?",
+				"UPDATE duty_shifts SET starts_at = ?, ends_at = ? WHERE unit_id = ?",
+				Timestamp.from(Instant.parse("2019-12-01T00:00:00Z")),
 				Timestamp.from(Instant.parse("2020-01-01T00:00:00Z")),
 				UNIT_PA05);
 
@@ -274,11 +262,10 @@ class TransferToInvestigationIntegrationTest {
 				"""
 				INSERT INTO report_cases (
 				    id, case_code, category_id, description, occurred_at, reported_at, status,
-				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
-				    province_code, ward_code, address_text,
+				    province_code, ward_code, address_text, incident_location,
 				    handling_unit_id, receiving_unit_id, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ST_SetSRID(ST_MakePoint(106.7, 10.8), 4326)::geography, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
@@ -287,9 +274,6 @@ class TransferToInvestigationIntegrationTest {
 				Timestamp.from(reportedAt),
 				Timestamp.from(reportedAt),
 				status.name(),
-				false,
-				false,
-				false,
 				50,
 				"MEDIUM",
 				"Preliminary",

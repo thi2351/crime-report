@@ -3,7 +3,6 @@ package com.crime_report.modules.caselocking.business.command;
 import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.caselocking.service.CaseLockException;
 import com.crime_report.modules.caselocking.service.CaseLockService;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
 import java.util.UUID;
@@ -19,7 +18,6 @@ public class ReleaseCaseLockHandler {
 		this.currentUserService = currentUserService;
 	}
 
-	@PreAuthorize("hasAuthority('case_lock:acquire')")
 	public void handle(ReleaseCaseLockCommand command) {
 		release(command.caseId(), currentUserService.requireCurrentUser().id(), command.lockToken());
 	}

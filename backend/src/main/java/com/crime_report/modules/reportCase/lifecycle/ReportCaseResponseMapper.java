@@ -19,6 +19,7 @@ import com.crime_report.modules.reportCase.lifecycle.InternalReportCaseSummaryRe
 import com.crime_report.modules.reportCase.activity.CaseEventView;
 import com.crime_report.modules.reportCase.lifecycle.NormalizedLocationResponse;
 import com.crime_report.modules.reportCase.activity.PublicTimelineEntry;
+import com.crime_report.modules.urgencyscoring.domain.UrgencyAnswerMaps;
 
 @Component
 public class ReportCaseResponseMapper {
@@ -58,7 +59,6 @@ public class ReportCaseResponseMapper {
 				timeline,
 				evidenceSummary,
 				evidence.stream()
-						.filter(e -> e.getUploadStatus() != EvidenceUploadStatus.Deleted)
 						.map(ReportCaseResponseMapper::toCitizenEvidenceItem)
 						.toList(),
 				closureResult);
@@ -83,9 +83,7 @@ public class ReportCaseResponseMapper {
 				reportCase.provinceCode(),
 				reportCase.wardCode(),
 				reportCase.reportedAt(),
-				reportCase.hasWeapon(),
-				reportCase.isHappeningNow(),
-				reportCase.hasInjuredPeople(),
+				UrgencyAnswerMaps.fromJson(reportCase.urgencyAnswersJson()),
 				reportCase.handlingUnitId(),
 				reportCase.primaryOfficerId(),
 				row.primaryOfficerUsername(),
@@ -108,9 +106,7 @@ public class ReportCaseResponseMapper {
 				reportCase.description(),
 				reportCase.occurredAt(),
 				reportCase.reportedAt(),
-				reportCase.hasWeapon(),
-				reportCase.isHappeningNow(),
-				reportCase.hasInjuredPeople(),
+				UrgencyAnswerMaps.fromJson(reportCase.urgencyAnswersJson()),
 				reportCase.urgencyScore(),
 				reportCase.urgencyLevel(),
 				reportCase.urgencyStatus(),
@@ -125,7 +121,6 @@ public class ReportCaseResponseMapper {
 				evidenceSummary,
 				activityLog,
 				evidence.stream()
-						.filter(e -> e.getUploadStatus() != EvidenceUploadStatus.Deleted)
 						.map(ReportCaseResponseMapper::toInternalEvidenceItem)
 						.toList(),
 				caseStaff);

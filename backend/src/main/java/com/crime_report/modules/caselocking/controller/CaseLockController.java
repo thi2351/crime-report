@@ -16,6 +16,7 @@ import com.crime_report.modules.caselocking.webmodels.LockReleaseBeaconRequest;
 import com.crime_report.modules.caselocking.webmodels.LockTokenRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -46,11 +47,13 @@ public class CaseLockController {
 		this.releaseHandler = releaseHandler;
 	}
 
+	@PreAuthorize("hasAuthority('case_lock:acquire')")
 	@GetMapping
 	public CaseLockStatusResponse status(@PathVariable UUID caseId) {
 		return statusHandler.handle(new GetCaseLockStatusQuery(caseId));
 	}
 
+	@PreAuthorize("hasAuthority('case_lock:acquire')")
 	@PostMapping
 	public ResponseEntity<?> acquire(@PathVariable UUID caseId) {
 		var result = acquireHandler.handle(new AcquireCaseLockCommand(caseId));
@@ -70,11 +73,13 @@ public class CaseLockController {
 				result.expiresAt()));
 	}
 
+	@PreAuthorize("hasAuthority('case_lock:acquire')")
 	@PostMapping("/heartbeat")
 	public void heartbeat(@PathVariable UUID caseId, @RequestBody LockTokenRequest request) {
 		heartbeatHandler.handle(new HeartbeatCaseLockCommand(caseId, request.lockToken()));
 	}
 
+	@PreAuthorize("hasAuthority('case_lock:acquire')")
 	@DeleteMapping
 	public void release(@PathVariable UUID caseId, @RequestBody LockTokenRequest request) {
 		releaseHandler.handle(new ReleaseCaseLockCommand(caseId, request.lockToken()));

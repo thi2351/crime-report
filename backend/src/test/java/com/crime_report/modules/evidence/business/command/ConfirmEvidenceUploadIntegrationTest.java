@@ -1,5 +1,7 @@
 package com.crime_report.modules.evidence.business.command;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.testsupport.UrgencyTestFixtures;
 
 import com.crime_report.modules.anonymity.service.StubSubjectLookupKeyDeriver;
@@ -13,7 +15,6 @@ import com.crime_report.modules.reportCase.lifecycle.GetCitizenReportCaseDetailQ
 import com.crime_report.modules.reportCase.lifecycle.InternalCaseStatus;
 import com.crime_report.shared.exception.ValidatorException;
 import com.crime_report.testsupport.CitizenTestFixtures;
-import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,13 +41,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@IntegrationTest
 @TestPropertySource(properties = {
-		"spring.datasource.url=jdbc:h2:mem:report_case_test_confirm_evidence;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
 		"app.evidence.storage.mode=local",
 		"app.evidence.storage.local.public-base-url=http://localhost:8080"
 })
-class ConfirmEvidenceUploadIntegrationTest {
+class ConfirmEvidenceUploadIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	@Autowired
 	private RegisterCitizenHandler registerHandler;

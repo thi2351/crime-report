@@ -4,7 +4,7 @@ import type { TintedBadge } from '@/shared/components/TintedStatusBadge';
 const ASSIGNMENT_LABEL_SELF = 'Bạn';
 const ASSIGNMENT_LABEL_UNKNOWN_OFFICER = 'Cán bộ không xác định';
 
-const INTERNAL_STATUS_LABELS: Record<InternalCaseStatus, string> = {
+export const INTERNAL_STATUS_LABELS: Record<InternalCaseStatus, string> = {
   NEW: 'Mới',
   VERIFYING: 'Đang xác minh',
   WAITING_FOR_TRANSFER: 'Chờ chuyển phạm vi',

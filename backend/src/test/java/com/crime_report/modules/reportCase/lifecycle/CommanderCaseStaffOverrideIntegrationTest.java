@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.lifecycle;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.modules.auth.business.command.LoginCommand;
 import com.crime_report.modules.auth.business.command.LoginHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
@@ -8,7 +10,6 @@ import com.crime_report.modules.reportCase.lifecycle.CaseAssignmentRole;
 import com.crime_report.modules.reportCase.lifecycle.InternalCaseStatus;
 import com.crime_report.shared.exception.ValidatorException;
 import com.crime_report.testsupport.CaseStaffTestFixtures;
-import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -25,13 +26,12 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@IntegrationTest
-class CommanderCaseStaffOverrideIntegrationTest {
+class CommanderCaseStaffOverrideIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	private static final UUID CATEGORY_ID = UUID.fromString("e0000001-0000-4000-8000-000000000001");
 	private static final UUID OFFICER_DEMO = UUID.fromString("b0000001-0000-4000-8000-000000000002");
 	private static final UUID INVESTIGATOR_DEMO = UUID.fromString("b0000001-0000-4000-8000-000000000003");
-	private static final UUID INVESTIGATOR_DEMO2 = UUID.fromString("b0000001-0000-4000-8000-000000000009");
+	private static final UUID INVESTIGATOR_DEMO2 = UUID.fromString("b0000001-0000-4000-8000-000000000004");
 	private static final UUID CITIZEN_DEMO = UUID.fromString("b0000001-0000-4000-8000-000000000001");
 	private static final UUID UNIT_W7948 = UUID.fromString("f0000001-0000-4000-8000-000000000001");
 	private static final UUID UNIT_W2572 = UUID.fromString("f0000001-0000-4000-8000-000000000003");
@@ -59,17 +59,7 @@ class CommanderCaseStaffOverrideIntegrationTest {
 
 	@BeforeEach
 	void cleanData() {
-		jdbc.update("""
-				DELETE FROM case_assignments WHERE case_id IN (
-				    SELECT id FROM report_cases WHERE case_code LIKE 'RC-OVERRIDE-%'
-				)
-				""");
-		jdbc.update("""
-				DELETE FROM case_events WHERE case_id IN (
-				    SELECT id FROM report_cases WHERE case_code LIKE 'RC-OVERRIDE-%'
-				)
-				""");
-		jdbc.update("DELETE FROM report_cases WHERE case_code LIKE 'RC-OVERRIDE-%'");
+		com.crime_report.testsupport.TestCaseCleanup.deleteCasesWhere(jdbc, "case_code LIKE 'RC-OVERRIDE-%'");
 	}
 
 	@Test
@@ -225,11 +215,10 @@ class CommanderCaseStaffOverrideIntegrationTest {
 				"""
 				INSERT INTO report_cases (
 				    id, case_code, category_id, description, occurred_at, reported_at, status,
-				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
-				    province_code, ward_code, address_text,
-				    handling_unit_id, receiving_unit_id, auto_assigned, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				    province_code, ward_code, address_text, incident_location,
+				    handling_unit_id, receiving_unit_id, version, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ST_SetSRID(ST_MakePoint(106.7, 10.8), 4326)::geography, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
@@ -238,9 +227,6 @@ class CommanderCaseStaffOverrideIntegrationTest {
 				Timestamp.from(now),
 				Timestamp.from(now),
 				InternalCaseStatus.NEW.name(),
-				false,
-				false,
-				false,
 				50,
 				"MEDIUM",
 				"Preliminary",
@@ -249,7 +235,6 @@ class CommanderCaseStaffOverrideIntegrationTest {
 				"Test",
 				handlingUnitId,
 				handlingUnitId,
-				false,
 				1,
 				Timestamp.from(now),
 				Timestamp.from(now));

@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.crime_report.modules.auth.domain.ScopeLevel;
 import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.reportCase.routing.CaseRoutingRequestJdbcRepository;
 import com.crime_report.modules.reportCase.routing.CaseRoutingRequestRow;
@@ -48,8 +49,8 @@ public class ListPendingRoutingRequestsQueryHandler {
 				if (jurisdiction.unitId() != null) {
 					targetUnitIds.add(jurisdiction.unitId());
 				}
-				if ("PROVINCE".equalsIgnoreCase(jurisdiction.scopeLevel())
-						|| "ALL".equalsIgnoreCase(jurisdiction.scopeLevel())) {
+				if (ScopeLevel.is(jurisdiction.scopeLevel(), ScopeLevel.PROVINCE)
+						|| ScopeLevel.is(jurisdiction.scopeLevel(), ScopeLevel.ALL)) {
 					if (jurisdiction.provinceCode() != null && !jurisdiction.provinceCode().isBlank()) {
 						provinceCodes.add(jurisdiction.provinceCode());
 					}

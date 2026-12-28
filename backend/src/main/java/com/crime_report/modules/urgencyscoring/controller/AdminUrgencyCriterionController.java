@@ -8,6 +8,7 @@ import com.crime_report.modules.urgencyscoring.webmodels.UpdateUrgencyCriterionR
 import com.crime_report.modules.urgencyscoring.webmodels.UrgencyCriterionResponse;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -36,17 +37,20 @@ public class AdminUrgencyCriterionController {
 		this.updateHandler = updateHandler;
 	}
 
+	@PreAuthorize("hasAuthority('crime_category:manage')")
 	@GetMapping
 	public List<UrgencyCriterionResponse> list() {
 		return listHandler.handle();
 	}
 
+	@PreAuthorize("hasAuthority('crime_category:manage')")
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	public UrgencyCriterionResponse create(@Valid @RequestBody CreateUrgencyCriterionRequest request) {
 		return createHandler.handle(request);
 	}
 
+	@PreAuthorize("hasAuthority('crime_category:manage')")
 	@PatchMapping("/{code}")
 	public UrgencyCriterionResponse update(
 			@PathVariable String code,

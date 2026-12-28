@@ -2,6 +2,7 @@ package com.crime_report.modules.reportCase.unit;
 
 import com.crime_report.modules.reportCase.unit.GetInternalPoliceUnitsQueryHandler;
 import com.crime_report.modules.reportCase.unit.PoliceUnitSummaryResponse;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -18,7 +19,7 @@ public class InternalPoliceUnitController {
 		this.listHandler = listHandler;
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('report_case:read')} */
+	@PreAuthorize("hasAuthority('report_case:read')")
 	@GetMapping
 	public List<PoliceUnitSummaryResponse> list(
 			@RequestParam(required = false) String provinceCode,

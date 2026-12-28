@@ -10,7 +10,6 @@ import com.crime_report.modules.reportCase.activity.CaseTimelineLoader;
 import com.crime_report.modules.reportCase.lifecycle.EvidenceSummaryLoader;
 import com.crime_report.modules.reportCase.lifecycle.ReportCaseResponseMapper;
 import com.crime_report.modules.reportCase.lifecycle.CitizenReportCaseDetailResponse;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,7 +45,6 @@ public class GetCitizenReportCaseDetailQueryHandler {
 	}
 
 	@Transactional(readOnly = true)
-	@PreAuthorize("hasAuthority('report_case:read_own')")
 	public CitizenReportCaseDetailResponse handle(String caseCode) {
 		var user = currentUserService.requireCurrentUser();
 		var caseRow = reportCaseRepository.requireByCaseCode(caseCode);

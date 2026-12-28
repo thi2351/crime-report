@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.lifecycle;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.testsupport.CitizenTestFixtures;
 import com.crime_report.modules.auth.business.command.RegisterCitizenHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
@@ -12,12 +14,11 @@ import com.crime_report.modules.reportCase.lifecycle.CitizenCaseLinkJdbcReposito
 import com.crime_report.modules.reportCase.lifecycle.InternalCaseStatus;
 import com.crime_report.modules.reportCase.lifecycle.PublicCaseStatus;
 import com.crime_report.shared.exception.ValidatorException;
-import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.security.core.AuthenticationException;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 
 import java.sql.Timestamp;
@@ -27,13 +28,12 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@IntegrationTest
-public class CitizenReportCaseDetailIntegrationTest {
+public class CitizenReportCaseDetailIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	private static final UUID CATEGORY_ID = UUID.fromString("e0000001-0000-4000-8000-000000000001");
 
 	private static final String INSERT_REPORT_CASE =
-			"INSERT INTO report_cases (id, case_code, category_id, description, occurred_at, reported_at, status, has_weapon, is_happening_now, has_injured_people, urgency_score, urgency_level, urgency_status, province_code, ward_code, address_text, version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+			"INSERT INTO report_cases (id, case_code, category_id, description, occurred_at, reported_at, status, urgency_score, urgency_level, urgency_status, province_code, ward_code, address_text, incident_location, version, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ST_SetSRID(ST_MakePoint(106.7, 10.8), 4326)::geography, ?, ?, ?)";
 
 	@Autowired
 	private RegisterCitizenHandler registerHandler;
@@ -72,7 +72,8 @@ public class CitizenReportCaseDetailIntegrationTest {
 		insertReportCase(caseId, "RC-CM03-001", InternalCaseStatus.VERIFYING, reportedAt);
 
 		citizenCaseLinkRepository.insert(lookupKey, caseId, reportedAt);
-		CaseActivityTestSupport.seedPublicTimeline(activityRecorder, caseId, reportedAt, reviewAt);
+		CaseActivityTestSupport.seedPublicTimeline(
+				activityRecorder, caseId, userIdFromAccessToken(registered.accessToken()), reportedAt, reviewAt);
 
 		Instant expiresAt = Instant.now().plusSeconds(7200);
 		evidenceRepository.save(pendingEvidence(caseId, "photo.jpg", expiresAt));
@@ -99,7 +100,8 @@ public class CitizenReportCaseDetailIntegrationTest {
 		// SecurityContextClearExtension clears context after each test —
 		// no JWT set means no authentication principal
 		assertThatThrownBy(() -> detailHandler.handle("NONEXISTENT-CODE"))
-				.isInstanceOf(AuthenticationException.class);
+				.isInstanceOf(ValidatorException.class)
+				.satisfies(ex -> assertThat(((ValidatorException) ex).getHttpCode()).isEqualTo(HttpStatus.UNAUTHORIZED));
 	}
 
 	@Test
@@ -136,14 +138,11 @@ public class CitizenReportCaseDetailIntegrationTest {
 				Timestamp.from(reportedAt.minusSeconds(3600)),
 				Timestamp.from(reportedAt),
 				status.name(),
-				false,
-				false,
-				false,
 				50,
 				"MEDIUM",
 				"Preliminary",
-			"01",
-			"00001",
+			"12",
+			"7948",
 			"123 Demo Street",
 				1,
 				Timestamp.from(reportedAt),

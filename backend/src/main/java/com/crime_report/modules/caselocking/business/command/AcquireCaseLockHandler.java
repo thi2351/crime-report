@@ -4,7 +4,6 @@ import com.crime_report.modules.auth.docentities.UserEntity;
 import com.crime_report.modules.auth.docentities.repository.UserJpaRepository;
 import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.caselocking.service.CaseLockService;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
 import java.util.UUID;
@@ -25,7 +24,6 @@ public class AcquireCaseLockHandler {
 		this.currentUserService = currentUserService;
 	}
 
-	@PreAuthorize("hasAuthority('case_lock:acquire')")
 	public AcquireCaseLockResult handle(AcquireCaseLockCommand command) {
 		return lockService.tryAcquire(command.caseId(), currentUserService.requireCurrentUser().id());
 	}

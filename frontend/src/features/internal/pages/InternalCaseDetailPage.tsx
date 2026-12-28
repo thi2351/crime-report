@@ -4,7 +4,7 @@ import { ArrowLeft, MapPin, Paperclip, ExternalLink, Upload, Loader2, AlertCircl
 import { getAccessTokenSubject as getUserIdFromJwt } from '@/features/auth/jwtUtils';
 import { hasAdminRole } from '@/features/auth/adminAccess';
 import { getStoredUser } from '@/features/auth/authStorage';
-import { getInternalCaseDetail, type InternalCaseDetail, type InternalEvidenceItem } from '@/features/internal/api/internalCaseApi';
+import { getInternalCaseDetail, trueUrgencyAnswers, type InternalCaseDetail, type InternalEvidenceItem } from '@/features/internal/api/internalCaseApi';
 import {
   canUploadEvidence,
   canAccessTransferTab,
@@ -34,7 +34,7 @@ import { urgencyLabel, urgencyTinted } from '@/features/internal/internalCaseUi'
 import { formatDateTime } from '@/shared/formatDateTime';
 import { SectionLabel } from '@/shared/components/SectionLabel';
 import { ApiError } from '@/shared/api/types';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Box, Tab, Tabs } from '@mui/material';
 
 const COPY = {
   backToQueue: 'Quay lại hàng đợi',
@@ -439,20 +439,24 @@ export function InternalCaseDetailPage() {
         </div>
       )}
 
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as DetailTab)} className="gap-4">
-        <TabsList>
-          <TabsTrigger value="info">{COPY.tabInfo}</TabsTrigger>
-          <TabsTrigger
+      <Box sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
+        <Tabs
+          value={activeTab}
+          onChange={(_, value: DetailTab) => setActiveTab(value)}
+        >
+          <Tab value="info" label={COPY.tabInfo} />
+          <Tab
             value="transfer"
+            label={COPY.tabTransfer}
             disabled={!canAccessTransfer}
             title={!canAccessTransfer ? COPY.transferTabDisabled : undefined}
-          >
-            {COPY.tabTransfer}
-          </TabsTrigger>
-          <TabsTrigger value="history">{COPY.tabHistory}</TabsTrigger>
-        </TabsList>
+          />
+          <Tab value="history" label={COPY.tabHistory} />
+        </Tabs>
+      </Box>
 
-        <TabsContent value="info">
+        {activeTab === 'info' && (
+          <>
           <div className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-[1fr_268px]">
             <div className="flex flex-col gap-3">
               <section className="rounded-lg border border-border bg-card p-5">
@@ -479,23 +483,19 @@ export function InternalCaseDetailPage() {
                   )}
                 </div>
 
-                {(detail.hasWeapon || detail.isHappeningNow || detail.hasInjuredPeople) && (
+                {trueUrgencyAnswers(detail.urgencyAnswers).length > 0 && (
                   <div className="mb-4 flex flex-wrap gap-1.5">
-                    {detail.isHappeningNow && (
-                      <span className="inline-flex h-6 items-center rounded border border-destructive/15 bg-red-50 px-2 text-[11.5px] font-semibold text-destructive">
-                        {COPY.happeningNow}
+                    {trueUrgencyAnswers(detail.urgencyAnswers).map((answer) => (
+                      <span
+                        key={answer.code}
+                        className={
+                          answer.code === 'IS_HAPPENING_NOW'
+                            ? 'inline-flex h-6 items-center rounded border border-destructive/15 bg-red-50 px-2 text-[11.5px] font-semibold text-destructive'
+                            : 'inline-flex h-6 items-center rounded border border-warning/15 bg-orange-50 px-2 text-[11.5px] font-semibold text-warning'
+                        }>
+                        {answer.label}
                       </span>
-                    )}
-                    {detail.hasWeapon && (
-                      <span className="inline-flex h-6 items-center rounded border border-warning/15 bg-orange-50 px-2 text-[11.5px] font-semibold text-warning">
-                        {COPY.hasWeapon}
-                      </span>
-                    )}
-                    {detail.hasInjuredPeople && (
-                      <span className="inline-flex h-6 items-center rounded border border-warning/15 bg-orange-50 px-2 text-[11.5px] font-semibold text-warning">
-                        {COPY.hasInjuredPeople}
-                      </span>
-                    )}
+                    ))}
                   </div>
                 )}
 
@@ -587,23 +587,21 @@ export function InternalCaseDetailPage() {
               )}
             </div>
           </div>
-        </TabsContent>
+          </>
+        )}
 
-        <TabsContent value="transfer">
-          {caseId && (
+        {activeTab === 'transfer' && caseId && (
             <CaseTransferTab
               caseId={caseId}
               detail={detail}
               currentUserId={currentUserId}
               onSuccess={() => void loadDetail(caseId)}
             />
-          )}
-        </TabsContent>
+        )}
 
-        <TabsContent value="history">
+        {activeTab === 'history' && (
           <CaseHistoryTab detail={detail} onViewNoteVersion={openVersionHistory} />
-        </TabsContent>
-      </Tabs>
+        )}
 
       {caseId && (
         <NoteVersionHistoryDialog

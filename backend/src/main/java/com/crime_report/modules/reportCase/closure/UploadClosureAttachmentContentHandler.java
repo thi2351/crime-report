@@ -7,7 +7,6 @@ import com.crime_report.modules.reportCase.closure.ClosureAttachmentUploadStatus
 import com.crime_report.shared.exception.ErrorItem;
 import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.exception.ReportCaseErrors;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.io.InputStream;
@@ -33,7 +32,6 @@ public class UploadClosureAttachmentContentHandler {
 	}
 
 	@Transactional
-	@PreAuthorize("hasAuthority('report_case:change_status')")
 	public void handle(UUID attachmentId, InputStream body, long contentLength) {
 		var user = currentUserService.requireCurrentUser();
 		var attachment = attachmentRepository.requireById(attachmentId);

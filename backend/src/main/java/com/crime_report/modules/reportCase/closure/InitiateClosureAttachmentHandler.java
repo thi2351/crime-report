@@ -10,7 +10,6 @@ import com.crime_report.modules.reportCase.closure.ClosureAttachmentUploadStatus
 import com.crime_report.modules.reportCase.closure.ClosureCasePolicy;
 import com.crime_report.modules.reportCase.closure.InitiateClosureAttachmentRequest;
 import com.crime_report.modules.reportCase.closure.InitiateClosureAttachmentResponse;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.Instant;
@@ -40,7 +39,6 @@ public class InitiateClosureAttachmentHandler {
 	}
 
 	@Transactional
-	@PreAuthorize("hasAuthority('report_case:change_status')")
 	public InitiateClosureAttachmentResponse handle(UUID caseId, InitiateClosureAttachmentRequest request) {
 		var user = currentUserService.requireCurrentUser();
 		closureCasePolicy.requireOpenCaseForClosure(user, caseId);

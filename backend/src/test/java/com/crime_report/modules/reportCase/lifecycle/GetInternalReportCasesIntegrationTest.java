@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.lifecycle;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.modules.auth.business.command.LoginCommand;
 import com.crime_report.modules.auth.business.command.LoginHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
@@ -7,7 +9,6 @@ import com.crime_report.modules.reportCase.lifecycle.InternalCaseStatus;
 import com.crime_report.modules.reportCase.lifecycle.InternalReportCaseListFilterValidator;
 import com.crime_report.shared.exception.ValidatorException;
 import com.crime_report.testsupport.CaseStaffTestFixtures;
-import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,8 +23,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@IntegrationTest
-class GetInternalReportCasesIntegrationTest {
+class GetInternalReportCasesIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	private static final UUID CATEGORY_ID = UUID.fromString("e0000001-0000-4000-8000-000000000001");
 
@@ -47,19 +47,9 @@ class GetInternalReportCasesIntegrationTest {
 
 	@BeforeEach
 	void cleanData() {
-		// Without this, rows accumulate across the 19 @Test methods sharing one H2 instance and
-		// can push a later test's own rows past the page(0, 20) window it asserts against.
-		jdbc.update("""
-				DELETE FROM case_assignments WHERE case_id IN (
-				    SELECT id FROM report_cases WHERE case_code LIKE 'RC-%'
-				)
-				""");
-		jdbc.update("""
-				DELETE FROM case_events WHERE case_id IN (
-				    SELECT id FROM report_cases WHERE case_code LIKE 'RC-%'
-				)
-				""");
-		jdbc.update("DELETE FROM report_cases WHERE case_code LIKE 'RC-%'");
+		// Shared Postgres keeps leftover cases from earlier classes; drop generated rows
+		// so page(0, 20) still contains this class's RC- fixtures.
+		com.crime_report.testsupport.TestCaseCleanup.deleteGeneratedCases(jdbc);
 	}
 
 	@Test
@@ -268,7 +258,7 @@ class GetInternalReportCasesIntegrationTest {
 		String marker = "SORT_OFFICER_MARKER";
 		Instant now = Instant.parse("2026-04-01T10:00:00Z");
 		UUID officerDemo = UUID.fromString("b0000001-0000-4000-8000-000000000002"); // username: officer.demo
-		UUID officerDemo2 = UUID.fromString("b0000001-0000-4000-8000-000000000008"); // username: officer.demo2
+		UUID officerDemo2 = UUID.fromString("b0000001-0000-4000-8000-000000000005"); // username: officer.demo2
 
 		insertAssignedReportCase(UUID.randomUUID(), "RC-OFFICER-2", "12", "7948", officerDemo2, now, marker);
 		insertAssignedReportCase(UUID.randomUUID(), "RC-OFFICER-1", "12", "7948", officerDemo, now, marker);
@@ -436,7 +426,7 @@ class GetInternalReportCasesIntegrationTest {
 	void assignedToMeReturnsOnlyCasesForCurrentOfficer() {
 		authenticateOfficer();
 		UUID officerId = UUID.fromString("b0000001-0000-4000-8000-000000000002");
-		UUID otherOfficerId = UUID.fromString("b0000001-0000-4000-8000-000000000008");
+		UUID otherOfficerId = UUID.fromString("b0000001-0000-4000-8000-000000000005");
 		Instant now = Instant.parse("2026-04-01T10:00:00Z");
 
 		insertAssignedReportCase(UUID.randomUUID(), "RC-MINE", "12", "7948", officerId, now);
@@ -472,11 +462,10 @@ class GetInternalReportCasesIntegrationTest {
 				"""
 				INSERT INTO report_cases (
 				    id, case_code, category_id, description, occurred_at, reported_at, status,
-				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
-				    province_code, ward_code, address_text,
+				    province_code, ward_code, address_text, incident_location,
 				    version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ST_SetSRID(ST_MakePoint(106.7, 10.8), 4326)::geography, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
@@ -485,9 +474,6 @@ class GetInternalReportCasesIntegrationTest {
 				Timestamp.from(reportedAt),
 				Timestamp.from(reportedAt),
 				InternalCaseStatus.NEW.name(),
-				false,
-				false,
-				false,
 				50,
 				"MEDIUM",
 				"Preliminary",
@@ -537,11 +523,10 @@ class GetInternalReportCasesIntegrationTest {
 				"""
 				INSERT INTO report_cases (
 				    id, case_code, category_id, description, occurred_at, reported_at, status,
-				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
-				    province_code, ward_code, address_text,
+				    province_code, ward_code, address_text, incident_location,
 				    version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ST_SetSRID(ST_MakePoint(106.7, 10.8), 4326)::geography, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
@@ -550,9 +535,6 @@ class GetInternalReportCasesIntegrationTest {
 				Timestamp.from(reportedAt),
 				Timestamp.from(reportedAt),
 				status,
-				false,
-				false,
-				false,
 				50,
 				"MEDIUM",
 				"Preliminary",

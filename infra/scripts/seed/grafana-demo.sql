@@ -581,11 +581,10 @@ BEGIN
 
                 INSERT INTO report_cases (
                     id, case_code, category_id, description, occurred_at, reported_at, status,
-                    has_weapon, is_happening_now, has_injured_people,
                     urgency_score, urgency_level, urgency_status, urgency_answers,
                     province_code, ward_code, address_text, incident_location,
                     handling_unit_id, receiving_unit_id,
-                    auto_assigned, version, created_at, updated_at
+                    version, created_at, updated_at
                 ) VALUES (
                     v_case_id,
                     v_case_code,
@@ -594,9 +593,6 @@ BEGIN
                     v_reported_at - (random() * INTERVAL '2 hours'),
                     v_reported_at,
                     v_status,
-                    v_weapon,
-                    v_happening,
-                    v_injured,
                     v_score,
                     v_level,
                     'Preliminary',
@@ -615,7 +611,6 @@ BEGIN
                     ),
                     v_unit_ids[v_ward_idx],
                     v_unit_ids[v_ward_idx],
-                    FALSE,
                     1,
                     v_reported_at,
                     v_reported_at
@@ -659,11 +654,10 @@ BEGIN
 
             INSERT INTO report_cases (
                 id, case_code, category_id, description, occurred_at, reported_at, status,
-                has_weapon, is_happening_now, has_injured_people,
                 urgency_score, urgency_level, urgency_status, urgency_answers,
                 province_code, ward_code, address_text, incident_location,
                 handling_unit_id, receiving_unit_id,
-                auto_assigned, version, created_at, updated_at
+                version, created_at, updated_at
             ) VALUES (
                 v_case_id,
                 v_case_code,
@@ -672,9 +666,6 @@ BEGIN
                 v_reported_at - (random() * INTERVAL '3 hours'),
                 v_reported_at,
                 v_status,
-                v_weapon,
-                v_happening,
-                v_injured,
                 v_score,
                 v_level,
                 'Preliminary',
@@ -693,7 +684,6 @@ BEGIN
                 ),
                 v_unit_ids[v_ward_idx],
                 v_unit_ids[v_ward_idx],
-                FALSE,
                 1,
                 v_reported_at,
                 v_reported_at
@@ -792,11 +782,10 @@ BEGIN
 
             INSERT INTO report_cases (
                 id, case_code, category_id, description, occurred_at, reported_at, status,
-                has_weapon, is_happening_now, has_injured_people,
                 urgency_score, urgency_level, urgency_status, urgency_answers,
                 province_code, ward_code, address_text, incident_location,
                 handling_unit_id, receiving_unit_id,
-                auto_assigned, version, created_at, updated_at
+                version, created_at, updated_at
             ) VALUES (
                 v_case_id,
                 v_case_code,
@@ -805,9 +794,6 @@ BEGIN
                 v_reported_at - (random() * INTERVAL '4 hours'),
                 v_reported_at,
                 v_status,
-                v_weapon,
-                v_happening,
-                v_injured,
                 v_score,
                 v_level,
                 'Preliminary',
@@ -826,7 +812,6 @@ BEGIN
                 ),
                 v_unit_ids[v_ward_idx],
                 v_unit_ids[v_ward_idx],
-                FALSE,
                 1,
                 v_reported_at,
                 v_reported_at
@@ -964,11 +949,10 @@ BEGIN
 
             INSERT INTO report_cases (
                 id, case_code, category_id, description, occurred_at, reported_at, status,
-                has_weapon, is_happening_now, has_injured_people,
                 urgency_score, urgency_level, urgency_status, urgency_answers,
                 province_code, ward_code, address_text, incident_location,
                 handling_unit_id, receiving_unit_id,
-                auto_assigned, version, created_at, updated_at
+                version, created_at, updated_at
             ) VALUES (
                 v_case_id,
                 v_case_code,
@@ -977,9 +961,6 @@ BEGIN
                 v_reported_at - make_interval(mins => (5 + floor(random() * 40))::INT),
                 v_reported_at,
                 v_status,
-                v_weapon,
-                v_happening,
-                v_injured,
                 v_score,
                 v_level,
                 'Preliminary',
@@ -998,7 +979,6 @@ BEGIN
                 ),
                 v_unit_ids[v_ward_idx],
                 v_unit_ids[v_ward_idx],
-                FALSE,
                 1,
                 v_reported_at,
                 v_reported_at

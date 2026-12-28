@@ -1,10 +1,10 @@
 package com.crime_report;
 
-import com.crime_report.testsupport.IntegrationTest;
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import org.junit.jupiter.api.Test;
 
-@IntegrationTest
-class CrimeReportApplicationTests {
+class CrimeReportApplicationTests extends AbstractPostgresIntegrationTest {
 
 	@Test
 	void contextLoads() {

@@ -17,6 +17,9 @@ public class CommanderStaffPolicy {
 		if (!user.hasRole(RoleCode.COMMANDER) && !user.hasRole(RoleCode.ADMIN)) {
 			throw Errors.forbidden(ReportCaseErrors.STAFF_MANAGEMENT_REQUIRES_COMMANDER);
 		}
+		if (user.hasScopeAll()) {
+			return;
+		}
 		boolean inScope = user.jurisdictions().stream()
 				.anyMatch(j -> JurisdictionMatcher.matches(
 						j, caseRow.provinceCode(), caseRow.wardCode()));

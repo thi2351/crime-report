@@ -1,6 +1,7 @@
 package com.crime_report.modules.reportCase.lifecycle;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
 
 public record InternalReportCaseSummaryResponse(
@@ -16,9 +17,7 @@ public record InternalReportCaseSummaryResponse(
 		String provinceCode,
 		String wardCode,
 		Instant reportedAt,
-		boolean hasWeapon,
-		boolean isHappeningNow,
-		boolean hasInjuredPeople,
+		Map<String, Boolean> urgencyAnswers,
 		UUID handlingUnitId,
 		UUID primaryOfficerId,
 		String primaryOfficerUsername,

@@ -1,15 +1,17 @@
 package com.crime_report.modules.reportCase.lifecycle;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.modules.auth.business.command.LoginCommand;
 import com.crime_report.modules.auth.business.command.LoginHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
 import com.crime_report.modules.reportCase.lifecycle.InternalCaseStatus;
 import com.crime_report.modules.reportCase.lifecycle.UnitQueueSql;
 import com.crime_report.modules.reportCase.lifecycle.InternalReportCaseListFilterValidator;
-import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.QueuedCaseTestFixtures;
 import com.crime_report.testsupport.TestSecurityContext;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -22,10 +24,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@IntegrationTest
-@TestPropertySource(properties =
-		"spring.datasource.url=jdbc:h2:mem:report_case_unit_queue_list;MODE=PostgreSQL;DB_CLOSE_DELAY=-1")
-class GetInternalReportCasesUnitQueueIntegrationTest {
+class GetInternalReportCasesUnitQueueIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	private static final UUID UNIT_W7948 = UUID.fromString("f0000001-0000-4000-8000-000000000001");
 	private static final UUID UNIT_PA05_CYBER = UUID.fromString("f0000001-0000-4000-8000-000000000006");
@@ -50,9 +49,10 @@ class GetInternalReportCasesUnitQueueIntegrationTest {
 	@Autowired
 	private JdbcTemplate jdbc;
 
+	@BeforeEach
 	@AfterEach
 	void cleanupTestCases() {
-		jdbc.update("DELETE FROM report_cases WHERE description = ?", TEST_DESCRIPTION);
+		com.crime_report.testsupport.TestCaseCleanup.deleteGeneratedCases(jdbc);
 	}
 
 	@Test

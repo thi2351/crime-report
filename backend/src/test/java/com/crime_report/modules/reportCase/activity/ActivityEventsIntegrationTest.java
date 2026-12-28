@@ -1,5 +1,7 @@
 package com.crime_report.modules.reportCase.activity;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.modules.reportCase.routing.AcceptCaseRoutingRequestCommand;
 import com.crime_report.modules.reportCase.routing.AcceptCaseRoutingRequestHandler;
 import com.crime_report.modules.reportCase.routing.InitiateCaseRoutingRequestCommand;
@@ -12,7 +14,6 @@ import com.crime_report.modules.reportCase.lifecycle.ClaimCaseCommand;
 import com.crime_report.modules.reportCase.lifecycle.GetInternalReportCaseDetailQueryHandler;
 import com.crime_report.modules.reportCase.lifecycle.InternalCaseStatus;
 import com.crime_report.testsupport.CaseStaffTestFixtures;
-import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.QueuedCaseTestFixtures;
 import com.crime_report.testsupport.TestSecurityContext;
 import org.junit.jupiter.api.BeforeEach;
@@ -28,8 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 /**
  * Story 10.9 — activity event persistence and internal timeline API shape.
  */
-@IntegrationTest
-class ActivityEventsIntegrationTest {
+class ActivityEventsIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	private static final UUID OFFICER_7948 = UUID.fromString("b0000001-0000-4000-8000-000000000002");
 	private static final UUID UNIT_W7948 = UUID.fromString("f0000001-0000-4000-8000-000000000001");
@@ -61,20 +61,7 @@ class ActivityEventsIntegrationTest {
 
 	@BeforeEach
 	void cleanData() {
-		jdbc.update("""
-				DELETE FROM case_assignments WHERE case_id IN (
-				    SELECT id FROM report_cases WHERE case_code LIKE 'RC-ACT-%'
-				)
-				""");
-		jdbc.update("""
-				DELETE FROM case_events WHERE case_id IN (
-				    SELECT id FROM report_cases WHERE case_code LIKE 'RC-ACT-%'
-				)
-				""");
-		jdbc.update("DELETE FROM case_routing_requests");
-		jdbc.update("""
-				DELETE FROM report_cases WHERE case_code LIKE 'RC-ACT-%'
-				""");
+		com.crime_report.testsupport.TestCaseCleanup.deleteCasesWhere(jdbc, "case_code LIKE 'RC-ACT-%'");
 	}
 
 	@Test

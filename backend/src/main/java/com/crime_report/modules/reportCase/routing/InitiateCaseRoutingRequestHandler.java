@@ -6,7 +6,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.crime_report.modules.reportCase.lifecycle.CaseAccessPolicy;
 import com.crime_report.modules.auth.service.CurrentUserService;
-import com.crime_report.modules.dispatch.domain.DispatchAuditReason;
 import com.crime_report.modules.reportCase.unit.PoliceUnitJdbcRepository;
 import com.crime_report.modules.reportCase.lifecycle.ReportCaseJdbcRepository;
 import com.crime_report.modules.reportCase.unit.PoliceUnitRow;
@@ -61,8 +60,7 @@ public class InitiateCaseRoutingRequestHandler {
 				routingType,
 				fromUnit.id(),
 				toUnit.id(),
-				command.reason(),
-				DispatchAuditReason.OFFICER_INITIATED_REROUTE);
+				command.reason());
 	}
 
 	private void requireAllowedTarget(ReportCaseRow caseRow, PoliceUnitRow fromUnit, PoliceUnitRow toUnit) {

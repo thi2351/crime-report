@@ -8,7 +8,6 @@ import com.crime_report.modules.evidence.business.command.UploadEvidenceContentH
 import com.crime_report.modules.evidence.business.query.GetEvidenceContentHandler;
 import com.crime_report.modules.evidence.webmodels.CancelEvidenceUploadResponse;
 import com.crime_report.modules.evidence.webmodels.CancelPendingUploadsByCaseCodeRequest;
-import com.crime_report.modules.evidence.webmodels.CancelPendingUploadsRequest;
 import com.crime_report.modules.evidence.webmodels.CancelPendingUploadsResponse;
 import com.crime_report.modules.evidence.webmodels.ConfirmEvidenceUploadResponse;
 import com.crime_report.modules.evidence.webmodels.InitiateEvidenceUploadRequest;
@@ -60,14 +59,6 @@ public class CitizenEvidenceController {
 		this.initiateUploadHandler = initiateUploadHandler;
 		this.uploadContentHandler = uploadContentHandler;
 		this.getContentHandler = getContentHandler;
-	}
-
-	@PreAuthorize("hasAuthority('evidence:cancel_pending_own')")
-	@PostMapping("/cancel-pending-uploads")
-	public CancelPendingUploadsResponse cancelPendingUploads(
-			@Valid @RequestBody CancelPendingUploadsRequest request) {
-		int count = cancelPendingUploadsHandler.handle(request.toCommand());
-		return new CancelPendingUploadsResponse(count);
 	}
 
 	@PreAuthorize("hasAuthority('evidence:cancel_pending_own')")

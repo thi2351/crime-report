@@ -10,7 +10,6 @@ import com.crime_report.modules.reportCase.lifecycle.CitizenReportCaseSummaryRes
 import com.crime_report.modules.reportCase.lifecycle.EvidenceSummaryResponse;
 import com.crime_report.shared.pagination.PageResponse;
 import com.crime_report.shared.pagination.Pagination;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.util.List;
@@ -40,7 +39,6 @@ public class GetCitizenReportCasesQueryHandler {
 	}
 
 	@Transactional(readOnly = true)
-	@PreAuthorize("hasAuthority('report_case:read_own')")
 	public PageResponse<CitizenReportCaseSummaryResponse> handle(GetCitizenReportCasesQuery query) {
 		var user = currentUserService.requireCurrentUser();
 		var lookupKeys = subjectLookupKeyResolver.resolveAll(user.id());

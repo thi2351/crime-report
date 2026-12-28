@@ -80,10 +80,10 @@ class WardProvinceReferentialIntegrityIntegrationTest extends AbstractPostgresIn
 				"""
 				INSERT INTO police_units (
 				    id, code, name, unit_type, unit_level, province_code, ward_code,
-				    location, is_active, created_at, updated_at
+				    is_active, created_at, updated_at
 				) VALUES (
 				    gen_random_uuid(), 'FK-TEST-VALID', 'FK test valid', 'GENERAL_POLICE', 'WARD', '12', '7948',
-				    ST_SetSRID(ST_MakePoint(106.6979, 10.7720), 4326)::geography, FALSE, now(), now()
+				    FALSE, now(), now()
 				)
 				""");
 
@@ -100,10 +100,10 @@ class WardProvinceReferentialIntegrityIntegrationTest extends AbstractPostgresIn
 				"""
 				INSERT INTO police_units (
 				    id, code, name, unit_type, unit_level, province_code, ward_code,
-				    location, is_active, created_at, updated_at
+				    is_active, created_at, updated_at
 				) VALUES (
 				    gen_random_uuid(), 'FK-TEST-BAD-PROVINCE', 'FK test', 'GENERAL_POLICE', 'WARD', '999999', NULL,
-				    ST_SetSRID(ST_MakePoint(106.6979, 10.7720), 4326)::geography, FALSE, now(), now()
+				    FALSE, now(), now()
 				)
 				"""))
 				.isInstanceOf(DataIntegrityViolationException.class);
@@ -117,10 +117,10 @@ class WardProvinceReferentialIntegrityIntegrationTest extends AbstractPostgresIn
 				"""
 				INSERT INTO police_units (
 				    id, code, name, unit_type, unit_level, province_code, ward_code,
-				    location, is_active, created_at, updated_at
+				    is_active, created_at, updated_at
 				) VALUES (
 				    gen_random_uuid(), 'FK-TEST-MISMATCHED-WARD', 'FK test', 'GENERAL_POLICE', 'WARD', '1', '7948',
-				    ST_SetSRID(ST_MakePoint(106.6979, 10.7720), 4326)::geography, FALSE, now(), now()
+				    FALSE, now(), now()
 				)
 				"""))
 				.isInstanceOf(DataIntegrityViolationException.class);

@@ -1,9 +1,10 @@
 package com.crime_report.modules.reportCase.routing;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.modules.reportCase.routing.InvestigationTargetScope;
 import com.crime_report.modules.reportCase.unit.UnitLevel;
 import com.crime_report.modules.reportCase.unit.UnitType;
-import com.crime_report.testsupport.IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -11,8 +12,7 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@IntegrationTest
-class TransferTargetResolverIntegrationTest {
+class TransferTargetResolverIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	private static final UUID CATEGORY_SOCIAL_ORDER = UUID.fromString("e0000001-0000-4000-8000-000000000001");
 	private static final UUID CATEGORY_DRUGS = UUID.fromString("e0000001-0000-4000-8000-000000000002");

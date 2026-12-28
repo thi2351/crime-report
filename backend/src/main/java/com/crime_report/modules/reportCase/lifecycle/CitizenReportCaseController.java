@@ -30,6 +30,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.mvc.method.annotation.StreamingResponseBody;
 import java.nio.charset.StandardCharsets;
@@ -37,7 +38,7 @@ import java.util.List;
 
 /**
  * HTTP gate: {@code SecurityConfig} requires role {@code CITIZEN} for {@code /api/citizen/**}.
- * Fine-grained {@code @PreAuthorize} is enforced on handlers; documented per endpoint below.
+ * Fine-grained {@code @PreAuthorize} is enforced on each endpoint.
  */
 @RestController
 @RequestMapping("/api/citizen/report-cases")
@@ -68,13 +69,13 @@ public class CitizenReportCaseController {
 		this.urgencyCriteriaHandler = urgencyCriteriaHandler;
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('report_case:submit_own')} — {@link GetCitizenUrgencyCriteriaQueryHandler} */
+	@PreAuthorize("hasAuthority('report_case:submit_own')")
 	@GetMapping("/urgency-criteria")
 	public List<CitizenUrgencyCriterionResponse> urgencyCriteria(@RequestParam String categoryCode) {
 		return urgencyCriteriaHandler.handle(categoryCode);
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('report_case:submit_own')} — {@link SubmitReportCaseHandler} */
+	@PreAuthorize("hasAuthority('report_case:submit_own')")
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	public SubmitReportCaseResult submit(@Valid @RequestBody SubmitReportCaseRequest request) {
@@ -83,7 +84,7 @@ public class CitizenReportCaseController {
 		return submitHandler.handle(request.toCommand(lookupKey));
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('report_case:read_own')} — {@link GetCitizenReportCasesQueryHandler} */
+	@PreAuthorize("hasAuthority('report_case:read_own')")
 	@GetMapping
 	public PageResponse<CitizenReportCaseSummaryResponse> list(
 			@RequestParam(defaultValue = "0") int page,
@@ -96,13 +97,13 @@ public class CitizenReportCaseController {
 				status));
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('report_case:read_own')} — {@link GetCitizenReportCaseDetailQueryHandler} */
+	@PreAuthorize("hasAuthority('report_case:read_own')")
 	@GetMapping("/{caseCode}")
 	public CitizenReportCaseDetailResponse detail(@PathVariable String caseCode) {
 		return detailHandler.handle(caseCode);
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('report_case:read_own')} — {@link GetCitizenClosureFileContentHandler} */
+	@PreAuthorize("hasAuthority('report_case:read_own')")
 	@GetMapping("/{caseCode}/closure-file")
 	public ResponseEntity<StreamingResponseBody> closureFile(@PathVariable String caseCode) {
 		var result = closureFileHandler.handle(caseCode);

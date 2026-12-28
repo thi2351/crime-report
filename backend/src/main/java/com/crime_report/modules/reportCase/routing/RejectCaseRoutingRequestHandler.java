@@ -6,7 +6,6 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import com.crime_report.modules.auth.service.CurrentUserService;
-import com.crime_report.modules.dispatch.docentities.repository.CaseDispatchAuditJdbcRepository;
 import com.crime_report.modules.reportCase.routing.CaseRoutingRequestJdbcRepository;
 import com.crime_report.modules.reportCase.unit.PoliceUnitJdbcRepository;
 import com.crime_report.modules.reportCase.lifecycle.ReportCaseJdbcRepository;
@@ -25,7 +24,6 @@ public class RejectCaseRoutingRequestHandler {
 	private final CaseRoutingRequestJdbcRepository routingRequestRepository;
 	private final PoliceUnitJdbcRepository policeUnitRepository;
 	private final ReportCaseJdbcRepository reportCaseRepository;
-	private final CaseDispatchAuditJdbcRepository dispatchAuditRepository;
 	private final CaseRoutingPolicy routingPolicy;
 	private final CurrentUserService currentUserService;
 	private final CaseActivityRecorder activityRecorder;
@@ -35,7 +33,6 @@ public class RejectCaseRoutingRequestHandler {
 			CaseRoutingRequestJdbcRepository routingRequestRepository,
 			PoliceUnitJdbcRepository policeUnitRepository,
 			ReportCaseJdbcRepository reportCaseRepository,
-			CaseDispatchAuditJdbcRepository dispatchAuditRepository,
 			CaseRoutingPolicy routingPolicy,
 			CurrentUserService currentUserService,
 			CaseActivityRecorder activityRecorder,
@@ -43,7 +40,6 @@ public class RejectCaseRoutingRequestHandler {
 		this.routingRequestRepository = routingRequestRepository;
 		this.policeUnitRepository = policeUnitRepository;
 		this.reportCaseRepository = reportCaseRepository;
-		this.dispatchAuditRepository = dispatchAuditRepository;
 		this.routingPolicy = routingPolicy;
 		this.currentUserService = currentUserService;
 		this.activityRecorder = activityRecorder;
@@ -84,13 +80,6 @@ public class RejectCaseRoutingRequestHandler {
 					fromUnit.wardCode(),
 					now);
 		}
-
-		dispatchAuditRepository.insert(
-				UUID.randomUUID(),
-				request.caseId(),
-				null,
-				routingPolicy.rejectAuditReason(request.routingType()),
-				now);
 
 		activityRecorder.recordRoutingRejected(
 				request.caseId(),
