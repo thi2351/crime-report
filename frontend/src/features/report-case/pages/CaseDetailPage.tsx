@@ -17,19 +17,11 @@ import {
   cancelPendingUploadsByCaseCode,
 } from '@/features/evidence/api/evidenceApi';
 import { resolveLocationLabels } from '@/features/report-case/api/locationApi';
+import { CITIZEN_STATUS_LABELS } from '@/features/report-case/citizenCaseUi';
 import { ApiError } from '@/shared/api/types';
+import { formatDateTime } from '@/shared/formatDateTime';
 
 // ── Status helpers ─────────────────────────────────────────────────────────────
-
-function statusLabel(s: PublicCaseStatus): string {
-  switch (s) {
-    case 'RECEIVED':     return 'Đã tiếp nhận';
-    case 'UNDER_REVIEW': return 'Đang xem xét';
-    case 'IN_PROGRESS':  return 'Đang điều tra';
-    case 'COMPLETED':    return 'Đã đóng';
-    case 'REJECTED':     return 'Từ chối';
-  }
-}
 
 type BadgeVariant = 'default' | 'blue' | 'amber' | 'green' | 'gray';
 
@@ -54,17 +46,9 @@ const BADGE_CLASSES: Record<BadgeVariant, string> = {
 function StatusBadge({ status }: { status: PublicCaseStatus }) {
   return (
     <span className={`inline-flex items-center rounded px-2 py-0.5 text-xs font-medium ${BADGE_CLASSES[statusVariant(status)]}`}>
-      {statusLabel(status)}
+      {CITIZEN_STATUS_LABELS[status]}
     </span>
   );
-}
-
-function formatDate(iso: string | null): string {
-  if (!iso) return '—';
-  return new Date(iso).toLocaleString('vi-VN', {
-    day: '2-digit', month: '2-digit', year: 'numeric',
-    hour: '2-digit', minute: '2-digit',
-  });
 }
 
 function uploadStatusLabel(status: string): string {
@@ -446,12 +430,12 @@ export function CaseDetailPage() {
               <div className="flex items-center gap-2 text-gray-700">
                 <Clock className="h-4 w-4 text-gray-400 shrink-0" />
                 <span className="text-gray-400 w-36 shrink-0">Thời điểm xảy ra</span>
-                <span>{formatDate(detail.occurredAt)}</span>
+                <span>{formatDateTime(detail.occurredAt)}</span>
               </div>
               <div className="flex items-center gap-2 text-gray-700">
                 <Calendar className="h-4 w-4 text-gray-400 shrink-0" />
                 <span className="text-gray-400 w-36 shrink-0">Ngày gửi báo cáo</span>
-                <span>{formatDate(detail.reportedAt)}</span>
+                <span>{formatDateTime(detail.reportedAt)}</span>
               </div>
             </div>
           </Section>
@@ -476,7 +460,7 @@ export function CaseDetailPage() {
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <StatusBadge status={t.publicStatus} />
-                        <span className="text-xs text-gray-400">{formatDate(t.changedAt)}</span>
+                        <span className="text-xs text-gray-400">{formatDateTime(t.changedAt)}</span>
                       </div>
                       {t.message && (
                         <p className="mt-0.5 text-xs text-gray-500">{t.message}</p>

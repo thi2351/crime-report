@@ -28,8 +28,10 @@ backend/target/
 frontend/node_modules/
 frontend/dist/
 
-# Documents (local only — not committed)
+# Documents and SpecKit specs (local only — not committed)
 docs/
+specs/
+.specify/
 ARCHITECTURE.md
 mvp-public-report-case-architecture.md
 backend.zip
@@ -43,3 +45,5 @@ dvhc_2025.sql
 CASE_LIFECYCLE_IMPLEMENTATION_GUIDE.md
 MockUI_extracted/
 MockUI.zip
+
+lambda

@@ -3,8 +3,9 @@ package com.crime_report.modules.dashboard.service;
 import com.crime_report.modules.auth.domain.CurrentUser;
 import com.crime_report.modules.auth.domain.Jurisdiction;
 import com.crime_report.modules.auth.domain.RoleCode;
-import com.crime_report.modules.reportCase.service.InternalReportCaseLocationFilterPolicy;
-import com.crime_report.modules.reportCase.service.InternalReportCaseLocationFilterPolicy.ValidatedLocationFilter;
+import com.crime_report.modules.auth.domain.ScopeLevel;
+import com.crime_report.modules.reportCase.lifecycle.InternalReportCaseLocationFilterPolicy;
+import com.crime_report.modules.reportCase.lifecycle.InternalReportCaseLocationFilterPolicy.ValidatedLocationFilter;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -68,15 +69,18 @@ public class GrafanaDashboardScopeService {
 			return new ScopeCapabilities(false, false, null, null);
 		}
 
-		return switch (narrowest.scopeLevel() == null ? "" : narrowest.scopeLevel().toUpperCase()) {
-			case "ALL" -> new ScopeCapabilities(true, true, null, null);
-			case "PROVINCE" -> new ScopeCapabilities(false, true, narrowest.provinceCode(), null);
-			case "WARD" -> new ScopeCapabilities(
+		ScopeLevel scope = ScopeLevel.parse(narrowest.scopeLevel());
+		if (scope == null) {
+			return new ScopeCapabilities(false, false, narrowest.provinceCode(), narrowest.wardCode());
+		}
+		return switch (scope) {
+			case ALL -> new ScopeCapabilities(true, true, null, null);
+			case PROVINCE -> new ScopeCapabilities(false, true, narrowest.provinceCode(), null);
+			case WARD -> new ScopeCapabilities(
 					false,
 					false,
 					narrowest.provinceCode(),
 					narrowest.wardCode());
-			default -> new ScopeCapabilities(false, false, narrowest.provinceCode(), narrowest.wardCode());
 		};
 	}
 
@@ -84,12 +88,8 @@ public class GrafanaDashboardScopeService {
 		if (jurisdiction.scopeLevel() == null) {
 			return 0;
 		}
-		return switch (jurisdiction.scopeLevel().toUpperCase()) {
-			case "ALL" -> 0;
-			case "PROVINCE" -> 1;
-			case "WARD" -> 2;
-			default -> 3;
-		};
+		ScopeLevel scope = ScopeLevel.parse(jurisdiction.scopeLevel());
+		return scope == null ? 3 : scope.rank();
 	}
 
 	static String normalizeParam(String value) {

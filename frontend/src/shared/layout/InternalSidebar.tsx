@@ -26,9 +26,11 @@ import {
 } from '@mui/material';
 
 import { useAuth } from '@/features/auth/AuthProvider';
+import { hasAdminAccess } from '@/features/auth/adminAccess';
 import { getStoredUser } from '@/features/auth/authStorage';
 import { canResolveRouting } from '@/features/internal/internalCaseAccess';
 import { usePendingRoutingRequests } from '@/features/internal/hooks/usePendingRoutingRequests';
+import type { UserProfile } from '@/shared/api/types';
 import { CrmsLogo } from '@/shared/components/CrmsLogo';
 import { UserAvatar } from '@/shared/components/UserAvatar';
 
@@ -61,10 +63,9 @@ const ROLE_LABEL: Record<AppRole, string> = {
 
 const DRAWER_WIDTH = 216;
 
-function deriveRole(user: { roles?: string[]; permissions?: string[] }): AppRole {
+function deriveRole(user: UserProfile): AppRole {
   const roles = user.roles ?? [];
-  const permissions = user.permissions ?? [];
-  if (permissions.includes('crime_category:manage') || roles.includes('ADMIN')) return 'admin';
+  if (hasAdminAccess(user)) return 'admin';
   if (roles.includes('COMMANDER')) return 'commander';
   if (roles.includes('INVESTIGATOR')) return 'investigator';
   return 'duty_officer';
@@ -219,9 +220,7 @@ export function InternalSidebar({
           to: '/internal/dashboard',
           label: COPY.dashboard,
           icon: <LayoutDashboard size={14} />,
-          show:
-            (user?.roles?.includes('ADMIN') ?? false) ||
-            (user?.roles?.includes('COMMANDER') ?? false),
+          show: adminPermissions.includes('dashboard:read'),
           sectionLabel:
             adminPermissions.includes('report_case:read') || adminPermissions.includes('unit_shift:read')
               ? undefined
@@ -231,7 +230,6 @@ export function InternalSidebar({
     }
 
     const permissions = getStoredUser()?.permissions ?? [];
-    const role = deriveRole(user ?? {});
     return [
       {
         to: '/internal/cases',
@@ -249,7 +247,7 @@ export function InternalSidebar({
         to: '/internal/dashboard',
         label: COPY.dashboard,
         icon: <LayoutDashboard size={14} />,
-        show: role === 'commander' || permissions.includes('report_case:read'),
+        show: permissions.includes('dashboard:read'),
       },
     ] satisfies NavigationItem[];
   }, [pendingRouting.length, user, variant]);

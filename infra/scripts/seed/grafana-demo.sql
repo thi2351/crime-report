@@ -163,7 +163,7 @@ BEGIN
 END;
 $$;
 
--- One workflow step: case_status_histories + matching case_events row.
+-- One workflow step: writes the matching case_events row.
 CREATE OR REPLACE FUNCTION grf_insert_status_transition(
     p_case_id UUID,
     p_from_status TEXT,
@@ -181,18 +181,8 @@ DECLARE
     v_actor_kind TEXT;
     v_actor_role TEXT;
 BEGIN
-    INSERT INTO case_status_histories (
-        id, case_id, from_status, to_status, reason, changed_by, changed_at
-    ) VALUES (
-        gen_random_uuid(),
-        p_case_id,
-        p_from_status,
-        p_to_status,
-        'Grafana demo seed',
-        p_changed_by,
-        p_changed_at
-    );
-
+    -- case_status_histories was dropped in V27 (schema_cleanup_phase1) — case_events is now the
+    -- sole source of truth for status transitions, so only that table gets written below.
     IF p_from_status IS NULL AND p_to_status = 'NEW' THEN
         v_event_type := 'CASE_SUBMITTED';
         v_summary := 'Gửi tin báo';
@@ -210,9 +200,13 @@ BEGIN
         v_actor_role := CASE WHEN p_changed_by IS NOT NULL THEN 'OFFICER' ELSE 'SYSTEM' END;
     END IF;
 
+    -- published_at = p_changed_at (not NULL): this is backfilled historical data, not a live
+    -- action, so it must never be picked up by CaseEventOutboxRelay's `WHERE published_at IS NULL`
+    -- poll — otherwise the relay floods every connected officer's live-notifications SSE stream
+    -- with months of "past" events (50/sec) the moment this seed runs.
     INSERT INTO case_events (
         id, case_id, event_type, actor_kind, actor_user_id, actor_role, actor_label,
-        source, severity, summary, payload, visibility, created_at
+        source, severity, summary, payload, visibility, created_at, published_at
     ) VALUES (
         gen_random_uuid(),
         p_case_id,
@@ -233,6 +227,7 @@ BEGIN
             'reason', 'Grafana demo seed'
         ),
         v_visibility,
+        p_changed_at,
         p_changed_at
     );
 END;
@@ -394,7 +389,7 @@ DECLARE
         'e0000001-0000-4000-8000-000000000003'::UUID,
         'e0000001-0000-4000-8000-000000000004'::UUID
     ];
-    v_ward_codes INTEGER[] := ARRAY[7948, 2572, 7692, 524];
+    v_ward_codes TEXT[] := ARRAY['7948', '2572', '7692', '524'];
     v_unit_ids UUID[] := ARRAY[
         'f0000001-0000-4000-8000-000000000001'::UUID,
         'f0000001-0000-4000-8000-000000000003'::UUID,
@@ -481,8 +476,6 @@ BEGIN
         DELETE FROM case_events
         WHERE case_id IN (SELECT id FROM report_cases WHERE case_code LIKE 'GRF-%');
         DELETE FROM case_assignments
-        WHERE case_id IN (SELECT id FROM report_cases WHERE case_code LIKE 'GRF-%');
-        DELETE FROM case_status_histories
         WHERE case_id IN (SELECT id FROM report_cases WHERE case_code LIKE 'GRF-%');
         DELETE FROM case_dispatch_audits
         WHERE case_id IN (SELECT id FROM report_cases WHERE case_code LIKE 'GRF-%');
@@ -588,11 +581,10 @@ BEGIN
 
                 INSERT INTO report_cases (
                     id, case_code, category_id, description, occurred_at, reported_at, status,
-                    has_weapon, is_happening_now, has_injured_people,
                     urgency_score, urgency_level, urgency_status, urgency_answers,
                     province_code, ward_code, address_text, incident_location,
-                    handling_unit_id, primary_officer_id, receiving_unit_id,
-                    auto_assigned, version, created_at, updated_at
+                    handling_unit_id, receiving_unit_id,
+                    version, created_at, updated_at
                 ) VALUES (
                     v_case_id,
                     v_case_code,
@@ -601,9 +593,6 @@ BEGIN
                     v_reported_at - (random() * INTERVAL '2 hours'),
                     v_reported_at,
                     v_status,
-                    v_weapon,
-                    v_happening,
-                    v_injured,
                     v_score,
                     v_level,
                     'Preliminary',
@@ -621,13 +610,15 @@ BEGIN
                         0.027 + random() * 0.009
                     ),
                     v_unit_ids[v_ward_idx],
-                    v_duty_officer,
                     v_unit_ids[v_ward_idx],
-                    FALSE,
                     1,
                     v_reported_at,
                     v_reported_at
                 );
+                -- primary_officer_id was dropped from report_cases in V27; case_assignments is
+                -- now the sole source of truth the app reads (see ReportCaseJdbcRepository joins).
+                INSERT INTO case_assignments (case_id, user_id, assignment_role, added_by_user_id, created_at)
+                VALUES (v_case_id, v_duty_officer, 'PRIMARY', v_duty_officer, v_reported_at);
                 PERFORM grf_seed_case_lifecycle(
                     v_case_id, v_status, v_reported_at, anchor_date, v_duty_officer
                 );
@@ -663,11 +654,10 @@ BEGIN
 
             INSERT INTO report_cases (
                 id, case_code, category_id, description, occurred_at, reported_at, status,
-                has_weapon, is_happening_now, has_injured_people,
                 urgency_score, urgency_level, urgency_status, urgency_answers,
                 province_code, ward_code, address_text, incident_location,
-                handling_unit_id, primary_officer_id, receiving_unit_id,
-                auto_assigned, version, created_at, updated_at
+                handling_unit_id, receiving_unit_id,
+                version, created_at, updated_at
             ) VALUES (
                 v_case_id,
                 v_case_code,
@@ -676,9 +666,6 @@ BEGIN
                 v_reported_at - (random() * INTERVAL '3 hours'),
                 v_reported_at,
                 v_status,
-                v_weapon,
-                v_happening,
-                v_injured,
                 v_score,
                 v_level,
                 'Preliminary',
@@ -696,13 +683,13 @@ BEGIN
                     0.027 + random() * 0.009
                 ),
                 v_unit_ids[v_ward_idx],
-                v_duty_officer,
                 v_unit_ids[v_ward_idx],
-                FALSE,
                 1,
                 v_reported_at,
                 v_reported_at
             );
+            INSERT INTO case_assignments (case_id, user_id, assignment_role, added_by_user_id, created_at)
+            VALUES (v_case_id, v_duty_officer, 'PRIMARY', v_duty_officer, v_reported_at);
             PERFORM grf_seed_case_lifecycle(
                 v_case_id, v_status, v_reported_at, anchor_date, v_duty_officer
             );
@@ -795,11 +782,10 @@ BEGIN
 
             INSERT INTO report_cases (
                 id, case_code, category_id, description, occurred_at, reported_at, status,
-                has_weapon, is_happening_now, has_injured_people,
                 urgency_score, urgency_level, urgency_status, urgency_answers,
                 province_code, ward_code, address_text, incident_location,
-                handling_unit_id, primary_officer_id, receiving_unit_id,
-                auto_assigned, version, created_at, updated_at
+                handling_unit_id, receiving_unit_id,
+                version, created_at, updated_at
             ) VALUES (
                 v_case_id,
                 v_case_code,
@@ -808,9 +794,6 @@ BEGIN
                 v_reported_at - (random() * INTERVAL '4 hours'),
                 v_reported_at,
                 v_status,
-                v_weapon,
-                v_happening,
-                v_injured,
                 v_score,
                 v_level,
                 'Preliminary',
@@ -828,13 +811,13 @@ BEGIN
                     0.027 + random() * 0.009
                 ),
                 v_unit_ids[v_ward_idx],
-                v_duty_officer,
                 v_unit_ids[v_ward_idx],
-                FALSE,
                 1,
                 v_reported_at,
                 v_reported_at
             );
+            INSERT INTO case_assignments (case_id, user_id, assignment_role, added_by_user_id, created_at)
+            VALUES (v_case_id, v_duty_officer, 'PRIMARY', v_duty_officer, v_reported_at);
             PERFORM grf_seed_case_lifecycle(
                 v_case_id, v_status, v_reported_at, anchor_date, v_duty_officer
             );
@@ -966,11 +949,10 @@ BEGIN
 
             INSERT INTO report_cases (
                 id, case_code, category_id, description, occurred_at, reported_at, status,
-                has_weapon, is_happening_now, has_injured_people,
                 urgency_score, urgency_level, urgency_status, urgency_answers,
                 province_code, ward_code, address_text, incident_location,
-                handling_unit_id, primary_officer_id, receiving_unit_id,
-                auto_assigned, version, created_at, updated_at
+                handling_unit_id, receiving_unit_id,
+                version, created_at, updated_at
             ) VALUES (
                 v_case_id,
                 v_case_code,
@@ -979,9 +961,6 @@ BEGIN
                 v_reported_at - make_interval(mins => (5 + floor(random() * 40))::INT),
                 v_reported_at,
                 v_status,
-                v_weapon,
-                v_happening,
-                v_injured,
                 v_score,
                 v_level,
                 'Preliminary',
@@ -999,13 +978,13 @@ BEGIN
                     0.027 + random() * 0.009
                 ),
                 v_unit_ids[v_ward_idx],
-                v_duty_officer,
                 v_unit_ids[v_ward_idx],
-                FALSE,
                 1,
                 v_reported_at,
                 v_reported_at
             );
+            INSERT INTO case_assignments (case_id, user_id, assignment_role, added_by_user_id, created_at)
+            VALUES (v_case_id, v_duty_officer, 'PRIMARY', v_duty_officer, v_reported_at);
             PERFORM grf_seed_case_lifecycle(
                 v_case_id, v_status, v_reported_at, anchor_date, v_duty_officer
             );
@@ -1027,15 +1006,9 @@ BEGIN
     value := v_case_counter;
     RETURN NEXT;
 
-    metric := 'case_status_histories_inserted';
-    value := (
-        SELECT COUNT(*)
-        FROM case_status_histories csh
-        JOIN report_cases rc ON rc.id = csh.case_id
-        WHERE rc.case_code LIKE 'GRF-%'
-    );
-    RETURN NEXT;
-
+    -- case_status_histories_inserted metric removed: that table was dropped in V27 and
+    -- grf_insert_status_transition now writes only case_events (1:1 with the old dual-write),
+    -- so case_events_inserted below already covers it.
     metric := 'case_events_inserted';
     value := (
         SELECT COUNT(*)
@@ -1106,12 +1079,14 @@ BEGIN
     );
     RETURN NEXT;
 
+    -- case_status_histories.to_status is now case_events.payload->>'toStatus' (case_events is the
+    -- sole source of truth post-V27; grf_insert_status_transition writes it with that same key).
     metric := 'resolved_via_investigation';
     value := (
         SELECT COUNT(DISTINCT rc.id)
         FROM report_cases rc
-        JOIN case_status_histories t ON t.case_id = rc.id AND t.to_status = 'TRANSFERRED_TO_INVESTIGATION'
-        JOIN case_status_histories r ON r.case_id = rc.id AND r.to_status = 'RESOLVED'
+        JOIN case_events t ON t.case_id = rc.id AND t.payload->>'toStatus' = 'TRANSFERRED_TO_INVESTIGATION'
+        JOIN case_events r ON r.case_id = rc.id AND r.payload->>'toStatus' = 'RESOLVED'
         WHERE rc.case_code LIKE 'GRF-%'
           AND rc.deleted_at IS NULL
           AND rc.status = 'RESOLVED'
@@ -1122,14 +1097,14 @@ BEGIN
     value := (
         SELECT COUNT(DISTINCT rc.id)
         FROM report_cases rc
-        JOIN case_status_histories v ON v.case_id = rc.id AND v.to_status = 'VERIFYING'
-        JOIN case_status_histories r ON r.case_id = rc.id AND r.to_status = 'RESOLVED'
+        JOIN case_events v ON v.case_id = rc.id AND v.payload->>'toStatus' = 'VERIFYING'
+        JOIN case_events r ON r.case_id = rc.id AND r.payload->>'toStatus' = 'RESOLVED'
         WHERE rc.case_code LIKE 'GRF-%'
           AND rc.deleted_at IS NULL
           AND rc.status = 'RESOLVED'
           AND NOT EXISTS (
-              SELECT 1 FROM case_status_histories t
-              WHERE t.case_id = rc.id AND t.to_status = 'TRANSFERRED_TO_INVESTIGATION'
+              SELECT 1 FROM case_events t
+              WHERE t.case_id = rc.id AND t.payload->>'toStatus' = 'TRANSFERRED_TO_INVESTIGATION'
           )
     );
     RETURN NEXT;

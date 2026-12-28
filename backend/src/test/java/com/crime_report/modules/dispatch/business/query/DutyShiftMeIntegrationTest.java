@@ -1,9 +1,10 @@
 package com.crime_report.modules.dispatch.business.query;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.modules.auth.business.command.LoginCommand;
 import com.crime_report.modules.auth.business.command.LoginHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
-import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,8 +12,7 @@ import org.springframework.security.oauth2.jwt.JwtDecoder;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@IntegrationTest
-class DutyShiftMeIntegrationTest {
+class DutyShiftMeIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	@Autowired
 	private LoginHandler loginHandler;

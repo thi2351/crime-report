@@ -2,7 +2,7 @@ package com.crime_report.modules.location.service;
 
 import com.crime_report.shared.exception.ReportCaseErrors;
 
-import com.crime_report.modules.location.docEntities.repository.LocationJdbcRepository;
+import com.crime_report.modules.location.docentities.repository.LocationJdbcRepository;
 import com.crime_report.shared.exception.Errors;
 import org.springframework.stereotype.Service;
 

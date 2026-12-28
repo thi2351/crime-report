@@ -4,9 +4,8 @@ import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.dispatch.docentities.repository.DutyShiftJdbcRepository;
 import com.crime_report.modules.dispatch.service.DutyShiftAccessPolicy;
 import com.crime_report.modules.dispatch.service.DutyShiftValidation;
-import com.crime_report.modules.dispatch.webModels.DutyShiftResponse;
-import com.crime_report.modules.reportCase.docEntities.repository.PoliceUnitJdbcRepository;
-import org.springframework.security.access.prepost.PreAuthorize;
+import com.crime_report.modules.dispatch.webmodels.DutyShiftResponse;
+import com.crime_report.modules.reportCase.unit.PoliceUnitJdbcRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,7 +32,6 @@ public class CreateDutyShiftHandler {
 	}
 
 	@Transactional
-	@PreAuthorize("hasAuthority('unit_shift:modify')")
 	public DutyShiftResponse handle(CreateDutyShiftCommand command) {
 		var user = currentUserService.requireCurrentUser();
 		var unit = policeUnitRepository.requireById(command.unitId());

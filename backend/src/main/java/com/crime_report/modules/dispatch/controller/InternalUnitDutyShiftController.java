@@ -4,11 +4,12 @@ import com.crime_report.modules.dispatch.business.command.CreateDutyShiftCommand
 import com.crime_report.modules.dispatch.business.command.CreateDutyShiftHandler;
 import com.crime_report.modules.dispatch.business.query.ListDutyShiftsQuery;
 import com.crime_report.modules.dispatch.business.query.ListDutyShiftsQueryHandler;
-import com.crime_report.modules.dispatch.webModels.CreateDutyShiftRequest;
-import com.crime_report.modules.dispatch.webModels.DutyShiftResponse;
+import com.crime_report.modules.dispatch.webmodels.CreateDutyShiftRequest;
+import com.crime_report.modules.dispatch.webmodels.DutyShiftResponse;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -36,7 +37,7 @@ public class InternalUnitDutyShiftController {
 		this.createHandler = createHandler;
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('unit_shift:read')} */
+	@PreAuthorize("hasAuthority('unit_shift:read')")
 	@GetMapping
 	public List<DutyShiftResponse> listByUnit(
 			@PathVariable UUID unitId,
@@ -48,7 +49,7 @@ public class InternalUnitDutyShiftController {
 		return listHandler.handle(new ListDutyShiftsQuery(unitId, userId, from, to, activeOnly, at));
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('unit_shift:modify')} */
+	@PreAuthorize("hasAuthority('unit_shift:modify')")
 	@PostMapping
 	@ResponseStatus(HttpStatus.CREATED)
 	public DutyShiftResponse create(

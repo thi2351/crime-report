@@ -1,14 +1,14 @@
 package com.crime_report.modules.evidence.business.query;
 
 import com.crime_report.modules.auth.domain.RoleCode;
-import com.crime_report.modules.auth.service.CaseAccessPolicy;
+import com.crime_report.modules.reportCase.lifecycle.CaseAccessPolicy;
 import com.crime_report.modules.auth.service.CurrentUserService;
-import com.crime_report.modules.evidence.docEntities.repository.EvidenceFileJpaRepository;
+import com.crime_report.modules.evidence.docentities.repository.EvidenceFileJpaRepository;
 import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
 import com.crime_report.modules.evidence.service.EvidenceStorageService;
 import com.crime_report.modules.evidence.service.StoredObjectContent;
-import com.crime_report.modules.reportCase.docEntities.repository.ReportCaseJdbcRepository;
-import com.crime_report.modules.reportCase.service.CaseAccessAuditLogger;
+import com.crime_report.modules.reportCase.lifecycle.ReportCaseJdbcRepository;
+import com.crime_report.modules.reportCase.lifecycle.CaseAccessAuditLogger;
 import com.crime_report.shared.exception.ErrorItem;
 import com.crime_report.shared.exception.Errors;
 import org.springframework.stereotype.Service;

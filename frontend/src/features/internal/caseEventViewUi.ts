@@ -1,3 +1,5 @@
+import { INTERNAL_STATUS_LABELS } from '@/features/internal/internalCaseUi';
+
 export type CaseEventDetailItem = {
   label: string;
   value: unknown;
@@ -15,6 +17,9 @@ export type CaseEventView = {
   icon: string;
   severity: string;
   details: CaseEventDetailItem[];
+  /** Raw status codes, set only for STATUS_CHANGED entries. */
+  fromStatus?: string | null;
+  toStatus?: string | null;
 };
 
 export type ActivityLogKind =
@@ -99,24 +104,7 @@ export function splitActivitySentence(sentence: string): { actor: string; action
   return { actor: '', action: sentence };
 }
 
-const ICON_LABELS: Record<string, string> = {
-  'case-created': '●',
-  'status-change': '↔',
-  'case-opened': '◉',
-  'case-closed': '✓',
-  assignment: '👤',
-  routing: '⇄',
-  transfer: '→',
-  evidence: '📎',
-  edit: '✎',
-  default: '•',
-};
-
-export function caseEventIcon(icon: string): string {
-  return ICON_LABELS[icon] ?? ICON_LABELS.default;
-}
-
-export function formatDetailValue(value: unknown): string {
+function formatDetailValue(value: unknown): string {
   if (value == null) return '';
   if (typeof value === 'string') return value;
   if (typeof value === 'number') return String(value);
@@ -147,19 +135,42 @@ function isStatusChange(entry: CaseEventView | undefined): entry is CaseEventVie
   return entry?.eventType === 'STATUS_CHANGED';
 }
 
+/** Labels to codes, for responses without status codes. Both handoff labels have been in use. */
+const STATUS_CODE_BY_LABEL: Record<string, string> = {
+  ...Object.fromEntries(
+    Object.entries(INTERNAL_STATUS_LABELS).map(([code, label]) => [label, code]),
+  ),
+  'Đã chuyển điều tra': 'TRANSFERRED_TO_INVESTIGATION',
+};
+
+function hasStatusCodes(entry: CaseEventView): boolean {
+  return Boolean(entry.fromStatus || entry.toStatus);
+}
+
+/** Statuses to compare: the raw codes, or the detail labels only when both codes are absent. */
+function statusTransition(entry: CaseEventView): { from: string | null; to: string | null } {
+  if (hasStatusCodes(entry)) {
+    return { from: entry.fromStatus ?? null, to: entry.toStatus ?? null };
+  }
+  const from = detailValue(entry, 'Từ');
+  const to = detailValue(entry, 'Sang');
+  return {
+    from: from && (STATUS_CODE_BY_LABEL[from] ?? from),
+    to: to && (STATUS_CODE_BY_LABEL[to] ?? to),
+  };
+}
+
 function isClaimStatusPair(claim: CaseEventView, status: CaseEventView | undefined): boolean {
   if (!isStatusChange(status)) return false;
   if (!sameActor(claim, status) || !sameTimestamp(claim, status)) return false;
-  const from = detailValue(status, 'Từ');
-  const to = detailValue(status, 'Sang');
-  return from === 'Mới' && to === 'Đang xác minh';
+  const { from, to } = statusTransition(status);
+  return from === 'NEW' && to === 'VERIFYING';
 }
 
 function isHandoffStatusPair(handoff: CaseEventView, status: CaseEventView): boolean {
   if (status.eventType !== 'STATUS_CHANGED') return false;
   if (!sameActor(handoff, status) || !sameTimestamp(handoff, status)) return false;
-  const to = detailValue(status, 'Sang');
-  return to === 'Chuyển điều tra';
+  return statusTransition(status).to === 'TRANSFERRED_TO_INVESTIGATION';
 }
 
 function shouldHideEntry(entry: CaseEventView): boolean {
@@ -169,15 +180,14 @@ function shouldHideEntry(entry: CaseEventView): boolean {
   if (entry.eventType !== 'STATUS_CHANGED') {
     return false;
   }
-  const from = detailValue(entry, 'Từ');
-  const to = detailValue(entry, 'Sang');
-  if (!from && to === 'Mới') {
+  const { from, to } = statusTransition(entry);
+  if (!from && to === 'NEW') {
     return true;
   }
   if (from && to && from === to) {
     return true;
   }
-  if (entry.description.startsWith('Trạng thái hồ sơ: Mới')) {
+  if (!hasStatusCodes(entry) && entry.description.startsWith('Trạng thái hồ sơ: Mới')) {
     return true;
   }
   return false;

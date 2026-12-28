@@ -1,5 +1,7 @@
 package com.crime_report.modules.evidence.business.query;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.testsupport.UrgencyTestFixtures;
 
 import java.io.ByteArrayInputStream;
@@ -33,19 +35,16 @@ import com.crime_report.modules.auth.business.command.LoginHandler;
 import com.crime_report.modules.auth.business.command.RegisterCitizenHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
 import com.crime_report.modules.evidence.business.command.UploadEvidenceContentHandler;
-import com.crime_report.modules.reportCase.business.command.SubmitReportCaseCommand;
-import com.crime_report.modules.reportCase.business.command.SubmitReportCaseHandler;
+import com.crime_report.modules.reportCase.lifecycle.SubmitReportCaseCommand;
+import com.crime_report.modules.reportCase.lifecycle.SubmitReportCaseHandler;
 import com.crime_report.testsupport.CitizenTestFixtures;
-import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
 
-@IntegrationTest
 @TestPropertySource(properties = {
-		"spring.datasource.url=jdbc:h2:mem:internal_evidence_view_isolated;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
 		"app.evidence.storage.mode=local",
 		"app.evidence.storage.local.public-base-url=http://localhost:8080"
 })
-class GetInternalEvidenceContentIntegrationTest {
+class GetInternalEvidenceContentIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	private static final Path EVIDENCE_STORAGE_BASE = Path.of("target", "test-output", "internal-evidence-content");
 

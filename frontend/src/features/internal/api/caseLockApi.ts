@@ -1,6 +1,6 @@
-import { authorizedFetch } from '@/shared/api/apiClient';
+import { authorizedFetch, parseProblem } from '@/shared/api/apiClient';
 import { getAccessToken } from '@/features/auth/authStorage';
-import { ApiError, type ProblemDetail } from '@/shared/api/types';
+import { ApiError } from '@/shared/api/types';
 
 export type CaseLockAcquireSuccess = {
   acquired: true;
@@ -10,39 +10,18 @@ export type CaseLockAcquireSuccess = {
 
 export type CaseLockConflict = {
   acquired: false;
-  lockedByOfficerId: string;
+  lockedByOfficerId: string | null; // null if the lock expired before the status lookup resolved it
   lockedByOfficerName?: string | null;
   expiresAt?: string | null;
 };
 
 export type CaseLockAcquireResult =
   | { kind: 'acquired'; lockToken: string; lockedByOfficerId: string }
-  | { kind: 'conflict'; lockedByOfficerId: string; lockedByOfficerName?: string | null; expiresAt?: string | null };
+  | { kind: 'conflict'; lockedByOfficerId: string | null; lockedByOfficerName?: string | null; expiresAt?: string | null };
 
-export type CaseLockStatus = {
-  lockedByOfficerId: string | null;
-  lockedAt: string | null;
-  expiresAt: string | null;
-  lockToken: string | null;
-};
-
-async function parseProblem(response: Response): Promise<ProblemDetail> {
-  try {
-    const data = (await response.json()) as ProblemDetail;
-    return data ?? { status: response.status };
-  } catch {
-    return { status: response.status, detail: response.statusText };
-  }
-}
-
-export async function acquireCaseLock(
-  caseId: string,
-  officerId: string,
-): Promise<CaseLockAcquireResult> {
+export async function acquireCaseLock(caseId: string): Promise<CaseLockAcquireResult> {
   const response = await authorizedFetch(`/api/internal/report-cases/${caseId}/lock`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ officerId }),
   });
 
   const data = (await response.json()) as CaseLockAcquireSuccess | CaseLockConflict;
@@ -68,60 +47,57 @@ export async function acquireCaseLock(
   };
 }
 
-export async function getCaseLockStatus(caseId: string): Promise<CaseLockStatus> {
-  const response = await authorizedFetch(`/api/internal/report-cases/${caseId}/lock`);
-  if (!response.ok) {
-    throw new ApiError(response.status, await parseProblem(response));
-  }
-  return (await response.json()) as CaseLockStatus;
-}
-
-export async function heartbeatCaseLock(
-  caseId: string,
-  officerId: string,
-  lockToken: string,
-): Promise<void> {
+export async function heartbeatCaseLock(caseId: string, lockToken: string): Promise<void> {
   const response = await authorizedFetch(`/api/internal/report-cases/${caseId}/lock/heartbeat`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ officerId, lockToken }),
+    body: JSON.stringify({ lockToken }),
   });
   if (!response.ok) {
     throw new ApiError(response.status, await parseProblem(response));
   }
 }
 
-export async function releaseCaseLock(
-  caseId: string,
-  officerId: string,
-  lockToken: string,
-): Promise<void> {
+export async function releaseCaseLock(caseId: string, lockToken: string): Promise<void> {
   const response = await authorizedFetch(`/api/internal/report-cases/${caseId}/lock`, {
     method: 'DELETE',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ officerId, lockToken }),
+    body: JSON.stringify({ lockToken }),
   });
   if (!response.ok) {
     throw new ApiError(response.status, await parseProblem(response));
   }
 }
 
-/** Best-effort release when the tab is closing (includes auth header). */
+/** Best-effort release on tab close via sendBeacon; hits the unauthenticated /release-beacon endpoint. */
 export function releaseCaseLockBeacon(
   caseId: string,
   officerId: string,
   lockToken: string,
 ): void {
-  const token = getAccessToken();
-  if (!token) return;
   const payload = JSON.stringify({ officerId, lockToken });
-  void fetch(`/api/internal/report-cases/${caseId}/lock`, {
-    method: 'DELETE',
+  const url = `/api/internal/report-cases/${caseId}/lock/release-beacon`;
+
+  let sent = false;
+  try {
+    sent =
+      typeof navigator.sendBeacon === 'function' &&
+      navigator.sendBeacon(url, new Blob([payload], { type: 'application/json' }));
+  } catch {
+    // some browsers throw synchronously instead of returning false — fall through either way
+  }
+  if (sent) return;
+
+  const token = getAccessToken();
+  void fetch(url, {
+    method: 'POST',
     headers: {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     body: payload,
     keepalive: true,
+  }).catch(() => {
+    // best-effort — nothing left to do if even the fallback fails
   });
 }

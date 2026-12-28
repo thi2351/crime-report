@@ -6,9 +6,6 @@ CREATE TABLE IF NOT EXISTS report_cases (
     occurred_at TIMESTAMP,
     reported_at TIMESTAMP NOT NULL,
     status VARCHAR(50) NOT NULL,
-    has_weapon BOOLEAN NOT NULL DEFAULT FALSE,
-    is_happening_now BOOLEAN NOT NULL DEFAULT FALSE,
-    has_injured_people BOOLEAN NOT NULL DEFAULT FALSE,
     urgency_score INTEGER,
     urgency_level VARCHAR(50),
     urgency_status VARCHAR(50),
@@ -21,7 +18,6 @@ CREATE TABLE IF NOT EXISTS report_cases (
     handling_unit_id UUID,
     primary_officer_id UUID,
     receiving_unit_id UUID,
-    auto_assigned BOOLEAN NOT NULL DEFAULT FALSE,
     version INTEGER NOT NULL DEFAULT 1,
     created_at TIMESTAMP NOT NULL,
     updated_at TIMESTAMP NOT NULL,
@@ -228,15 +224,3 @@ CREATE TABLE IF NOT EXISTS case_closure_attachments (
 
 CREATE INDEX IF NOT EXISTS idx_case_closure_attachments_case_id ON case_closure_attachments (case_id);
 
-CREATE TABLE IF NOT EXISTS unit_notifications (
-    id UUID PRIMARY KEY,
-    unit_id UUID NOT NULL,
-    user_id UUID NOT NULL,
-    case_id UUID NOT NULL,
-    source_event_id UUID NOT NULL,
-    notification_type VARCHAR(50) NOT NULL,
-    created_at TIMESTAMP NOT NULL,
-    UNIQUE (source_event_id, user_id)
-);
-
-CREATE INDEX IF NOT EXISTS idx_unit_notifications_user_created ON unit_notifications(user_id, created_at DESC);

@@ -1,0 +1,76 @@
+package com.crime_report.modules.reportCase.lifecycle;
+
+import com.crime_report.modules.reportCase.lifecycle.CaseStaffTargetValidator;
+import com.crime_report.modules.auth.domain.CurrentUser;
+import com.crime_report.modules.reportCase.lifecycle.CommanderStaffPolicy;
+import com.crime_report.modules.auth.service.CurrentUserService;
+import com.crime_report.modules.reportCase.lifecycle.GetInternalReportCaseDetailQueryHandler;
+import com.crime_report.modules.reportCase.lifecycle.CaseAssignmentJdbcRepository;
+import com.crime_report.modules.reportCase.lifecycle.ReportCaseJdbcRepository;
+import com.crime_report.modules.reportCase.lifecycle.CaseAssignmentRole;
+import com.crime_report.modules.reportCase.lifecycle.ReportCaseRow;
+import com.crime_report.modules.reportCase.activity.CaseActivityRecorder;
+import com.crime_report.modules.reportCase.lifecycle.InternalReportCaseDetailResponse;
+import com.crime_report.shared.exception.Errors;
+import com.crime_report.shared.exception.ReportCaseErrors;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.time.Instant;
+import java.util.UUID;
+
+@Service
+public class AddCaseStaffHandler {
+
+	private final ReportCaseJdbcRepository reportCaseRepository;
+	private final CaseAssignmentJdbcRepository caseAssignmentRepository;
+	private final CurrentUserService currentUserService;
+	private final CommanderStaffPolicy commanderStaffPolicy;
+	private final CaseStaffTargetValidator staffTargetValidator;
+	private final CaseActivityRecorder activityRecorder;
+	private final GetInternalReportCaseDetailQueryHandler detailHandler;
+
+	public AddCaseStaffHandler(
+			ReportCaseJdbcRepository reportCaseRepository,
+			CaseAssignmentJdbcRepository caseAssignmentRepository,
+			CurrentUserService currentUserService,
+			CommanderStaffPolicy commanderStaffPolicy,
+			CaseStaffTargetValidator staffTargetValidator,
+			CaseActivityRecorder activityRecorder,
+			GetInternalReportCaseDetailQueryHandler detailHandler) {
+		this.reportCaseRepository = reportCaseRepository;
+		this.caseAssignmentRepository = caseAssignmentRepository;
+		this.currentUserService = currentUserService;
+		this.commanderStaffPolicy = commanderStaffPolicy;
+		this.staffTargetValidator = staffTargetValidator;
+		this.activityRecorder = activityRecorder;
+		this.detailHandler = detailHandler;
+	}
+
+	@Transactional
+	public InternalReportCaseDetailResponse handle(AddCaseStaffCommand command) {
+		CurrentUser commander = currentUserService.requireCurrentUser();
+		ReportCaseRow caseRow = reportCaseRepository.requireById(command.caseId());
+		commanderStaffPolicy.requireCanManageStaff(commander, caseRow);
+		requireSupportingRoleOnly(command.assignmentRole());
+		staffTargetValidator.requireActiveInternalUser(command.userId());
+		requireNotAlreadyAssigned(command.caseId(), command.userId());
+
+		Instant occurredAt = Instant.now();
+		caseAssignmentRepository.insertSupporting(
+				command.caseId(), command.userId(), commander.id(), occurredAt);
+		activityRecorder.recordStaffAdded(command.caseId(), commander, command.userId(), occurredAt);
+		return detailHandler.handle(command.caseId());
+	}
+
+	private static void requireSupportingRoleOnly(String assignmentRole) {
+		if (assignmentRole != null && CaseAssignmentRole.PRIMARY.name().equalsIgnoreCase(assignmentRole)) {
+			throw Errors.badRequest(ReportCaseErrors.CANNOT_ADD_PRIMARY_VIA_STAFF);
+		}
+	}
+
+	private void requireNotAlreadyAssigned(UUID caseId, UUID userId) {
+		if (caseAssignmentRepository.isActiveStaff(caseId, userId)) {
+			throw Errors.badRequest(ReportCaseErrors.STAFF_ALREADY_ASSIGNED);
+		}
+	}
+}

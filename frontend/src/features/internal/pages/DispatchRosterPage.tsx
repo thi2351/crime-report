@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Plus } from 'lucide-react';
 import { toast } from 'sonner';
 
+import { hasAdminAccess } from '@/features/auth/adminAccess';
 import { getStoredUser } from '@/features/auth/authStorage';
 import { getJwtJurisdictions, isNationalScopeLevel } from '@/features/auth/jwtUtils';
-import { listProvinces, listWards, type ProvinceItem, type WardItem } from '@/features/report-case/api/locationApi';
 import {
   createDutyShift,
   deleteDutyShift,
@@ -25,6 +25,7 @@ import {
 import { DutyShiftLiveDashboard } from '@/features/internal/components/DutyShiftLiveDashboard';
 import { DutyShiftWeekCalendar } from '@/features/internal/components/DutyShiftWeekCalendar';
 import { useMyDutyShift } from '@/features/internal/hooks/useMyDutyShift';
+import { useProvinceWardCascade } from '@/features/internal/hooks/useProvinceWardCascade';
 import { useUnitDutyShifts } from '@/features/internal/hooks/useUnitDutyShifts';
 import { useLiveNotifications } from '@/features/internal/hooks/useLiveNotifications';
 import {
@@ -108,9 +109,7 @@ function deriveRosterScopeInfo(): {
   jwtWardCode: string | null;
 } {
   const user = getStoredUser();
-  const isAdminUser =
-    (user?.roles?.includes('ADMIN') ?? false) ||
-    (user?.permissions?.includes('crime_category:manage') ?? false);
+  const isAdminUser = hasAdminAccess(user);
   const jurisdiction = getJwtJurisdictions()[0];
   const scopeLevel = (user?.scopeLevel ?? jurisdiction?.scope_level ?? 'WARD').toUpperCase();
   return {
@@ -149,10 +148,13 @@ export function DispatchRosterPage() {
       scopeLevel === 'PROVINCE' ||
       scopeLevel === 'ALL');
 
-  const [provinces, setProvinces] = useState<ProvinceItem[]>([]);
-  const [wards, setWards] = useState<WardItem[]>([]);
   const [cascadeProvinceCode, setCascadeProvinceCode] = useState('');
   const [cascadeWardCode, setCascadeWardCode] = useState('');
+  // The ward selector also needs the province list, to resolve the auto-set province code.
+  const { provinces, wards } = useProvinceWardCascade(
+    showProvinceSelector || showWardSelector,
+    cascadeProvinceCode,
+  );
 
   const [units, setUnits] = useState<Array<{ id: string; name: string }>>([]);
   const [unitsLoading, setUnitsLoading] = useState(canManage);
@@ -180,29 +182,11 @@ export function DispatchRosterPage() {
   const [deleteTarget, setDeleteTarget] = useState<DutyShift | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  // Load provinces if cascading selectors are shown (ward selector also needs
-  // the province list to resolve the auto-set province code to its numeric id)
-  useEffect(() => {
-    if (!showProvinceSelector && !showWardSelector) return;
-    listProvinces().then(setProvinces).catch(() => {});
-  }, [showProvinceSelector, showWardSelector]);
-
   // Auto-set province for province-scope users so wards can load
   useEffect(() => {
     if (showProvinceSelector || !showWardSelector || !jwtProvinceCode) return;
     setCascadeProvinceCode(jwtProvinceCode);
   }, [showProvinceSelector, showWardSelector, jwtProvinceCode]);
-
-  // Load wards when a province is selected
-  useEffect(() => {
-    if (!cascadeProvinceCode) { setWards([]); setCascadeWardCode(''); return; }
-    const province = provinces.find((p) => p.code === cascadeProvinceCode);
-    if (!province) {
-      // provinces may not be loaded yet (province-scope user); skip clearing wards
-      return;
-    }
-    listWards(province.id).then(setWards).catch(() => setWards([]));
-  }, [cascadeProvinceCode, provinces]);
 
   // Load units filtered by cascade province/ward selection
   useEffect(() => {

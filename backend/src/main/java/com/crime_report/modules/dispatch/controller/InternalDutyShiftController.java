@@ -7,12 +7,13 @@ import com.crime_report.modules.dispatch.business.command.UpdateDutyShiftHandler
 import com.crime_report.modules.dispatch.business.query.GetMyDutyShiftQueryHandler;
 import com.crime_report.modules.dispatch.business.query.ListDutyShiftsQuery;
 import com.crime_report.modules.dispatch.business.query.ListDutyShiftsQueryHandler;
-import com.crime_report.modules.dispatch.webModels.DutyShiftMeResponse;
-import com.crime_report.modules.dispatch.webModels.DutyShiftResponse;
-import com.crime_report.modules.dispatch.webModels.UpdateDutyShiftRequest;
+import com.crime_report.modules.dispatch.webmodels.DutyShiftMeResponse;
+import com.crime_report.modules.dispatch.webmodels.DutyShiftResponse;
+import com.crime_report.modules.dispatch.webmodels.UpdateDutyShiftRequest;
 import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -47,13 +48,13 @@ public class InternalDutyShiftController {
 		this.deleteHandler = deleteHandler;
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('unit_shift:read')} */
+	@PreAuthorize("hasAuthority('unit_shift:read')")
 	@GetMapping("/me")
 	public DutyShiftMeResponse me() {
 		return myShiftHandler.handle();
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('unit_shift:read')} */
+	@PreAuthorize("hasAuthority('unit_shift:read')")
 	@GetMapping
 	public List<DutyShiftResponse> list(
 			@RequestParam(required = false) UUID unitId,
@@ -65,7 +66,7 @@ public class InternalDutyShiftController {
 		return listHandler.handle(new ListDutyShiftsQuery(unitId, userId, from, to, activeOnly, at));
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('unit_shift:modify')} */
+	@PreAuthorize("hasAuthority('unit_shift:modify')")
 	@PatchMapping("/{shiftId}")
 	public DutyShiftResponse update(
 			@PathVariable UUID shiftId,
@@ -74,7 +75,7 @@ public class InternalDutyShiftController {
 				shiftId, request.startsAt(), request.endsAt()));
 	}
 
-	/** PreAuthorize (handler): {@code hasAuthority('unit_shift:modify')} */
+	@PreAuthorize("hasAuthority('unit_shift:modify')")
 	@DeleteMapping("/{shiftId}")
 	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void delete(@PathVariable UUID shiftId) {

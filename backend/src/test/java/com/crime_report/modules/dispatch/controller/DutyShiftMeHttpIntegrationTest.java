@@ -1,6 +1,7 @@
 package com.crime_report.modules.dispatch.controller;
 
-import com.crime_report.testsupport.IntegrationTest;
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -13,8 +14,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Security-only HTTP coverage; on/off-duty behavior is in {@link DutyShiftMeIntegrationTest}. */
-@IntegrationTest
-class DutyShiftMeHttpIntegrationTest {
+class DutyShiftMeHttpIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	@Autowired
 	private WebApplicationContext webApplicationContext;

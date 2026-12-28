@@ -14,9 +14,6 @@ public final class RoutingErrors {
 	public static final ErrorItem INVALID_ROUTING_TARGET =
 			new ErrorItem("targetUnitId", "invalid", "Invalid routing target unit.");
 
-	public static final ErrorItem ROUTING_TARGET_UNIT_REQUIRED =
-			new ErrorItem("targetUnitId", "required", "Target unit is required for unit transfer.");
-
 	public static final ErrorItem ROUTING_SOURCE_UNIT_REQUIRED =
 			new ErrorItem("reportCase", "invalid", "Case must have an assigned unit before routing.");
 
@@ -29,12 +26,6 @@ public final class RoutingErrors {
 
 	public static final ErrorItem ROUTING_REQUEST_STATUS_INVALID =
 			new ErrorItem("status", "invalid", "Invalid routing request status filter.");
-
-	public static final ErrorItem ROUTING_TYPE_REQUIRED =
-			new ErrorItem("routingType", "required", "Routing type is required.");
-
-	public static final ErrorItem ROUTING_REASON_REQUIRED =
-			new ErrorItem("reason", "required", "Routing reason is required.");
 
 	public static final ErrorItem CASE_ALREADY_CLAIMED =
 			new ErrorItem("reportCase", "already_claimed", "This case has already been claimed.");

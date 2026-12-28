@@ -1,7 +1,6 @@
 package com.crime_report.modules.evidence.service;
 
 import com.crime_report.modules.evidence.config.LocalEvidenceStorageProperties;
-import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -106,7 +105,8 @@ class LocalEvidenceStorageServiceTest {
 		var relativeService = new LocalEvidenceStorageService(relative);
 
 		String storageKey = relativeService.buildStorageKey(caseId, evidenceId, "photo.jpg");
-		String url = relativeService.createPresignedPutUrl(storageKey, friendlyEvidenceId, 3600, EvidenceUploaderType.CITIZEN);
+		String url = relativeService.createPresignedPutUrl(
+				storageKey, "/api/citizen/evidences/" + friendlyEvidenceId + "/content", 3600);
 
 		assertThat(url).isEqualTo("/api/citizen/evidences/" + friendlyEvidenceId + "/content");
 	}
@@ -115,7 +115,8 @@ class LocalEvidenceStorageServiceTest {
 	void createPresignedPutUrl_returnsAuthenticatedCitizenPath() {
 		String storageKey = storageService.buildStorageKey(caseId, evidenceId, "photo.jpg");
 
-		String url = storageService.createPresignedPutUrl(storageKey, friendlyEvidenceId, 3600, EvidenceUploaderType.CITIZEN);
+		String url = storageService.createPresignedPutUrl(
+				storageKey, "/api/citizen/evidences/" + friendlyEvidenceId + "/content", 3600);
 
 		assertThat(url).isEqualTo("http://localhost:8080/api/citizen/evidences/" + friendlyEvidenceId + "/content");
 	}
@@ -124,7 +125,8 @@ class LocalEvidenceStorageServiceTest {
 	void createPresignedPutUrl_returnsAuthenticatedInternalPath() {
 		String storageKey = storageService.buildStorageKey(caseId, evidenceId, "photo.jpg");
 
-		String url = storageService.createPresignedPutUrl(storageKey, friendlyEvidenceId, 3600, EvidenceUploaderType.INTERNAL);
+		String url = storageService.createPresignedPutUrl(
+				storageKey, "/api/internal/evidences/" + friendlyEvidenceId + "/content", 3600);
 
 		assertThat(url).isEqualTo("http://localhost:8080/api/internal/evidences/" + friendlyEvidenceId + "/content");
 	}

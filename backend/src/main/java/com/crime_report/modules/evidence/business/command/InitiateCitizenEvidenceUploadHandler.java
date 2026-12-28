@@ -4,8 +4,8 @@ import com.crime_report.modules.auth.service.CurrentUserService;
 import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
 import com.crime_report.modules.evidence.service.EvidenceUploadOrchestrator;
 import com.crime_report.modules.evidence.service.InitiateEvidenceAppendCommand;
-import com.crime_report.modules.evidence.webModels.InitiateEvidenceUploadRequest;
-import com.crime_report.modules.evidence.webModels.InitiateEvidenceUploadResponse;
+import com.crime_report.modules.evidence.webmodels.InitiateEvidenceUploadRequest;
+import com.crime_report.modules.evidence.webmodels.InitiateEvidenceUploadResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

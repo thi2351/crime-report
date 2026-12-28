@@ -1,11 +1,10 @@
 package com.crime_report.modules.urgencyscoring.business.query;
 
-import com.crime_report.modules.reportCase.docEntities.repository.CrimeCategoryJpaRepository;
-import com.crime_report.modules.urgencyscoring.docEntities.repository.UrgencyCriterionJdbcRepository;
-import com.crime_report.modules.urgencyscoring.webModels.CitizenUrgencyCriterionResponse;
+import com.crime_report.modules.reportCase.category.CrimeCategoryJpaRepository;
+import com.crime_report.modules.urgencyscoring.docentities.repository.UrgencyCriterionJdbcRepository;
+import com.crime_report.modules.urgencyscoring.webmodels.CitizenUrgencyCriterionResponse;
 import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.exception.ReportCaseErrors;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -25,7 +24,6 @@ public class GetCitizenUrgencyCriteriaQueryHandler {
 	}
 
 	@Transactional(readOnly = true)
-	@PreAuthorize("hasAuthority('report_case:submit_own')")
 	public List<CitizenUrgencyCriterionResponse> handle(String categoryCode) {
 		var category = categoryRepository.findByCode(categoryCode)
 				.filter(c -> c.isActive() && c.getDeletedAt() == null)

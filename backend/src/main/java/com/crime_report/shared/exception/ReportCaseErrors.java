@@ -42,9 +42,6 @@ public final class ReportCaseErrors {
 	public static final ErrorItem INVALID_STATUS_TRANSITION =
 			new ErrorItem("status", "invalid_transition", "Invalid case status transition.");
 
-	public static final ErrorItem ASSIGNED_UNIT_REQUIRED =
-			new ErrorItem("handlingUnitId", "required", "Investigation unit is required for transfer.");
-
 	public static final ErrorItem NO_ON_DUTY_INVESTIGATOR_AT_UNIT =
 			new ErrorItem("handlingUnitId", "no_on_duty_investigator",
 					"No on-duty investigator is available at the selected unit.");
@@ -114,6 +111,9 @@ public final class ReportCaseErrors {
 	public static final ErrorItem INVALID_SORT_DIRECTION =
 			new ErrorItem("sortDirection", "invalid", "Sort direction must be asc or desc.");
 
+	public static final ErrorItem INVALID_SORT_KEY =
+			new ErrorItem("sortKey", "invalid", "Unsupported sort key.");
+
 	public static final ErrorItem INVALID_REPORTED_RANGE =
 			new ErrorItem("reportedTo", "invalid", "reportedFrom must be before or equal to reportedTo.");
 
@@ -156,9 +156,6 @@ public final class ReportCaseErrors {
 	public static final ErrorItem CLOSE_REQUIRES_CLOSE_ENDPOINT =
 			new ErrorItem("toStatus", "requires_close",
 					"Closing a case requires POST /close with a closure result.");
-
-	public static final ErrorItem CLOSURE_IMMUTABLE =
-			new ErrorItem("closure", "immutable", "Published closure results cannot be modified.");
 
 	public static final ErrorItem MARK_SPAM_NOT_ALLOWED =
 			new ErrorItem("toStatus", "forbidden", "Cannot mark case as spam.");

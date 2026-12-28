@@ -1,0 +1,45 @@
+package com.crime_report.modules.reportCase.note;
+
+import com.crime_report.modules.auth.service.CurrentUserService;
+import com.crime_report.modules.reportCase.note.CaseNoteJdbcRepository;
+import com.crime_report.modules.reportCase.note.CaseNoteVersionJdbcRepository;
+import com.crime_report.modules.reportCase.note.CaseNotePolicy;
+import com.crime_report.modules.reportCase.note.CaseNoteResponseMapper;
+import com.crime_report.modules.reportCase.note.CaseNoteVersionResponse;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+public class GetCaseNoteVersionsQueryHandler {
+
+	private final CurrentUserService currentUserService;
+	private final CaseNotePolicy caseNotePolicy;
+	private final CaseNoteJdbcRepository noteRepository;
+	private final CaseNoteVersionJdbcRepository versionRepository;
+	private final CaseNoteResponseMapper responseMapper;
+
+	public GetCaseNoteVersionsQueryHandler(
+			CurrentUserService currentUserService,
+			CaseNotePolicy caseNotePolicy,
+			CaseNoteJdbcRepository noteRepository,
+			CaseNoteVersionJdbcRepository versionRepository,
+			CaseNoteResponseMapper responseMapper) {
+		this.currentUserService = currentUserService;
+		this.caseNotePolicy = caseNotePolicy;
+		this.noteRepository = noteRepository;
+		this.versionRepository = versionRepository;
+		this.responseMapper = responseMapper;
+	}
+
+	@Transactional(readOnly = true)
+	public List<CaseNoteVersionResponse> handle(UUID caseId, UUID noteId) {
+		var user = currentUserService.requireCurrentUser();
+		caseNotePolicy.requireReadCase(user, caseId);
+		noteRepository.requireByIdAndCaseId(noteId, caseId);
+		return versionRepository.listVersionDetailsByNoteId(noteId).stream()
+				.map(responseMapper::toVersion)
+				.toList();
+	}
+}

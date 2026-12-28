@@ -5,15 +5,16 @@ import com.crime_report.shared.exception.EvidenceErrors;
 import com.crime_report.modules.auth.domain.AccountType;
 import com.crime_report.modules.auth.domain.CurrentUser;
 import com.crime_report.modules.auth.domain.RoleCode;
-import com.crime_report.modules.auth.service.CaseAccessPolicy;
+import com.crime_report.modules.reportCase.lifecycle.CaseAccessPolicy;
 import com.crime_report.modules.auth.service.CurrentUserService;
-import com.crime_report.modules.evidence.docEntities.EvidenceFileEntity;
-import com.crime_report.modules.evidence.docEntities.repository.EvidenceFileJpaRepository;
+import com.crime_report.modules.evidence.docentities.EvidenceFileEntity;
+import com.crime_report.modules.evidence.docentities.repository.EvidenceFileJpaRepository;
 import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
 import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
 import com.crime_report.modules.evidence.service.CaseEvidenceUploadPolicy;
-import com.crime_report.modules.evidence.service.EvidenceStoredObjectVerificationService;
-import com.crime_report.modules.reportCase.service.CaseActivityRecorder;
+import com.crime_report.modules.evidence.service.EvidenceUploadConfirmationService;
+import com.crime_report.modules.evidence.service.StoredUploadService;
+import com.crime_report.modules.reportCase.activity.CaseActivityRecorder;
 import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.exception.ValidatorException;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +33,7 @@ import java.util.UUID;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doNothing;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -54,7 +56,7 @@ class ConfirmEvidenceUploadHandlerTest {
 	private CaseEvidenceUploadPolicy uploadPolicy;
 
 	@Mock
-	private EvidenceStoredObjectVerificationService storedObjectVerificationService;
+	private StoredUploadService storedUploadService;
 
 	@Mock
 	private CaseActivityRecorder activityRecorder;
@@ -71,7 +73,7 @@ class ConfirmEvidenceUploadHandlerTest {
 				currentUserService,
 				caseAccessPolicy,
 				uploadPolicy,
-				storedObjectVerificationService,
+				new EvidenceUploadConfirmationService(evidenceRepository, storedUploadService),
 				activityRecorder);
 		userId = UUID.randomUUID();
 		user = new CurrentUser(userId, "citizen", AccountType.CITIZEN, List.of(RoleCode.CITIZEN), List.of());
@@ -86,7 +88,8 @@ class ConfirmEvidenceUploadHandlerTest {
 		when(evidenceRepository.findByFriendlyEvidenceId(friendlyEvidenceId)).thenReturn(Optional.of(evidence));
 		doNothing().when(caseAccessPolicy).requireCaseOwner(user, evidence.getCaseId());
 		doNothing().when(uploadPolicy).requireInitiator(user, userId);
-		doNothing().when(storedObjectVerificationService).verifyForConfirm(evidence);
+		doNothing().when(storedUploadService)
+				.verify(evidence.getStorageKey(), evidence.getFileSize(), evidence.getMimeType());
 
 		var result = handler.handle(new ConfirmEvidenceUploadCommand(friendlyEvidenceId));
 
@@ -110,7 +113,8 @@ class ConfirmEvidenceUploadHandlerTest {
 		doNothing().when(caseAccessPolicy).requireCaseOwner(user, evidence.getCaseId());
 		doNothing().when(uploadPolicy).requireInitiator(user, userId);
 		doThrow(Errors.badRequest(EvidenceErrors.EVIDENCE_OBJECT_NOT_FOUND))
-				.when(storedObjectVerificationService).verifyForConfirm(evidence);
+				.when(storedUploadService)
+				.verify(evidence.getStorageKey(), evidence.getFileSize(), evidence.getMimeType());
 
 		assertThatThrownBy(() -> handler.handle(new ConfirmEvidenceUploadCommand(friendlyEvidenceId)))
 				.isInstanceOf(ValidatorException.class)
@@ -129,7 +133,8 @@ class ConfirmEvidenceUploadHandlerTest {
 		doNothing().when(caseAccessPolicy).requireCaseOwner(user, evidence.getCaseId());
 		doNothing().when(uploadPolicy).requireInitiator(user, userId);
 		doThrow(Errors.badRequest(EvidenceErrors.EVIDENCE_SIZE_MISMATCH))
-				.when(storedObjectVerificationService).verifyForConfirm(evidence);
+				.when(storedUploadService)
+				.verify(evidence.getStorageKey(), evidence.getFileSize(), evidence.getMimeType());
 
 		assertThatThrownBy(() -> handler.handle(new ConfirmEvidenceUploadCommand(friendlyEvidenceId)))
 				.isInstanceOf(ValidatorException.class)
@@ -148,7 +153,8 @@ class ConfirmEvidenceUploadHandlerTest {
 		doNothing().when(caseAccessPolicy).requireCaseOwner(user, evidence.getCaseId());
 		doNothing().when(uploadPolicy).requireInitiator(user, userId);
 		doThrow(Errors.badRequest(EvidenceErrors.EVIDENCE_MIME_MISMATCH))
-				.when(storedObjectVerificationService).verifyForConfirm(evidence);
+				.when(storedUploadService)
+				.verify(evidence.getStorageKey(), evidence.getFileSize(), evidence.getMimeType());
 
 		assertThatThrownBy(() -> handler.handle(new ConfirmEvidenceUploadCommand(friendlyEvidenceId)))
 				.isInstanceOf(ValidatorException.class)
@@ -174,7 +180,7 @@ class ConfirmEvidenceUploadHandlerTest {
 				.isInstanceOf(ValidatorException.class)
 				.satisfies(ex -> assertThat(((ValidatorException) ex).getHttpCode().value()).isEqualTo(403));
 
-		verify(storedObjectVerificationService, never()).verifyForConfirm(any());
+		verify(storedUploadService, never()).verify(any(), anyLong(), any());
 		verify(evidenceRepository, never()).save(any());
 	}
 
@@ -183,21 +189,6 @@ class ConfirmEvidenceUploadHandlerTest {
 		UUID evidenceId = UUID.randomUUID();
 		EvidenceFileEntity evidence = pendingEvidence(evidenceId, userId);
 		evidence.setUploadStatus(EvidenceUploadStatus.Expired);
-		String friendlyEvidenceId = evidence.getFriendlyEvidenceId();
-		when(evidenceRepository.findByFriendlyEvidenceId(friendlyEvidenceId)).thenReturn(Optional.of(evidence));
-		doNothing().when(caseAccessPolicy).requireCaseOwner(user, evidence.getCaseId());
-		doNothing().when(uploadPolicy).requireInitiator(user, userId);
-
-		assertThatThrownBy(() -> handler.handle(new ConfirmEvidenceUploadCommand(friendlyEvidenceId)))
-				.isInstanceOf(ValidatorException.class)
-				.satisfies(ex -> assertThat(((ValidatorException) ex).getHttpCode().value()).isEqualTo(403));
-	}
-
-	@Test
-	void confirm_rejectsDeletedStatus() {
-		UUID evidenceId = UUID.randomUUID();
-		EvidenceFileEntity evidence = pendingEvidence(evidenceId, userId);
-		evidence.setUploadStatus(EvidenceUploadStatus.Deleted);
 		String friendlyEvidenceId = evidence.getFriendlyEvidenceId();
 		when(evidenceRepository.findByFriendlyEvidenceId(friendlyEvidenceId)).thenReturn(Optional.of(evidence));
 		doNothing().when(caseAccessPolicy).requireCaseOwner(user, evidence.getCaseId());

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 
 import { useAuth } from '@/features/auth/AuthProvider';
 import {
@@ -6,12 +6,7 @@ import {
   getGrafanaEmbedConfig,
   type GrafanaEmbedConfig,
 } from '@/features/internal/api/dashboardApi';
-import {
-  listProvinces,
-  listWards,
-  type ProvinceItem,
-  type WardItem,
-} from '@/features/report-case/api/locationApi';
+import { useProvinceWardCascade } from '@/features/internal/hooks/useProvinceWardCascade';
 import {
   AppAlert,
   AppButton,
@@ -30,16 +25,15 @@ export function CommanderDashboardPage() {
 
   const [config, setConfig] = useState<GrafanaEmbedConfig | null>(null);
   const [iframeSrc, setIframeSrc] = useState<string | null>(null);
-  const [provinces, setProvinces] = useState<ProvinceItem[]>([]);
-  const [wards, setWards] = useState<WardItem[]>([]);
   const [provinceCode, setProvinceCode] = useState<string>(ALL_VALUE);
   const [wardCode, setWardCode] = useState<string>(ALL_VALUE);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const selectedProvince = useMemo(
-    () => provinces.find((province) => province.code === provinceCode),
-    [provinces, provinceCode],
+  // No ward selector means no ward list, so no province is passed. ALL_VALUE matches no province.
+  const { provinces, wards, selectedProvince } = useProvinceWardCascade(
+    Boolean(allowed),
+    config?.canChangeWard ? provinceCode : '',
   );
 
   const loadDashboard = useCallback(
@@ -73,19 +67,8 @@ export function CommanderDashboardPage() {
 
   useEffect(() => {
     if (!allowed) return;
-    void listProvinces().then(setProvinces).catch(() => {});
     void loadDashboard();
   }, [allowed, loadDashboard]);
-
-  useEffect(() => {
-    if (!config?.canChangeWard || !selectedProvince) {
-      setWards([]);
-      return;
-    }
-    void listWards(selectedProvince.id)
-      .then(setWards)
-      .catch(() => setWards([]));
-  }, [config?.canChangeWard, selectedProvince]);
 
   if (!allowed) {
     return (

@@ -6,9 +6,10 @@ import com.crime_report.modules.auth.domain.AccountType;
 import com.crime_report.modules.auth.domain.CurrentUser;
 import com.crime_report.modules.auth.domain.Jurisdiction;
 import com.crime_report.modules.auth.domain.RoleCode;
-import com.crime_report.modules.auth.docEntities.RoleEntity;
-import com.crime_report.modules.auth.docEntities.UserEntity;
-import com.crime_report.modules.auth.docEntities.repository.OfficerJurisdictionJpaRepository;
+import com.crime_report.modules.auth.domain.ScopeLevel;
+import com.crime_report.modules.auth.docentities.RoleEntity;
+import com.crime_report.modules.auth.docentities.UserEntity;
+import com.crime_report.modules.auth.docentities.repository.OfficerJurisdictionJpaRepository;
 import com.crime_report.shared.exception.Errors;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -176,22 +177,15 @@ public class JwtTokenService {
 		if (dbScopeLevel == null || dbScopeLevel.isBlank()) {
 			return null;
 		}
-		return switch (dbScopeLevel.toUpperCase()) {
-			case "ALL" -> "NATIONAL";
-			default -> dbScopeLevel.toUpperCase();
-		};
+		if (ScopeLevel.is(dbScopeLevel, ScopeLevel.ALL)) {
+			return "NATIONAL";
+		}
+		return dbScopeLevel.toUpperCase();
 	}
 
 	private static int jurisdictionScopeRank(Jurisdiction jurisdiction) {
-		if (jurisdiction.scopeLevel() == null) {
-			return 99;
-		}
-		return switch (jurisdiction.scopeLevel().toUpperCase()) {
-			case "ALL" -> 0;
-			case "PROVINCE" -> 1;
-			case "WARD" -> 2;
-			default -> 99;
-		};
+		ScopeLevel scope = ScopeLevel.parse(jurisdiction.scopeLevel());
+		return scope == null ? 99 : scope.rank();
 	}
 
 	private String encodeRefreshToken(UUID userId) {

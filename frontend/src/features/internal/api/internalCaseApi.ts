@@ -3,6 +3,28 @@ import { apiClient } from '@/shared/api/apiClient';
 import type { PageResponse } from '@/features/report-case/api/reportCaseApi';
 import type { CaseEventView } from '@/features/internal/caseEventViewUi';
 
+export const URGENCY_ANSWER_LABELS: Record<string, string> = {
+  HAS_WEAPON: 'Có vũ khí',
+  IS_HAPPENING_NOW: 'Đang diễn ra',
+  HAS_INJURED_PEOPLE: 'Có người bị thương',
+};
+
+export function urgencyAnswerIsTrue(
+  answers: Record<string, boolean> | null | undefined,
+  code: string,
+): boolean {
+  return Boolean(answers?.[code]);
+}
+
+export function trueUrgencyAnswers(
+  answers: Record<string, boolean> | null | undefined,
+): Array<{ code: string; label: string }> {
+  if (!answers) return [];
+  return Object.entries(answers)
+    .filter(([, value]) => value)
+    .map(([code]) => ({ code, label: URGENCY_ANSWER_LABELS[code] ?? code }));
+}
+
 export type InternalCaseStatus =
   | 'NEW'
   | 'VERIFYING'
@@ -24,9 +46,7 @@ export type InternalCaseSummary = {
   provinceCode: string | null;
   wardCode: string | null;
   reportedAt: string;
-  hasWeapon: boolean;
-  isHappeningNow: boolean;
-  hasInjuredPeople: boolean;
+  urgencyAnswers: Record<string, boolean> | null;
   handlingUnitId: string | null;
   primaryOfficerId: string | null;
   primaryOfficerUsername: string | null;
@@ -43,7 +63,6 @@ export type {
   CaseEventDetailItem,
   CaseEventView,
 } from '@/features/internal/caseEventViewUi';
-export { caseEventIcon, formatDetailValue } from '@/features/internal/caseEventViewUi';
 
 export type InternalEvidenceItem = {
   /** Database row id — use for React keys only. */
@@ -77,9 +96,7 @@ export type InternalCaseDetail = {
   description: string;
   occurredAt: string | null;
   reportedAt: string;
-  hasWeapon: boolean;
-  isHappeningNow: boolean;
-  hasInjuredPeople: boolean;
+  urgencyAnswers: Record<string, boolean> | null;
   urgencyScore: number | null;
   urgencyLevel: string | null;
   urgencyStatus: string | null;
@@ -89,6 +106,7 @@ export type InternalCaseDetail = {
   receivingUnitId: string | null;
   primaryOfficerUsername: string | null;
   handlingUnitName: string | null;
+  receivingUnitName: string | null;
   version: number;
   caseStaff: CaseStaffMember[];
   evidenceSummary: {
@@ -152,6 +170,8 @@ export type ListInternalCasesParams = {
   unitQueue?: boolean;
   queuePhase?: 'VERIFICATION' | 'INVESTIGATION';
   search?: string | null;
+  sortKey?: 'caseCode' | 'urgency' | 'status' | 'category' | 'reportedAt' | 'primaryOfficer';
+  sortDirection?: 'asc' | 'desc';
 };
 
 export function listInternalCases(
@@ -160,8 +180,9 @@ export function listInternalCases(
   const search = new URLSearchParams({
     page: String(params.page ?? 0),
     size: String(params.size ?? 20),
-    sortDirection: 'desc',
+    sortDirection: params.sortDirection ?? 'desc',
   });
+  if (params.sortKey) search.set('sortKey', params.sortKey);
   if (params.status) search.set('status', params.status);
   if (params.urgencyLevel) search.set('urgencyLevel', params.urgencyLevel);
   if (params.categoryCode) search.set('categoryCode', params.categoryCode);
@@ -191,7 +212,7 @@ export function claimInternalCase(caseId: string): Promise<InternalCaseDetail> {
 
 export function assignPrimaryOfficer(
   caseId: string,
-  body: { assignedOfficerId: string; version: number; lockToken?: string | null },
+  body: { assignedOfficerId: string; version: number },
 ): Promise<void> {
   return apiClient<void>(`${BASE}/${encodeURIComponent(caseId)}/assignment`, {
     method: 'PATCH',

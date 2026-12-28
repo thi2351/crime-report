@@ -20,6 +20,7 @@ import {
   AppChip,
   AppPageHeader,
   AppSectionCard,
+  AppConfirmDialog,
   AppTextField,
 } from '@/shared/components/app';
 
@@ -73,6 +74,7 @@ export function AdminUrgencyCriteriaPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [rowBusyCode, setRowBusyCode] = useState<string | null>(null);
   const [rowError, setRowError] = useState<string | null>(null);
+  const [pendingDeactivate, setPendingDeactivate] = useState<UrgencyCriterion | null>(null);
 
   async function loadCriteria() {
     setLoading(true);
@@ -146,25 +148,26 @@ export function AdminUrgencyCriteriaPage() {
     }
   }
 
-  async function toggleActive(item: UrgencyCriterion) {
-    if (item.active) {
-      const confirmed = window.confirm(
-        `Ngừng tiêu chí "${item.label}"? Câu hỏi sẽ không hiển thị trong biểu mẫu báo cáo.`,
-      );
-      if (!confirmed) {
-        return;
-      }
-    }
+  async function applyActive(item: UrgencyCriterion, active: boolean) {
     setRowBusyCode(item.code);
     setRowError(null);
     try {
-      await updateUrgencyCriterion(item.code, { active: !item.active });
+      await updateUrgencyCriterion(item.code, { active });
+      setPendingDeactivate(null);
       await loadCriteria();
     } catch (err) {
       setRowError(extractApiError(err));
     } finally {
       setRowBusyCode(null);
     }
+  }
+
+  async function toggleActive(item: UrgencyCriterion) {
+    if (item.active) {
+      setPendingDeactivate(item);
+      return;
+    }
+    await applyActive(item, true);
   }
 
   const isEditing = editingCode !== null;
@@ -355,6 +358,24 @@ export function AdminUrgencyCriteriaPage() {
           className={rowError ? 'mt-4' : undefined}
         />
       </AppSectionCard>
+      <AppConfirmDialog
+        open={pendingDeactivate !== null}
+        onClose={() => {
+          if (!rowBusyCode) {
+            setPendingDeactivate(null);
+          }
+        }}
+        onConfirm={() => {
+          if (pendingDeactivate) {
+            void applyActive(pendingDeactivate, false);
+          }
+        }}
+        title={`Ngừng tiêu chí "${pendingDeactivate?.label ?? ''}"?`}
+        description="Câu hỏi sẽ không hiển thị trong biểu mẫu báo cáo."
+        confirmLabel="Ngừng"
+        confirmColor="error"
+        confirming={rowBusyCode !== null}
+      />
     </div>
   );
 }

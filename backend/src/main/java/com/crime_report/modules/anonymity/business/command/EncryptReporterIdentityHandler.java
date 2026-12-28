@@ -1,7 +1,7 @@
 package com.crime_report.modules.anonymity.business.command;
 
-import com.crime_report.modules.anonymity.docEntities.ReporterIdentityEntity;
-import com.crime_report.modules.anonymity.docEntities.repository.ReporterIdentityJpaRepository;
+import com.crime_report.modules.anonymity.docentities.ReporterIdentityEntity;
+import com.crime_report.modules.anonymity.docentities.repository.ReporterIdentityJpaRepository;
 import com.crime_report.modules.anonymity.service.AnonymityProperties;
 import com.crime_report.modules.anonymity.service.ReporterIdentityEncryptor;
 import org.springframework.stereotype.Service;

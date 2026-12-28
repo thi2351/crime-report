@@ -4,6 +4,5 @@ package com.crime_report.modules.evidence.domain;
 public enum EvidenceUploadStatus {
 	PendingUpload,
 	Uploaded,
-	Expired,
-	Deleted
+	Expired
 }

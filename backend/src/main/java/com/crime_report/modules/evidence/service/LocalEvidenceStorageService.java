@@ -10,7 +10,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import com.crime_report.modules.evidence.config.LocalEvidenceStorageProperties;
-import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
 
 public class LocalEvidenceStorageService implements EvidenceStorageService {
 
@@ -33,19 +32,8 @@ public class LocalEvidenceStorageService implements EvidenceStorageService {
 	}
 
 	@Override
-	public String createPresignedPutUrl(
-			String storageKey,
-			String friendlyEvidenceId,
-			int expirySeconds,
-			EvidenceUploaderType uploaderType) {
-		String pathPrefix = uploaderType == EvidenceUploaderType.INTERNAL
-				? "/api/internal/evidences/"
-				: "/api/citizen/evidences/";
-		String path = pathPrefix + friendlyEvidenceId + "/content";
-		if (publicBaseUrl == null || publicBaseUrl.isBlank()) {
-			return path;
-		}
-		return publicBaseUrl + path;
+	public String createPresignedPutUrl(String storageKey, String localUploadPath, int expirySeconds) {
+		return publicBaseUrl + localUploadPath;
 	}
 
 	@Override

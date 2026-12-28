@@ -10,7 +10,7 @@ class PaginationTest {
 
 	@Test
 	void querySkipsFetchWhenCountIsZero() {
-		var request = PageRequest.firstPage();
+		var request = PageRequest.of(0, 20);
 		boolean[] fetched = { false };
 
 		var response = Pagination.query(

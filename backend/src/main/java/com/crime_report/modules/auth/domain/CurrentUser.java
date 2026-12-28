@@ -3,6 +3,8 @@ package com.crime_report.modules.auth.domain;
 import java.util.List;
 import java.util.UUID;
 
+import com.crime_report.modules.auth.domain.ScopeLevel;
+
 public record CurrentUser(
 		UUID id,
 		String username,
@@ -27,6 +29,6 @@ public record CurrentUser(
 			return true;
 		}
 		return jurisdictions.stream()
-				.anyMatch(j -> "ALL".equalsIgnoreCase(j.scopeLevel()));
+				.anyMatch(j -> ScopeLevel.is(j.scopeLevel(), ScopeLevel.ALL));
 	}
 }

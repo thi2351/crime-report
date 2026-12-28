@@ -6,13 +6,12 @@ import com.crime_report.modules.evidence.business.command.ConfirmEvidenceUploadH
 import com.crime_report.modules.evidence.business.command.InitiateCitizenEvidenceUploadHandler;
 import com.crime_report.modules.evidence.business.command.UploadEvidenceContentHandler;
 import com.crime_report.modules.evidence.business.query.GetEvidenceContentHandler;
-import com.crime_report.modules.evidence.webModels.CancelEvidenceUploadResponse;
-import com.crime_report.modules.evidence.webModels.CancelPendingUploadsByCaseCodeRequest;
-import com.crime_report.modules.evidence.webModels.CancelPendingUploadsRequest;
-import com.crime_report.modules.evidence.webModels.CancelPendingUploadsResponse;
-import com.crime_report.modules.evidence.webModels.ConfirmEvidenceUploadResponse;
-import com.crime_report.modules.evidence.webModels.InitiateEvidenceUploadRequest;
-import com.crime_report.modules.evidence.webModels.InitiateEvidenceUploadResponse;
+import com.crime_report.modules.evidence.webmodels.CancelEvidenceUploadResponse;
+import com.crime_report.modules.evidence.webmodels.CancelPendingUploadsByCaseCodeRequest;
+import com.crime_report.modules.evidence.webmodels.CancelPendingUploadsResponse;
+import com.crime_report.modules.evidence.webmodels.ConfirmEvidenceUploadResponse;
+import com.crime_report.modules.evidence.webmodels.InitiateEvidenceUploadRequest;
+import com.crime_report.modules.evidence.webmodels.InitiateEvidenceUploadResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ContentDisposition;
@@ -60,14 +59,6 @@ public class CitizenEvidenceController {
 		this.initiateUploadHandler = initiateUploadHandler;
 		this.uploadContentHandler = uploadContentHandler;
 		this.getContentHandler = getContentHandler;
-	}
-
-	@PreAuthorize("hasAuthority('evidence:cancel_pending_own')")
-	@PostMapping("/cancel-pending-uploads")
-	public CancelPendingUploadsResponse cancelPendingUploads(
-			@Valid @RequestBody CancelPendingUploadsRequest request) {
-		int count = cancelPendingUploadsHandler.handle(request.toCommand());
-		return new CancelPendingUploadsResponse(count);
 	}
 
 	@PreAuthorize("hasAuthority('evidence:cancel_pending_own')")

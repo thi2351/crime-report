@@ -14,26 +14,29 @@ import {
   type InternalCaseStatus,
   type InternalCaseSummary,
   type PendingRoutingRequest,
+  trueUrgencyAnswers,
+  urgencyAnswerIsTrue,
 } from '@/features/internal/api/internalCaseApi';
 import { canResolveRouting } from '@/features/internal/internalCaseAccess';
 import { DutyShiftChip } from '@/features/internal/components/DutyShiftChip';
 import { useMyDutyShift } from '@/features/internal/hooks/useMyDutyShift';
 import { usePendingRoutingRequests } from '@/features/internal/hooks/usePendingRoutingRequests';
+import { useProvinceWardCascade } from '@/features/internal/hooks/useProvinceWardCascade';
 import { useLiveNotifications } from '@/features/internal/hooks/useLiveNotifications';
 import { listPublicCategories, type PublicCategory } from '@/features/report-case/api/reportCaseApi';
-import { listProvinces, listWards, type ProvinceItem, type WardItem } from '@/features/report-case/api/locationApi';
+import { hasAdminAccess, hasAdminRole } from '@/features/auth/adminAccess';
 import { getStoredUser } from '@/features/auth/authStorage';
 import {
-  formatInternalDate,
   formatCaseAssignment,
   internalStatusLabel,
   internalStatusTinted,
   routingTypeLabel,
   urgencyLabel,
   urgencyTinted,
-  TintedStatusBadge,
 } from '@/features/internal/internalCaseUi';
+import { formatDateTime } from '@/shared/formatDateTime';
 import { CaseCode } from '@/shared/components/CaseCode';
+import { TintedStatusBadge } from '@/shared/components/TintedStatusBadge';
 import { UnderlineTabs } from '@/shared/components/UnderlineTabs';
 import {
   dateRangeToIso,
@@ -127,79 +130,6 @@ type SortDirection = 'asc' | 'desc';
 
 const PAGE_SIZE = 20;
 
-function deriveIsAdminFromStorage(): boolean {
-  const u = getStoredUser();
-  return (u?.roles?.includes('ADMIN') ?? false) || (u?.permissions?.includes('crime_category:manage') ?? false);
-}
-const URGENCY_SORT_ORDER: Record<string, number> = {
-  CRITICAL: 4,
-  HIGH: 3,
-  MEDIUM: 2,
-  LOW: 1,
-};
-const STATUS_SORT_ORDER: Record<InternalCaseStatus, number> = {
-  NEW: 1,
-  VERIFYING: 2,
-  WAITING_FOR_TRANSFER: 3,
-  TRANSFERRED_TO_INVESTIGATION: 4,
-  RESOLVED: 5,
-  SPAM: 6,
-};
-
-function compareCases(
-  left: InternalCaseSummary,
-  right: InternalCaseSummary,
-  sortKey: CaseSortKey,
-  currentUserId: string | null,
-): number {
-  switch (sortKey) {
-    case 'caseCode':
-      return compareText(left.caseCode, right.caseCode);
-    case 'urgency':
-      return compareNumber(
-        URGENCY_SORT_ORDER[left.urgencyLevel?.toUpperCase() ?? ''] ?? 0,
-        URGENCY_SORT_ORDER[right.urgencyLevel?.toUpperCase() ?? ''] ?? 0,
-      ) || compareText(urgencyLabel(left.urgencyLevel), urgencyLabel(right.urgencyLevel));
-    case 'status':
-      return compareNumber(STATUS_SORT_ORDER[left.status], STATUS_SORT_ORDER[right.status])
-        || compareText(internalStatusLabel(left.status), internalStatusLabel(right.status));
-    case 'category':
-      return compareText(left.categoryName, right.categoryName);
-    case 'reportedAt':
-      return compareNumber(Date.parse(left.reportedAt), Date.parse(right.reportedAt));
-    case 'primaryOfficer': {
-      const leftAssignment = formatCaseAssignment(
-        left.primaryOfficerId,
-        left.primaryOfficerUsername,
-        left.handlingUnitName,
-        currentUserId,
-      );
-      const rightAssignment = formatCaseAssignment(
-        right.primaryOfficerId,
-        right.primaryOfficerUsername,
-        right.handlingUnitName,
-        currentUserId,
-      );
-      const leftLabel =
-        leftAssignment.officerLabel ?? (leftAssignment.isUnassigned ? left.handlingUnitName ?? '' : '');
-      const rightLabel =
-        rightAssignment.officerLabel ?? (rightAssignment.isUnassigned ? right.handlingUnitName ?? '' : '');
-      return compareText(leftLabel, rightLabel);
-    }
-    default:
-      return 0;
-  }
-}
-
-function compareText(left: string | null | undefined, right: string | null | undefined): number {
-  return (left ?? '').localeCompare(right ?? '', 'vi', { numeric: true, sensitivity: 'base' });
-}
-
-function compareNumber(left: number, right: number): number {
-  if (left === right) return 0;
-  return left < right ? -1 : 1;
-}
-
 export function OfficerCasesPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -210,20 +140,19 @@ export function OfficerCasesPage() {
   const hasRoutingPermission = canResolveRouting();
   const isInvestigator = user?.roles?.includes('INVESTIGATOR') ?? false;
   const isAdmin = useMemo(
-    () => (user?.roles?.includes('ADMIN') ?? false) || deriveIsAdminFromStorage(),
+    () => hasAdminRole(user) || hasAdminAccess(getStoredUser()),
     [user],
   );
   const isCommander = user?.roles?.includes('COMMANDER') ?? false;
   const { duty, loading: dutyLoading } = useMyDutyShift();
 
   const [queueTab, setQueueTab] = useState<QueueTab | null>(() =>
-    deriveIsAdminFromStorage() ? 'all' : null,
+    hasAdminAccess(getStoredUser()) ? 'all' : null,
   );
 
-  const [provinces, setProvinces] = useState<ProvinceItem[]>([]);
-  const [wards, setWards] = useState<WardItem[]>([]);
   const [locationProvinceCode, setLocationProvinceCode] = useState('');
   const [locationWardCode, setLocationWardCode] = useState('');
+  const { provinces, wards } = useProvinceWardCascade(isAdmin || isCommander, locationProvinceCode);
   const [page, setPage] = useState(0);
   const [statusFilter, setStatusFilter] = useState<InternalCaseStatus | ''>('');
   const [categoryFilter, setCategoryFilter] = useState('');
@@ -264,13 +193,13 @@ export function OfficerCasesPage() {
     const items: Array<{ id: QueueTab; label: string; count?: number }> = [
       { id: 'unit', label: COPY.tabUnit, count: queueTab === 'unit' ? totalElements : undefined },
       { id: 'mine', label: COPY.tabMine, count: queueTab === 'mine' ? totalElements : undefined },
-      { id: 'all', label: tabAllLabel },
+      { id: 'all', label: tabAllLabel, count: queueTab === 'all' ? totalElements : undefined },
     ];
     if (hasRoutingPermission) {
       items.push({
         id: 'pending',
         label: COPY.tabPending,
-        count: pendingRouting.length,
+        count: queueTab === 'pending' ? pendingRouting.length : undefined,
       });
     }
     return items;
@@ -282,26 +211,12 @@ export function OfficerCasesPage() {
     setQueueTab(duty?.onDuty ? 'unit' : 'mine');
   }, [duty, dutyLoading, isAdmin]);
 
-  // Load provinces for admin and commander location filters
-  useEffect(() => {
-    if (!isAdmin && !isCommander) return;
-    listProvinces().then(setProvinces).catch(() => {});
-  }, [isAdmin, isCommander]);
-
   // Auto-set province for province-scope commander so ward list loads
   useEffect(() => {
     if (!isCommander || isNationalScopeLevel(scopeLevel) || scopeLevel === 'WARD') return;
     const jwtProvinceCode = jurisdictions[0]?.province_code;
     if (jwtProvinceCode) setLocationProvinceCode(jwtProvinceCode);
   }, [isCommander, scopeLevel, jurisdictions]);
-
-  // Load wards when province selected
-  useEffect(() => {
-    if (!locationProvinceCode) { setWards([]); setLocationWardCode(''); return; }
-    const province = provinces.find((p) => p.code === locationProvinceCode);
-    if (!province) { setWards([]); return; }
-    listWards(province.id).then(setWards).catch(() => setWards([]));
-  }, [locationProvinceCode, provinces]);
 
   useEffect(() => {
     listPublicCategories().then(setCategories).catch(() => setCategories([]));
@@ -326,6 +241,8 @@ export function OfficerCasesPage() {
     notesFilter,
     locationProvinceCode,
     locationWardCode,
+    sortKey,
+    sortDirection,
   ]);
 
   useEffect(() => {
@@ -380,6 +297,8 @@ export function OfficerCasesPage() {
       search: debouncedCaseCodeFilter.trim() || null,
       provinceCode: useLocationFilter ? locationProvinceCode || null : null,
       wardCode: useLocationFilter ? locationWardCode || null : null,
+      sortKey,
+      sortDirection,
     })
       .then((result) => {
         if (!cancelled) {
@@ -419,6 +338,8 @@ export function OfficerCasesPage() {
     isCommander,
     locationProvinceCode,
     locationWardCode,
+    sortKey,
+    sortDirection,
   ]);
 
   const displayedCases = useMemo(() => {
@@ -441,17 +362,14 @@ export function OfficerCasesPage() {
           .toLowerCase();
         if (!haystack.includes(officerQuery)) return false;
       }
-      if (notesFilter === 'happeningNow' && !c.isHappeningNow) return false;
-      if (notesFilter === 'weapon' && !c.hasWeapon) return false;
+      if (notesFilter === 'happeningNow' && !urgencyAnswerIsTrue(c.urgencyAnswers, 'IS_HAPPENING_NOW')) return false;
+      if (notesFilter === 'weapon' && !urgencyAnswerIsTrue(c.urgencyAnswers, 'HAS_WEAPON')) return false;
       if (notesFilter === 'mine' && c.primaryOfficerId !== currentUserId) return false;
       if (notesFilter === 'unassigned' && c.primaryOfficerId) return false;
       return true;
     });
-    return [...filtered].sort((left, right) => {
-      const order = compareCases(left, right, sortKey, currentUserId);
-      return sortDirection === 'asc' ? order : -order;
-    });
-  }, [cases, officerFilter, notesFilter, currentUserId, sortDirection, sortKey]);
+    return filtered;
+  }, [cases, officerFilter, notesFilter, currentUserId]);
 
   const totalPages = Math.max(1, Math.ceil(totalElements / PAGE_SIZE));
 
@@ -631,7 +549,7 @@ export function OfficerCasesPage() {
           direction: sortKey === 'reportedAt' ? sortDirection : null,
           onToggle: () => toggleSort('reportedAt'),
         },
-        render: (c) => formatInternalDate(c.reportedAt),
+        render: (c) => formatDateTime(c.reportedAt),
       },
       {
         id: 'primaryOfficer',
@@ -655,10 +573,7 @@ export function OfficerCasesPage() {
             c.handlingUnitName,
             currentUserId,
           );
-          return (
-            assignment.officerLabel ??
-            (assignment.isUnassigned ? c.handlingUnitName ?? '—' : '—')
-          );
+          return assignment.officerLabel ?? '—';
         },
       },
       {
@@ -681,16 +596,17 @@ export function OfficerCasesPage() {
           );
           return (
             <div className="flex flex-wrap gap-1 py-0.5">
-              {c.isHappeningNow && (
-                <span className="rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium leading-snug text-destructive">
-                  {COPY.happeningNow}
+              {trueUrgencyAnswers(c.urgencyAnswers).map((answer) => (
+                <span
+                  key={answer.code}
+                  className={
+                    answer.code === 'IS_HAPPENING_NOW'
+                      ? 'rounded bg-destructive/10 px-1.5 py-0.5 text-[10px] font-medium leading-snug text-destructive'
+                      : 'rounded bg-warning/10 px-1.5 py-0.5 text-[10px] font-medium leading-snug text-warning'
+                  }>
+                  {answer.label}
                 </span>
-              )}
-              {c.hasWeapon && (
-                <span className="rounded bg-warning/10 px-1.5 py-0.5 text-[10px] font-medium leading-snug text-warning">
-                  {COPY.hasWeapon}
-                </span>
-              )}
+              ))}
               {assignment.isMine && (
                 <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium leading-snug text-primary">
                   {COPY.badgeMine}
@@ -715,8 +631,8 @@ export function OfficerCasesPage() {
     categoryOptions,
     notesOptions,
     currentUserId,
-    sortDirection,
     sortKey,
+    sortDirection,
   ]);
 
   const pendingColumns = useMemo((): FilterableColumn<PendingRoutingRequest>[] => {

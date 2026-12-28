@@ -1,4 +1,4 @@
-import { formatInternalDate } from '@/features/internal/internalCaseUi';
+import { formatDateTime } from '@/shared/formatDateTime';
 import type { DutyShiftMe } from '@/features/internal/api/internalCaseApi';
 
 const COPY = {
@@ -30,7 +30,7 @@ export function DutyShiftChip({
   }
 
   const unitLabel = duty.unitName ?? duty.wardCode ?? 'Đơn vị';
-  const until = duty.shiftEndsAt ? formatInternalDate(duty.shiftEndsAt) : null;
+  const until = duty.shiftEndsAt ? formatDateTime(duty.shiftEndsAt) : null;
 
   return (
     <span className="inline-flex h-6 max-w-full items-center gap-1 truncate rounded-full border border-emerald-200 bg-emerald-50 px-2.5 text-[11px] font-medium text-emerald-900">

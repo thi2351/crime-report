@@ -1,13 +1,12 @@
 package com.crime_report.modules.urgencyscoring.business.command;
 
-import com.crime_report.modules.urgencyscoring.docEntities.repository.UrgencyCriterionJdbcRepository;
+import com.crime_report.modules.urgencyscoring.docentities.repository.UrgencyCriterionJdbcRepository;
 import com.crime_report.modules.urgencyscoring.domain.UrgencyCriterion;
-import com.crime_report.modules.urgencyscoring.webModels.UpdateUrgencyCriterionRequest;
-import com.crime_report.modules.urgencyscoring.webModels.UrgencyCriterionMapper;
-import com.crime_report.modules.urgencyscoring.webModels.UrgencyCriterionResponse;
+import com.crime_report.modules.urgencyscoring.webmodels.UpdateUrgencyCriterionRequest;
+import com.crime_report.modules.urgencyscoring.webmodels.UrgencyCriterionMapper;
+import com.crime_report.modules.urgencyscoring.webmodels.UrgencyCriterionResponse;
 import com.crime_report.shared.exception.Errors;
 import com.crime_report.shared.exception.ReportCaseErrors;
-import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,7 +22,6 @@ public class UpdateUrgencyCriterionHandler {
 	}
 
 	@Transactional
-	@PreAuthorize("hasAuthority('crime_category:manage')")
 	public UrgencyCriterionResponse handle(String code, UpdateUrgencyCriterionRequest request) {
 		String normalized = code.trim().toUpperCase();
 		var existing = criterionRepository.findByCode(normalized)

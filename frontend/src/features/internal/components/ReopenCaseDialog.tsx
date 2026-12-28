@@ -1,17 +1,9 @@
 import { useState } from 'react';
-import { Loader2 } from 'lucide-react';
 import { reopenCase, type InternalCaseDetail } from '@/features/internal/api/internalCaseApi';
 import { ApiError } from '@/shared/api/types';
 import { classifyMutationError, type MutationConflictKind } from '@/features/internal/caseMutationErrors';
 import { VersionConflictDialog } from '@/features/internal/components/VersionConflictDialog';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { AppButton, AppDialog } from '@/shared/components/app';
 
 const COPY = {
   title: 'Mở lại hồ sơ',
@@ -62,42 +54,27 @@ export function ReopenCaseDialog({
 
   return (
     <>
-      <Dialog
+      <AppDialog
         open={open}
-        onOpenChange={(next) => {
-          if (!next) setError(null);
-          onOpenChange(next);
+        onClose={() => {
+          setError(null);
+          onOpenChange(false);
         }}
-      >
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle>{COPY.title}</DialogTitle>
-            <DialogDescription>{COPY.description}</DialogDescription>
-          </DialogHeader>
-
-          {error && <p className="text-sm text-red-600">{error}</p>}
-
-          <DialogFooter>
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => onOpenChange(false)}
-              className="rounded border border-border px-3 py-2 text-sm"
-            >
+        title={COPY.title}
+        description={COPY.description}
+        actions={
+          <>
+            <AppButton variant="text" disabled={submitting} onClick={() => onOpenChange(false)}>
               {COPY.cancel}
-            </button>
-            <button
-              type="button"
-              disabled={submitting}
-              onClick={() => void handleSubmit()}
-              className="inline-flex items-center gap-2 rounded bg-primary px-3 py-2 text-sm text-primary-foreground disabled:opacity-50"
-            >
-              {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
+            </AppButton>
+            <AppButton variant="contained" loading={submitting} onClick={() => void handleSubmit()}>
               {COPY.confirm}
-            </button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </AppButton>
+          </>
+        }
+      >
+        {error ? <p className="text-sm text-red-600">{error}</p> : null}
+      </AppDialog>
       {conflictKind && (
         <VersionConflictDialog
           open={conflictKind !== null}

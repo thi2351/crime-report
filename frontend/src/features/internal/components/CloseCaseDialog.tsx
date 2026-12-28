@@ -1,5 +1,4 @@
 import { useRef, useState } from 'react';
-import { Loader2 } from 'lucide-react';
 import { putEvidenceContent } from '@/features/evidence/api/evidenceApi';
 import {
   closeCase,
@@ -11,14 +10,7 @@ import {
 import { ApiError } from '@/shared/api/types';
 import { classifyMutationError, type MutationConflictKind } from '@/features/internal/caseMutationErrors';
 import { VersionConflictDialog } from '@/features/internal/components/VersionConflictDialog';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { AppButton, AppDialog } from '@/shared/components/app';
 
 const COPY = {
   title: 'Đóng hồ sơ — Hoàn tất xử lý',
@@ -112,19 +104,25 @@ export function CloseCaseDialog({
 
   return (
     <>
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!next) reset();
-        onOpenChange(next);
-      }}
-    >
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>{COPY.title}</DialogTitle>
-          <DialogDescription>{COPY.description}</DialogDescription>
-        </DialogHeader>
-
+      <AppDialog
+        open={open}
+        onClose={() => {
+          reset();
+          onOpenChange(false);
+        }}
+        title={COPY.title}
+        description={COPY.description}
+        actions={
+          <>
+            <AppButton variant="text" disabled={submitting} onClick={() => onOpenChange(false)}>
+              {COPY.cancel}
+            </AppButton>
+            <AppButton variant="contained" loading={submitting} onClick={() => void handleSubmit()}>
+              {COPY.confirm}
+            </AppButton>
+          </>
+        }
+      >
         <div className="space-y-3">
           <label className="block text-sm">
             <span className="font-medium text-foreground">{COPY.resultLabel}</span>
@@ -146,52 +144,31 @@ export function CloseCaseDialog({
                 className="hidden"
                 onChange={(e) => setFile(e.target.files?.[0] ?? null)}
               />
-              <button
+              <AppButton
                 type="button"
+                variant="outlined"
                 disabled={submitting}
                 onClick={() => fileInputRef.current?.click()}
-                className="rounded border border-border px-3 py-1.5 text-sm hover:bg-canvas disabled:opacity-50"
               >
                 {COPY.pickFile}
-              </button>
+              </AppButton>
               {file && <span className="text-xs text-muted-foreground truncate">{file.name}</span>}
             </div>
           </div>
 
           {error && <p className="text-sm text-red-600">{error}</p>}
         </div>
-
-        <DialogFooter>
-          <button
-            type="button"
-            disabled={submitting}
-            onClick={() => onOpenChange(false)}
-            className="rounded border border-border px-3 py-2 text-sm"
-          >
-            {COPY.cancel}
-          </button>
-          <button
-            type="button"
-            disabled={submitting}
-            onClick={() => void handleSubmit()}
-            className="inline-flex items-center gap-2 rounded bg-primary px-3 py-2 text-sm text-primary-foreground disabled:opacity-50"
-          >
-            {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-            {COPY.confirm}
-          </button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-    {conflictKind && (
-      <VersionConflictDialog
-        open={conflictKind !== null}
-        kind={conflictKind}
-        onOpenChange={(next) => {
-          if (!next) setConflictKind(null);
-        }}
-        onRefresh={onSuccess}
-      />
-    )}
+      </AppDialog>
+      {conflictKind && (
+        <VersionConflictDialog
+          open={conflictKind !== null}
+          kind={conflictKind}
+          onOpenChange={(next) => {
+            if (!next) setConflictKind(null);
+          }}
+          onRefresh={onSuccess}
+        />
+      )}
     </>
   );
 }

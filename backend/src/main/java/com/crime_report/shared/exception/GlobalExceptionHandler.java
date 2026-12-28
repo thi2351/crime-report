@@ -23,6 +23,7 @@ import org.springframework.validation.ObjectError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 
 import jakarta.validation.ConstraintViolationException;
 
@@ -126,6 +127,17 @@ public class GlobalExceptionHandler {
 				"code", "access_denied",
 				"message", message)));
 		return ResponseEntity.status(HttpStatus.FORBIDDEN).body(problem);
+	}
+
+	/**
+	 * The client (SSE subscriber, usually) disconnected mid-response — e.g. tab closed, network
+	 * drop. Writing a JSON ProblemDetail here would itself fail (the response's Content-Type is
+	 * already locked to text/event-stream), producing a second, noisier stack trace for the same
+	 * non-event. Nothing to send to a party that's already gone; just record it quietly.
+	 */
+	@ExceptionHandler(AsyncRequestNotUsableException.class)
+	public void onAsyncRequestNotUsable(AsyncRequestNotUsableException ex) {
+		log.debug("Async request no longer usable (client disconnected)", ex);
 	}
 
 	@ExceptionHandler(Exception.class)

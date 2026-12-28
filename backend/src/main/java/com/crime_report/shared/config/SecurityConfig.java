@@ -2,6 +2,7 @@ package com.crime_report.shared.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -13,7 +14,7 @@ import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
 import com.crime_report.modules.dashboard.security.GrafanaProxyCookieAuthenticationFilter;
-import com.crime_report.modules.reportCase.security.SseTokenQueryParamFilter;
+import com.crime_report.modules.reportCase.activity.SseTokenQueryParamFilter;
 
 @Configuration
 @EnableWebSecurity
@@ -43,6 +44,7 @@ public class SecurityConfig {
 						.requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/refresh").permitAll()
 						.requestMatchers("/api/public/**").permitAll()
 						.requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+						.requestMatchers(HttpMethod.POST, "/api/internal/report-cases/*/lock/release-beacon").permitAll()
 						.requestMatchers("/api/auth/me").authenticated()
 						.requestMatchers("/api/citizen/**").hasRole("CITIZEN")
 						.requestMatchers("/api/internal/dashboard/grafana/**").authenticated()

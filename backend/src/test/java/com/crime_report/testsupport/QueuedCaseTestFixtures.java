@@ -1,7 +1,7 @@
 package com.crime_report.testsupport;
 
-import com.crime_report.modules.reportCase.domain.CaseAssignmentRole;
-import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
+import com.crime_report.modules.reportCase.lifecycle.CaseAssignmentRole;
+import com.crime_report.modules.reportCase.lifecycle.InternalCaseStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.sql.Timestamp;
@@ -61,12 +61,10 @@ public final class QueuedCaseTestFixtures {
 				"""
 				INSERT INTO report_cases (
 				    id, case_code, category_id, description, occurred_at, reported_at,
-				    status, has_weapon, is_happening_now, has_injured_people,
-				    urgency_score, urgency_level, urgency_status,
-				    province_code, ward_code, address_text,
-				    handling_unit_id, receiving_unit_id,
-				    auto_assigned, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				    status, urgency_score, urgency_level, urgency_status,
+				    province_code, ward_code, address_text, incident_location,
+				    handling_unit_id, receiving_unit_id, version, created_at, updated_at
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ST_SetSRID(ST_MakePoint(106.7, 10.8), 4326)::geography, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
@@ -75,9 +73,6 @@ public final class QueuedCaseTestFixtures {
 				Timestamp.from(now),
 				Timestamp.from(now),
 				status.name(),
-				false,
-				false,
-				false,
 				50,
 				"MEDIUM",
 				"Preliminary",
@@ -86,7 +81,6 @@ public final class QueuedCaseTestFixtures {
 				"Test address",
 				handlingUnitId,
 				receivingUnitId,
-				false,
 				1,
 				Timestamp.from(now),
 				Timestamp.from(now));
@@ -110,11 +104,10 @@ public final class QueuedCaseTestFixtures {
 				"""
 				INSERT INTO report_cases (
 				    id, case_code, category_id, description, occurred_at, reported_at, status,
-				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
-				    province_code, ward_code, address_text,
+				    province_code, ward_code, address_text, incident_location,
 				    handling_unit_id, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ST_SetSRID(ST_MakePoint(106.7, 10.8), 4326)::geography, ?, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
@@ -123,9 +116,6 @@ public final class QueuedCaseTestFixtures {
 				Timestamp.from(reportedAt),
 				Timestamp.from(reportedAt),
 				status.name(),
-				false,
-				false,
-				false,
 				urgencyScore,
 				"MEDIUM",
 				"Preliminary",

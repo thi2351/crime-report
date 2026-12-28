@@ -3,18 +3,17 @@ package com.crime_report.modules.evidence.business.command;
 import com.crime_report.shared.exception.EvidenceErrors;
 
 import com.crime_report.modules.auth.service.CurrentUserService;
-import com.crime_report.modules.evidence.docEntities.repository.EvidenceFileJpaRepository;
+import com.crime_report.modules.evidence.docentities.repository.EvidenceFileJpaRepository;
 import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
 import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
 import com.crime_report.modules.evidence.service.CaseEvidenceUploadPolicy;
-import com.crime_report.modules.evidence.service.EvidenceStorageService;
+import com.crime_report.modules.evidence.service.StoredUploadService;
 import com.crime_report.shared.exception.ErrorItem;
 import com.crime_report.shared.exception.Errors;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.io.InputStream;
-import java.time.Instant;
 
 @Service
 public class UploadEvidenceContentHandler {
@@ -22,17 +21,17 @@ public class UploadEvidenceContentHandler {
 	private final EvidenceFileJpaRepository evidenceRepository;
 	private final CurrentUserService currentUserService;
 	private final CaseEvidenceUploadPolicy uploadPolicy;
-	private final EvidenceStorageService storageService;
+	private final StoredUploadService storedUploadService;
 
 	public UploadEvidenceContentHandler(
 			EvidenceFileJpaRepository evidenceRepository,
 			CurrentUserService currentUserService,
 			CaseEvidenceUploadPolicy uploadPolicy,
-			EvidenceStorageService storageService) {
+			StoredUploadService storedUploadService) {
 		this.evidenceRepository = evidenceRepository;
 		this.currentUserService = currentUserService;
 		this.uploadPolicy = uploadPolicy;
-		this.storageService = storageService;
+		this.storedUploadService = storedUploadService;
 	}
 
 	@Transactional
@@ -57,10 +56,6 @@ public class UploadEvidenceContentHandler {
 			throw Errors.forbidden(new ErrorItem("upload", "invalid_state", "Evidence is not pending upload"));
 		}
 
-		if (evidence.getUploadExpiresAt() != null && evidence.getUploadExpiresAt().isBefore(Instant.now())) {
-			throw Errors.forbidden(new ErrorItem("upload", "expired", "Upload URL has expired"));
-		}
-
 		uploadPolicy.requireInitiator(user, evidence.getUploadedByUserId());
 
 		if (expectedUploader == EvidenceUploaderType.CITIZEN) {
@@ -69,10 +64,7 @@ public class UploadEvidenceContentHandler {
 			uploadPolicy.requireInternalUploadCase(user, evidence.getCaseId());
 		}
 
-		if (contentLength > 0 && evidence.getFileSize() > 0 && contentLength != evidence.getFileSize()) {
-			throw Errors.badRequest(new ErrorItem("upload", "size_mismatch", "Content-Length does not match declared file size"));
-		}
-
-		storageService.writeObject(evidence.getStorageKey(), body, contentLength);
+		storedUploadService.writeContent(
+				evidence.getStorageKey(), evidence.getUploadExpiresAt(), evidence.getFileSize(), body, contentLength);
 	}
 }

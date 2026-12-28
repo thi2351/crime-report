@@ -1,6 +1,6 @@
 package com.crime_report.modules.auth.service;
 
-import com.crime_report.modules.auth.docEntities.repository.PermissionJpaRepository;
+import com.crime_report.modules.auth.docentities.repository.PermissionJpaRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

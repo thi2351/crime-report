@@ -10,15 +10,20 @@ spring:
     enabled: false
   autoconfigure:
     exclude:
-      - org.springframework.boot.autoconfigure.data.redis.DataRedisAutoConfiguration
-      - org.springframework.boot.kafka.autoconfigure.KafkaAutoConfiguration
+      - org.springframework.boot.data.redis.autoconfigure.DataRedisAutoConfiguration
+
+logging:
+  level:
+    root: WARN
+    com.crime_report: INFO
 
 app:
   evidence:
     storage:
       mode: local
       local:
-        base-path: ${java.io.tmpdir}/crime-report-test-evidence
+        # Isolated per Spring context, same as the H2 datasource URL above.
+        base-path: ${java.io.tmpdir}/crime-report-test-evidence-${random.uuid}
   jwt:
     secret: test-jwt-secret-key-at-least-32-chars-long
     issuer: crime-report-test

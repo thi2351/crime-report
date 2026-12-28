@@ -1,5 +1,7 @@
 package com.crime_report.modules.evidence.business.command;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
 import com.crime_report.testsupport.UrgencyTestFixtures;
 
 import com.crime_report.shared.exception.EvidenceErrors;
@@ -8,16 +10,14 @@ import com.crime_report.modules.anonymity.service.StubSubjectLookupKeyDeriver;
 import com.crime_report.modules.auth.business.command.RegisterCitizenHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
 import com.crime_report.modules.evidence.service.EvidenceStorageService;
-import com.crime_report.modules.evidence.webModels.InitiateEvidenceUploadRequest;
-import com.crime_report.modules.evidence.webModels.EvidenceFileMetadataRequest;
-import com.crime_report.modules.reportCase.business.command.SubmitReportCaseCommand;
-import com.crime_report.modules.reportCase.business.command.SubmitReportCaseHandler;
-import com.crime_report.modules.reportCase.docEntities.repository.CitizenCaseLinkJdbcRepository;
-import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
-import com.crime_report.shared.exception.Errors;
+import com.crime_report.modules.evidence.webmodels.InitiateEvidenceUploadRequest;
+import com.crime_report.modules.evidence.webmodels.EvidenceFileMetadataRequest;
+import com.crime_report.modules.reportCase.lifecycle.SubmitReportCaseCommand;
+import com.crime_report.modules.reportCase.lifecycle.SubmitReportCaseHandler;
+import com.crime_report.modules.reportCase.lifecycle.CitizenCaseLinkJdbcRepository;
+import com.crime_report.modules.reportCase.lifecycle.InternalCaseStatus;
 import com.crime_report.shared.exception.ValidatorException;
 import com.crime_report.testsupport.CitizenTestFixtures;
-import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -44,13 +44,9 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@IntegrationTest
-@TestPropertySource(properties =
-		"spring.datasource.url=jdbc:h2:mem:report_case_test_evidence_initiate;MODE=PostgreSQL;DB_CLOSE_DELAY=-1")
-class InitiateCitizenEvidenceUploadIntegrationTest {
+class InitiateCitizenEvidenceUploadIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	private static final UUID CATEGORY_ID = UUID.fromString("e0000001-0000-4000-8000-000000000001");
 
@@ -91,7 +87,7 @@ class InitiateCitizenEvidenceUploadIntegrationTest {
 		when(storageService.buildStorageKey(any(), any(), anyString()))
 				.thenAnswer(inv -> "cases/" + inv.getArgument(0) + "/" + inv.getArgument(1) + "_" + inv.getArgument(2));
 		when(storageService.bucket()).thenReturn("evidence");
-		when(storageService.createPresignedPutUrl(anyString(), any(), anyInt(), any()))
+		when(storageService.createPresignedPutUrl(anyString(), anyString(), anyInt()))
 				.thenAnswer(inv -> "https://storage.test/upload/" + inv.getArgument(0));
 	}
 
@@ -194,11 +190,10 @@ class InitiateCitizenEvidenceUploadIntegrationTest {
 				"""
 				INSERT INTO report_cases (
 				    id, case_code, category_id, description, occurred_at, reported_at, status,
-				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
-				    province_code, ward_code, address_text,
+				    province_code, ward_code, address_text, incident_location,
 				    version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ST_SetSRID(ST_MakePoint(106.7, 10.8), 4326)::geography, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
@@ -207,9 +202,6 @@ class InitiateCitizenEvidenceUploadIntegrationTest {
 				Timestamp.from(now),
 				Timestamp.from(now),
 				status.name(),
-				false,
-				false,
-				false,
 				50,
 				"MEDIUM",
 				"Preliminary",

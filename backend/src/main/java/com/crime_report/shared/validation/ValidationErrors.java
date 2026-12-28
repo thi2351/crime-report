@@ -30,14 +30,6 @@ public final class ValidationErrors {
 		return this;
 	}
 
-	public ValidationErrors addIfNull(Object value, ErrorItem error) {
-		return addIf(value == null, error);
-	}
-
-	public ValidationErrors addIfBlank(String value, ErrorItem error) {
-		return addIf(value == null || value.isBlank(), error);
-	}
-
 	public boolean hasAny() {
 		return !items.isEmpty();
 	}

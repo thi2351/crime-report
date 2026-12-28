@@ -1,0 +1,102 @@
+package com.crime_report.modules.reportCase.lifecycle;
+
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
+import com.crime_report.modules.auth.business.command.LoginCommand;
+import com.crime_report.modules.auth.business.command.LoginHandler;
+import com.crime_report.modules.auth.business.command.RegisterCitizenHandler;
+import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
+import com.crime_report.modules.auth.service.JwtTokenService;
+import com.crime_report.modules.evidence.service.EvidenceStorageService;
+import com.crime_report.modules.reportCase.lifecycle.SubmitReportCaseHandler;
+import com.crime_report.modules.reportCase.lifecycle.InternalCaseStatus;
+import com.crime_report.modules.reportCase.lifecycle.UnitQueueRouter;
+import com.crime_report.testsupport.DispatchRoutingTestFixtures;
+import com.crime_report.testsupport.TestSecurityContext;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+
+import java.util.UUID;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * Unit queue submit path — detail GET is read-only until claim (story 10.10 removes legacy auto-VERIFYING).
+ */
+class GetInternalReportCaseDetailDispatchIntegrationTest extends AbstractPostgresIntegrationTest {
+
+	private static final UUID UNIT_W7948 = UUID.fromString("f0000001-0000-4000-8000-000000000001");
+	private static final String DISPATCH_DETAIL_CASE_DESCRIPTION = "Dispatch to detail integration test case";
+
+	@MockitoBean
+	EvidenceStorageService storageService;
+
+	@Autowired
+	private RegisterCitizenHandler registerHandler;
+
+	@Autowired
+	private SubmitReportCaseHandler submitHandler;
+
+	@Autowired
+	private UnitQueueRouter unitQueueRouter;
+
+	@Autowired
+	private GetInternalReportCaseDetailQueryHandler detailHandler;
+
+	@Autowired
+	private LoginHandler loginHandler;
+
+	@Autowired
+	private JwtDecoder jwtDecoder;
+
+	@Autowired
+	private JwtTokenService jwtTokenService;
+
+	@Autowired
+	private JwtAuthenticationConverter jwtAuthenticationConverter;
+
+	@Autowired
+	private JdbcTemplate jdbc;
+
+	@BeforeEach
+	void resetDispatchDetailCases() {
+		com.crime_report.testsupport.TestCaseCleanup.deleteCasesWhere(
+				jdbc, "description = ?", DISPATCH_DETAIL_CASE_DESCRIPTION);
+	}
+
+	@Test
+	void queuedCaseDetailStaysNewWithoutOfficerAssignment() {
+		UUID caseId = DispatchRoutingTestFixtures.submitCaseForWard7948(
+				registerHandler,
+				submitHandler,
+				jwtDecoder,
+				jwtAuthenticationConverter,
+				jwtTokenService,
+				"dispatch.detail.queue",
+				DISPATCH_DETAIL_CASE_DESCRIPTION);
+		unitQueueRouter.routeOnCitizenSubmit(caseId);
+
+		authenticateOfficer();
+
+		var detail = detailHandler.handle(caseId);
+
+		assertThat(detail.id()).isEqualTo(caseId);
+		assertThat(detail.primaryOfficerId()).isNull();
+		assertThat(detail.handlingUnitId()).isEqualTo(UNIT_W7948);
+		assertThat(detail.status()).isEqualTo(InternalCaseStatus.NEW.name());
+		assertThat(detail.activityLog()).anySatisfy(entry ->
+				assertThat(entry.eventType()).isEqualTo("CASE_QUEUED"));
+		assertThat(detail.activityLog()).noneSatisfy(entry ->
+				assertThat(entry.eventType()).isEqualTo("OFFICER_ASSIGNED"));
+	}
+
+	private void authenticateOfficer() {
+		var login = loginHandler.handle(new LoginCommand("officer.demo", "Password123!"));
+		TestSecurityContext.setJwt(jwtDecoder.decode(login.accessToken()), jwtAuthenticationConverter);
+	}
+}

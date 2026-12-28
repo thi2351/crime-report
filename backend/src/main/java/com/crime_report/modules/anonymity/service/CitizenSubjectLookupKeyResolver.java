@@ -25,8 +25,4 @@ public class CitizenSubjectLookupKeyResolver {
 		}
 		return List.of(primary, legacy);
 	}
-
-	public static String primaryOnly(SubjectLookupKeyDeriver deriver, UUID userId) {
-		return deriver.compute(userId);
-	}
 }

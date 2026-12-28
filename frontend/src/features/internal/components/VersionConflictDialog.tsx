@@ -2,15 +2,7 @@ import {
   MUTATION_CONFLICT_COPY,
   type MutationConflictKind,
 } from '@/features/internal/caseMutationErrors';
-import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+import { AppButton, AppDialog } from '@/shared/components/app';
 
 export function VersionConflictDialog({
   open,
@@ -26,27 +18,30 @@ export function VersionConflictDialog({
   const copy = MUTATION_CONFLICT_COPY[kind];
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{copy.title}</DialogTitle>
-          <DialogDescription>{copy.description}</DialogDescription>
-        </DialogHeader>
-        <DialogFooter className="gap-2 sm:gap-0">
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+    <AppDialog
+      open={open}
+      onClose={() => onOpenChange(false)}
+      title={copy.title}
+      description={copy.description}
+      maxWidth="xs"
+      actions={
+        <>
+          <AppButton variant="text" onClick={() => onOpenChange(false)}>
             Đóng
-          </Button>
-          <Button
-            type="button"
+          </AppButton>
+          <AppButton
+            variant="contained"
             onClick={() => {
               onRefresh();
               onOpenChange(false);
             }}
           >
             {copy.refreshLabel}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          </AppButton>
+        </>
+      }
+    >
+      {''}
+    </AppDialog>
   );
 }

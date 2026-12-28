@@ -24,7 +24,7 @@ class PageResponseTest {
 
 	@Test
 	void emptyPageHasNoContent() {
-		var response = PageResponse.empty(PageRequest.firstPage());
+		var response = PageResponse.empty(PageRequest.of(0, 20));
 		assertThat(response.hasContent()).isFalse();
 		assertThat(response.totalPages()).isZero();
 		assertThat(response.isFirst()).isTrue();

@@ -7,21 +7,12 @@ import { listMyCases, type CitizenCaseSummary } from '@/features/report-case/api
 import {
   citizenStatusBadge,
   citizenStatusDotColor,
-  TintedStatusBadge,
 } from '@/features/report-case/citizenCaseUi';
+import { formatDateTime } from '@/shared/formatDateTime';
 import { CaseCode } from '@/shared/components/CaseCode';
 import { StatusDot } from '@/shared/components/StatusDot';
+import { TintedStatusBadge } from '@/shared/components/TintedStatusBadge';
 import { UnifiedList, UnifiedListRow } from '@/shared/components/UnifiedList';
-
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleString('vi-VN', {
-    day: '2-digit',
-    month: '2-digit',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-}
 
 export function CitizenHomePage() {
   const { user } = useAuth();
@@ -108,10 +99,10 @@ export function CitizenHomePage() {
                 <div className="min-w-0 flex-1">
                   <div className="mb-0.5 flex flex-wrap items-center gap-2">
                     <CaseCode>{c.caseCode}</CaseCode>
-                    <TintedStatusBadge badge={citizenStatusBadge(c.publicStatus)} />
+                    <TintedStatusBadge badge={citizenStatusBadge(c.publicStatus)} compact />
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    {c.categoryName} · {formatDate(c.reportedAt)}
+                    {c.categoryName} · {formatDateTime(c.reportedAt)}
                   </p>
                 </div>
                 <ChevronRight className="h-3.5 w-3.5 shrink-0 text-input" />

@@ -6,8 +6,8 @@ import com.crime_report.modules.anonymity.service.StubSubjectLookupKeyDeriver;
 import com.crime_report.modules.auth.business.command.RegisterCitizenHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
 import com.crime_report.modules.auth.service.JwtTokenService;
-import com.crime_report.modules.reportCase.business.command.SubmitReportCaseCommand;
-import com.crime_report.modules.reportCase.business.command.SubmitReportCaseHandler;
+import com.crime_report.modules.reportCase.lifecycle.SubmitReportCaseCommand;
+import com.crime_report.modules.reportCase.lifecycle.SubmitReportCaseHandler;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 
 import java.util.List;

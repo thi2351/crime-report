@@ -60,7 +60,7 @@ function getOrRefreshToken(): Promise<string | null> {
 
 // ── Core client ───────────────────────────────────────────────────────────────
 
-async function parseProblem(response: Response): Promise<ProblemDetail> {
+export async function parseProblem(response: Response): Promise<ProblemDetail> {
   try {
     const data = (await response.json()) as ProblemDetail;
     return data ?? { status: response.status };
@@ -80,7 +80,10 @@ function buildHeaders(
   return h;
 }
 
-/** Authenticated fetch with one 401 → refresh → retry (for non-JSON bodies such as evidence PUT). */
+/**
+ * Fetch with the access token and one 401 → refresh → retry. Returns the raw response, so it also
+ * serves non-JSON bodies such as evidence PUT. With auth: false it sends no token and never refreshes.
+ */
 export async function authorizedFetch(
   path: string,
   options: Omit<RequestInit, 'headers'> & { headers?: HeadersInit; auth?: boolean } = {},
@@ -118,36 +121,16 @@ export async function apiClient<T>(
   path: string,
   options: RequestOptions = {},
 ): Promise<T> {
-  const { body, auth = true, headers, ...rest } = options;
-  const serializedBody = body !== undefined ? JSON.stringify(body) : undefined;
+  const { body, headers, ...rest } = options;
+  const jsonHeaders = new Headers(headers);
+  if (body !== undefined) jsonHeaders.set('Content-Type', 'application/json');
 
-  const response = await fetch(path, {
+  // If the token refresh fails, this is the original 401, which is thrown below as an ApiError.
+  const response = await authorizedFetch(path, {
     ...rest,
-    headers: buildHeaders(
-      auth ? getAccessToken() : null,
-      body !== undefined,
-      headers,
-    ),
-    body: serializedBody,
+    headers: jsonHeaders,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
   });
-
-  // ── Auto-refresh on 401 ───────────────────────────────────────────────────
-  if (response.status === 401 && auth) {
-    const newToken = await getOrRefreshToken();
-    if (newToken) {
-      const retry = await fetch(path, {
-        ...rest,
-        headers: buildHeaders(newToken, body !== undefined, headers),
-        body: serializedBody,
-      });
-      if (!retry.ok) {
-        throw new ApiError(retry.status, await parseProblem(retry));
-      }
-      if (retry.status === 204) return undefined as T;
-      return (await retry.json()) as T;
-    }
-    // Refresh failed — let the 401 propagate so the UI can redirect to login
-  }
 
   if (!response.ok) {
     const problem = await parseProblem(response);

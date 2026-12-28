@@ -2,14 +2,16 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, MapPin, Paperclip, ExternalLink, Upload, Loader2, AlertCircle } from 'lucide-react';
 import { getAccessTokenSubject as getUserIdFromJwt } from '@/features/auth/jwtUtils';
+import { hasAdminRole } from '@/features/auth/adminAccess';
 import { getStoredUser } from '@/features/auth/authStorage';
-import { getInternalCaseDetail, type InternalCaseDetail, type InternalEvidenceItem } from '@/features/internal/api/internalCaseApi';
+import { getInternalCaseDetail, trueUrgencyAnswers, type InternalCaseDetail, type InternalEvidenceItem } from '@/features/internal/api/internalCaseApi';
 import {
   canUploadEvidence,
   canAccessTransferTab,
   canResolveCloseCase,
   canSpamCloseCase,
   canReopenCase,
+  canEditCaseNotes,
 } from '@/features/internal/internalCaseAccess';
 import { CaseClaimBanner } from '@/features/internal/components/CaseClaimBanner';
 import { CaseLockBanner } from '@/features/internal/components/CaseLockBanner';
@@ -28,14 +30,11 @@ import { useCaseLock } from '@/features/internal/hooks/useCaseLock';
 import { initiateInternalEvidenceUpload, uploadInternalEvidenceContent } from '@/features/internal/api/internalEvidenceApi';
 import { fetchEvidenceBlob } from '@/features/evidence/api/evidenceApi';
 import { resolveLocationLabels } from '@/features/report-case/api/locationApi';
-import {
-  formatInternalDate,
-  urgencyLabel,
-  urgencyTinted,
-} from '@/features/internal/internalCaseUi';
+import { urgencyLabel, urgencyTinted } from '@/features/internal/internalCaseUi';
+import { formatDateTime } from '@/shared/formatDateTime';
 import { SectionLabel } from '@/shared/components/SectionLabel';
 import { ApiError } from '@/shared/api/types';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Box, Tab, Tabs } from '@mui/material';
 
 const COPY = {
   backToQueue: 'Quay lại hàng đợi',
@@ -59,8 +58,6 @@ const COPY = {
   tabTransfer: 'Chuyển giao',
   tabHistory: 'Lịch sử',
   transferTabDisabled: 'Bạn không có quyền chuyển giao vụ việc này.',
-  internalModeNote:
-    'Chế độ xem nội bộ — nhận vụ việc từ hàng đợi đơn vị trước khi thao tác xử lý.',
   viewEvidence: 'Xem',
   fileOpenError: 'Không thể mở tệp',
   uploadSectionTitle: 'Tải bằng chứng',
@@ -74,6 +71,8 @@ const COPY = {
   closeResolved: 'Đóng hồ sơ',
   markSpam: 'Tin giả',
   reopen: 'Mở lại',
+  editRecord: 'Sửa hồ sơ',
+  editModeDone: 'Xong',
 } as const;
 
 const DETAIL_TABS = ['info', 'transfer', 'history'] as const;
@@ -251,9 +250,11 @@ export function InternalCaseDetailPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const currentUserId = getUserIdFromJwt();
-  const isAdmin = getStoredUser()?.roles?.includes('ADMIN') ?? false;
+  // Role only: this decides who sees the reporter identity panel.
+  const isAdmin = hasAdminRole(getStoredUser());
   const { duty, loading: dutyLoading } = useMyDutyShift();
-  const caseLock = useCaseLock(caseId, currentUserId);
+  const [editMode, setEditMode] = useState(false);
+  const caseLock = useCaseLock(caseId, currentUserId, editMode);
   const [detail, setDetail] = useState<InternalCaseDetail | null>(null);
   const [locationLabel, setLocationLabel] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -265,6 +266,16 @@ export function InternalCaseDetailPage() {
   const [closeDialogOpen, setCloseDialogOpen] = useState(false);
   const [spamDialogOpen, setSpamDialogOpen] = useState(false);
   const [reopenDialogOpen, setReopenDialogOpen] = useState(false);
+
+  useEffect(() => {
+    setEditMode(false);
+  }, [caseId]);
+
+  useEffect(() => {
+    if (editMode && caseLock.readOnlyLock) {
+      setEditMode(false);
+    }
+  }, [editMode, caseLock.readOnlyLock]);
 
   function openVersionHistory(noteId: string, highlightVersion?: number) {
     setVersionHistoryNoteId(noteId);
@@ -355,6 +366,7 @@ export function InternalCaseDetailPage() {
   const showResolveClose = canResolveCloseCase(detail, currentUserId) && !caseLock.readOnlyLock;
   const showSpamClose = canSpamCloseCase(detail, currentUserId) && !caseLock.readOnlyLock;
   const showReopen = canReopenCase(detail, currentUserId) && !caseLock.readOnlyLock;
+  const showEditToggle = canEditCaseNotes(detail, currentUserId) && !caseLock.readOnlyLock;
 
   return (
     <div className="mx-auto max-w-[900px] px-6 py-6 pb-20">
@@ -373,8 +385,17 @@ export function InternalCaseDetailPage() {
         <CaseLockBanner lockedByOfficerName={caseLock.lockedByOfficerName} />
       )}
 
-      {(showResolveClose || showSpamClose || showReopen) && caseId && (
+      {(showEditToggle || showResolveClose || showSpamClose || showReopen) && caseId && (
         <div className="mb-4 flex flex-wrap gap-2">
+          {showEditToggle && (
+            <button
+              type="button"
+              onClick={() => setEditMode((v) => !v)}
+              className="rounded border border-border px-3 py-2 text-sm hover:bg-canvas"
+            >
+              {editMode ? COPY.editModeDone : COPY.editRecord}
+            </button>
+          )}
           {showResolveClose && (
             <button
               type="button"
@@ -418,20 +439,24 @@ export function InternalCaseDetailPage() {
         </div>
       )}
 
-      <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as DetailTab)} className="gap-4">
-        <TabsList>
-          <TabsTrigger value="info">{COPY.tabInfo}</TabsTrigger>
-          <TabsTrigger
+      <Box sx={{ mb: 2, borderBottom: 1, borderColor: 'divider' }}>
+        <Tabs
+          value={activeTab}
+          onChange={(_, value: DetailTab) => setActiveTab(value)}
+        >
+          <Tab value="info" label={COPY.tabInfo} />
+          <Tab
             value="transfer"
+            label={COPY.tabTransfer}
             disabled={!canAccessTransfer}
             title={!canAccessTransfer ? COPY.transferTabDisabled : undefined}
-          >
-            {COPY.tabTransfer}
-          </TabsTrigger>
-          <TabsTrigger value="history">{COPY.tabHistory}</TabsTrigger>
-        </TabsList>
+          />
+          <Tab value="history" label={COPY.tabHistory} />
+        </Tabs>
+      </Box>
 
-        <TabsContent value="info">
+        {activeTab === 'info' && (
+          <>
           <div className="grid grid-cols-1 items-start gap-3.5 lg:grid-cols-[1fr_268px]">
             <div className="flex flex-col gap-3">
               <section className="rounded-lg border border-border bg-card p-5">
@@ -448,33 +473,29 @@ export function InternalCaseDetailPage() {
                   </div>
                   <div>
                     <SectionLabel>{COPY.reportedAt}</SectionLabel>
-                    <p className="text-[13px] font-medium">{formatInternalDate(detail.reportedAt)}</p>
+                    <p className="text-[13px] font-medium">{formatDateTime(detail.reportedAt)}</p>
                   </div>
                   {detail.occurredAt && (
                     <div>
                       <SectionLabel>{COPY.occurredAt}</SectionLabel>
-                      <p className="text-[13px] font-medium">{formatInternalDate(detail.occurredAt)}</p>
+                      <p className="text-[13px] font-medium">{formatDateTime(detail.occurredAt)}</p>
                     </div>
                   )}
                 </div>
 
-                {(detail.hasWeapon || detail.isHappeningNow || detail.hasInjuredPeople) && (
+                {trueUrgencyAnswers(detail.urgencyAnswers).length > 0 && (
                   <div className="mb-4 flex flex-wrap gap-1.5">
-                    {detail.isHappeningNow && (
-                      <span className="inline-flex h-6 items-center rounded border border-destructive/15 bg-red-50 px-2 text-[11.5px] font-semibold text-destructive">
-                        {COPY.happeningNow}
+                    {trueUrgencyAnswers(detail.urgencyAnswers).map((answer) => (
+                      <span
+                        key={answer.code}
+                        className={
+                          answer.code === 'IS_HAPPENING_NOW'
+                            ? 'inline-flex h-6 items-center rounded border border-destructive/15 bg-red-50 px-2 text-[11.5px] font-semibold text-destructive'
+                            : 'inline-flex h-6 items-center rounded border border-warning/15 bg-orange-50 px-2 text-[11.5px] font-semibold text-warning'
+                        }>
+                        {answer.label}
                       </span>
-                    )}
-                    {detail.hasWeapon && (
-                      <span className="inline-flex h-6 items-center rounded border border-warning/15 bg-orange-50 px-2 text-[11.5px] font-semibold text-warning">
-                        {COPY.hasWeapon}
-                      </span>
-                    )}
-                    {detail.hasInjuredPeople && (
-                      <span className="inline-flex h-6 items-center rounded border border-warning/15 bg-orange-50 px-2 text-[11.5px] font-semibold text-warning">
-                        {COPY.hasInjuredPeople}
-                      </span>
-                    )}
+                    ))}
                   </div>
                 )}
 
@@ -501,7 +522,7 @@ export function InternalCaseDetailPage() {
                 </div>
               </section>
 
-              {(detail.handlingUnitName || detail.receivingUnitId) && (
+              {(detail.handlingUnitName || detail.receivingUnitName) && (
                 <section className="rounded-lg border border-border bg-card p-4">
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     {detail.handlingUnitName && (
@@ -510,12 +531,10 @@ export function InternalCaseDetailPage() {
                         <p className="text-[13px] font-medium">{detail.handlingUnitName}</p>
                       </div>
                     )}
-                    {detail.receivingUnitId && (
+                    {detail.receivingUnitName && (
                       <div>
                         <SectionLabel>{COPY.receivingUnit}</SectionLabel>
-                        <p className="text-[13px] font-medium font-mono-case text-muted-foreground">
-                          {detail.receivingUnitId}
-                        </p>
+                        <p className="text-[13px] font-medium">{detail.receivingUnitName}</p>
                       </div>
                     )}
                   </div>
@@ -543,50 +562,46 @@ export function InternalCaseDetailPage() {
                   onUploaded={() => void loadDetail(caseId)}
                 />
               )}
-            </div>
 
-            <div className="flex flex-col gap-3">
-              {caseId && isAdmin && <ReporterIdentityDecryptPanel caseId={caseId} />}
               {caseId && detail && (
                 <CaseNotesPanel
                   caseId={caseId}
                   detail={detail}
                   currentUserId={currentUserId}
+                  editMode={editMode}
                   onUpdated={() => void loadDetail(caseId)}
                   onOpenVersionHistory={openVersionHistory}
                 />
               )}
+            </div>
+
+            <div className="flex flex-col gap-3">
+              {caseId && isAdmin && <ReporterIdentityDecryptPanel caseId={caseId} />}
               {caseId && (
                 <CaseTeamPanel
                   caseId={caseId}
                   detail={detail}
                   mutationsDisabled={caseLock.readOnlyLock}
-                  lockToken={caseLock.lockToken}
                   onUpdated={() => void loadDetail(caseId)}
                 />
               )}
-              <div className="rounded-md border border-accent/20 bg-amber-50 px-3 py-2.5 text-[11.5px] leading-snug text-amber-900/80">
-                {COPY.internalModeNote}
-              </div>
             </div>
           </div>
-        </TabsContent>
+          </>
+        )}
 
-        <TabsContent value="transfer">
-          {caseId && (
+        {activeTab === 'transfer' && caseId && (
             <CaseTransferTab
               caseId={caseId}
               detail={detail}
               currentUserId={currentUserId}
               onSuccess={() => void loadDetail(caseId)}
             />
-          )}
-        </TabsContent>
+        )}
 
-        <TabsContent value="history">
+        {activeTab === 'history' && (
           <CaseHistoryTab detail={detail} onViewNoteVersion={openVersionHistory} />
-        </TabsContent>
-      </Tabs>
+        )}
 
       {caseId && (
         <NoteVersionHistoryDialog

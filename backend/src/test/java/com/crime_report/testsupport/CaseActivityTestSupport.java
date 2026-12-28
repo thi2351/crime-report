@@ -1,10 +1,10 @@
 package com.crime_report.testsupport;
 
-import com.crime_report.modules.reportCase.domain.CaseActivityActorKind;
-import com.crime_report.modules.reportCase.domain.CaseActivityEventType;
-import com.crime_report.modules.reportCase.domain.CaseActivityVisibility;
-import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
-import com.crime_report.modules.reportCase.service.CaseActivityRecorder;
+import com.crime_report.modules.reportCase.activity.CaseActivityActorKind;
+import com.crime_report.modules.reportCase.activity.CaseActivityEventType;
+import com.crime_report.modules.reportCase.activity.CaseActivityVisibility;
+import com.crime_report.modules.reportCase.lifecycle.InternalCaseStatus;
+import com.crime_report.modules.reportCase.activity.CaseActivityRecorder;
 
 import java.time.Instant;
 import java.util.UUID;
@@ -49,9 +49,10 @@ public final class CaseActivityTestSupport {
 	public static void seedPublicTimeline(
 			CaseActivityRecorder recorder,
 			UUID caseId,
+			UUID actorUserId,
 			Instant reportedAt,
 			Instant reviewAt) {
-		recorder.recordCaseSubmitted(caseId, UUID.randomUUID(), reportedAt);
+		recorder.recordCaseSubmitted(caseId, actorUserId, reportedAt);
 		recorder.recordStatusChanged(
 				caseId,
 				null,

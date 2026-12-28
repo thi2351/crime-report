@@ -13,13 +13,7 @@ import { UserAvatar } from '@/shared/components/UserAvatar';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+import { AppSelect } from '@/shared/components/app';
 import { apiErrorMessage } from '@/shared/api/apiError';
 import { classifyMutationError, type MutationConflictKind } from '@/features/internal/caseMutationErrors';
 import { VersionConflictDialog } from '@/features/internal/components/VersionConflictDialog';
@@ -55,13 +49,11 @@ export function CaseTeamPanel({
   detail,
   onUpdated,
   mutationsDisabled = false,
-  lockToken = null,
 }: {
   caseId: string;
   detail: InternalCaseDetail;
   onUpdated: () => void;
   mutationsDisabled?: boolean;
-  lockToken?: string | null;
 }) {
   const manageable = canManageCaseTeam(detail) && !mutationsDisabled;
   const staff = detail.caseStaff ?? [];
@@ -111,7 +103,6 @@ export function CaseTeamPanel({
       await assignPrimaryOfficer(caseId, {
         assignedOfficerId: targetId,
         version: detail.version,
-        lockToken,
       });
       setReassignSelect('');
       setReassignUserId('');
@@ -214,18 +205,12 @@ export function CaseTeamPanel({
             <div className="space-y-2">
               <Label className="text-xs font-medium">{COPY.reassignPrimary}</Label>
               {supporting.length > 0 && (
-                <Select value={reassignSelect} onValueChange={setReassignSelect}>
-                  <SelectTrigger className="h-9 text-xs">
-                    <SelectValue placeholder={COPY.reassignSelect} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {supporting.map((m) => (
-                      <SelectItem key={m.userId} value={m.userId}>
-                        {m.username}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <AppSelect
+                  value={reassignSelect}
+                  onChange={setReassignSelect}
+                  placeholder={COPY.reassignSelect}
+                  options={supporting.map((m) => ({ value: m.userId, label: m.username }))}
+                />
               )}
               <Input
                 value={reassignUserId}

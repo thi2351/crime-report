@@ -1,9 +1,8 @@
 package com.crime_report.modules.urgencyscoring.business.query;
 
-import com.crime_report.modules.urgencyscoring.docEntities.repository.UrgencyCriterionJdbcRepository;
-import com.crime_report.modules.urgencyscoring.webModels.UrgencyCriterionMapper;
-import com.crime_report.modules.urgencyscoring.webModels.UrgencyCriterionResponse;
-import org.springframework.security.access.prepost.PreAuthorize;
+import com.crime_report.modules.urgencyscoring.docentities.repository.UrgencyCriterionJdbcRepository;
+import com.crime_report.modules.urgencyscoring.webmodels.UrgencyCriterionMapper;
+import com.crime_report.modules.urgencyscoring.webmodels.UrgencyCriterionResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -19,7 +18,6 @@ public class ListUrgencyCriteriaQueryHandler {
 	}
 
 	@Transactional(readOnly = true)
-	@PreAuthorize("hasAuthority('crime_category:manage')")
 	public List<UrgencyCriterionResponse> handle() {
 		return criterionRepository.findAllOrderBySortOrder().stream()
 				.map(UrgencyCriterionMapper::toResponse)

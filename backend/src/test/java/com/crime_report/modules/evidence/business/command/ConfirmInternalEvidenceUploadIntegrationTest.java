@@ -1,27 +1,28 @@
 package com.crime_report.modules.evidence.business.command;
 
+import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
+
+import com.crime_report.modules.evidence.service.StoredObjectContent;
 import com.crime_report.testsupport.UrgencyTestFixtures;
 
 import com.crime_report.modules.auth.business.command.LoginCommand;
 import com.crime_report.modules.auth.business.command.LoginHandler;
 import com.crime_report.modules.auth.config.JwtAuthenticationConverter;
 import com.crime_report.modules.evidence.business.query.GetEvidenceContentHandler;
-import com.crime_report.modules.evidence.domain.EvidenceUploaderType;
 import com.crime_report.modules.evidence.domain.EvidenceUploadStatus;
 import com.crime_report.modules.evidence.service.EvidenceStorageService;
 import com.crime_report.modules.evidence.service.StoredObjectMetadata;
-import com.crime_report.modules.evidence.webModels.EvidenceFileMetadataRequest;
-import com.crime_report.modules.evidence.webModels.InitiateInternalEvidenceUploadRequest;
+import com.crime_report.modules.evidence.webmodels.EvidenceFileMetadataRequest;
+import com.crime_report.modules.evidence.webmodels.InitiateInternalEvidenceUploadRequest;
 import com.crime_report.modules.anonymity.service.StubSubjectLookupKeyDeriver;
 import com.crime_report.modules.auth.business.command.RegisterCitizenHandler;
-import com.crime_report.modules.reportCase.business.command.SubmitReportCaseCommand;
-import com.crime_report.modules.reportCase.business.command.SubmitReportCaseHandler;
-import com.crime_report.modules.reportCase.business.query.GetCitizenReportCaseDetailQueryHandler;
-import com.crime_report.modules.reportCase.domain.InternalCaseStatus;
+import com.crime_report.modules.reportCase.lifecycle.SubmitReportCaseCommand;
+import com.crime_report.modules.reportCase.lifecycle.SubmitReportCaseHandler;
+import com.crime_report.modules.reportCase.lifecycle.GetCitizenReportCaseDetailQueryHandler;
+import com.crime_report.modules.reportCase.lifecycle.InternalCaseStatus;
 import com.crime_report.shared.exception.ValidatorException;
 import com.crime_report.testsupport.CaseStaffTestFixtures;
 import com.crime_report.testsupport.CitizenTestFixtures;
-import com.crime_report.testsupport.IntegrationTest;
 import com.crime_report.testsupport.TestSecurityContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -56,13 +57,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@IntegrationTest
 @TestPropertySource(properties = {
-		"spring.datasource.url=jdbc:h2:mem:report_case_test_confirm_internal_evidence;MODE=PostgreSQL;DB_CLOSE_DELAY=-1",
 		"app.evidence.storage.mode=local",
 		"app.evidence.storage.local.public-base-url=http://localhost:8080"
 })
-class ConfirmInternalEvidenceUploadIntegrationTest {
+class ConfirmInternalEvidenceUploadIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	private static final UUID OFFICER_DEMO_ID = UUID.fromString("b0000001-0000-4000-8000-000000000002");
 	private static final UUID CATEGORY_ID = UUID.fromString("e0000001-0000-4000-8000-000000000001");
@@ -120,8 +119,8 @@ class ConfirmInternalEvidenceUploadIntegrationTest {
 		when(storageService.buildStorageKey(any(), any(), anyString()))
 				.thenAnswer(inv -> "cases/" + inv.getArgument(0) + "/" + inv.getArgument(1) + "_" + inv.getArgument(2));
 		when(storageService.bucket()).thenReturn("evidence");
-		when(storageService.createPresignedPutUrl(anyString(), any(), anyInt(), any()))
-				.thenAnswer(inv -> "/api/internal/evidences/" + inv.getArgument(1) + "/content");
+		when(storageService.createPresignedPutUrl(anyString(), anyString(), anyInt()))
+				.thenAnswer(inv -> inv.getArgument(1));
 		when(storageService.getObjectMetadata(anyString()))
 				.thenAnswer(inv -> Optional.of(new StoredObjectMetadata(TWELVE_BYTE_PDF.length, "application/pdf")));
 		doAnswer(inv -> Optional.of(new com.crime_report.modules.evidence.service.StoredObjectContent(
@@ -287,11 +286,10 @@ class ConfirmInternalEvidenceUploadIntegrationTest {
 		jdbc.update(
 				"""
 				UPDATE report_cases
-				SET status = ?, primary_officer_id = ?, handling_unit_id = ?
+				SET status = ?, handling_unit_id = ?
 				WHERE id = ?
 				""",
 				InternalCaseStatus.VERIFYING.name(),
-				officerId,
 				WARD_UNIT_ID,
 				caseId);
 		CaseStaffTestFixtures.seedPrimaryStaff(jdbc, caseId, officerId);
@@ -336,11 +334,10 @@ class ConfirmInternalEvidenceUploadIntegrationTest {
 				"""
 				INSERT INTO report_cases (
 				    id, case_code, category_id, description, occurred_at, reported_at, status,
-				    has_weapon, is_happening_now, has_injured_people,
 				    urgency_score, urgency_level, urgency_status,
-				    province_code, ward_code, address_text,
+				    province_code, ward_code, address_text, incident_location,
 				    handling_unit_id, receiving_unit_id, version, created_at, updated_at
-				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ST_SetSRID(ST_MakePoint(106.7, 10.8), 4326)::geography, ?, ?, ?, ?, ?)
 				""",
 				caseId,
 				caseCode,
@@ -349,9 +346,6 @@ class ConfirmInternalEvidenceUploadIntegrationTest {
 				Timestamp.from(now),
 				Timestamp.from(now),
 				status.name(),
-				false,
-				false,
-				false,
 				50,
 				"MEDIUM",
 				"Preliminary",

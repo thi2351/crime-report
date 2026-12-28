@@ -33,10 +33,6 @@ function matchesJurisdiction(provinceCode: string | null, wardCode: string | nul
   return false;
 }
 
-export function canMutateWithCaseLock(readOnlyLock: boolean): boolean {
-  return !readOnlyLock;
-}
-
 export function isPrimaryOnCase(detail: InternalCaseDetail, currentUserId: string | null): boolean {
   return Boolean(currentUserId && detail.primaryOfficerId === currentUserId);
 }
@@ -136,10 +132,6 @@ const RESOLVE_CLOSE_STATUSES = [
   'WAITING_FOR_TRANSFER',
   'TRANSFERRED_TO_INVESTIGATION',
 ] as const;
-
-export function canCloseCase(detail: InternalCaseDetail, currentUserId: string | null): boolean {
-  return canResolveCloseCase(detail, currentUserId) || canSpamCloseCase(detail, currentUserId);
-}
 
 export function canResolveCloseCase(
   detail: InternalCaseDetail,
