@@ -88,7 +88,7 @@ public class InMemoryCaseLockService implements CaseLockService {
 		if (!existing.officerId().equals(officerId)) {
 			throw new CaseLockException(CaseLockException.Reason.NOT_OWNED);
 		}
-		if (lockToken != null && !lockToken.isBlank() && !existing.lockToken().equals(lockToken)) {
+		if (lockToken == null || lockToken.isBlank() || !existing.lockToken().equals(lockToken)) {
 			throw new CaseLockException(CaseLockException.Reason.INVALID_TOKEN);
 		}
 	}

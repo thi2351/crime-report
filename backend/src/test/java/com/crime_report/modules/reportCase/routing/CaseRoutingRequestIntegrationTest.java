@@ -98,7 +98,7 @@ class CaseRoutingRequestIntegrationTest extends AbstractPostgresIntegrationTest 
 				"12",
 				"524",
 				Timestamp.from(Instant.parse("2026-01-01T00:00:00Z")),
-				Timestamp.from(Instant.parse("2027-01-01T00:00:00Z")));
+				Timestamp.from(Instant.parse("2028-01-01T00:00:00Z")));
 	}
 
 	@Test

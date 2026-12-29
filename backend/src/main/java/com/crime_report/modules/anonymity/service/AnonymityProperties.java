@@ -3,7 +3,9 @@ package com.crime_report.modules.anonymity.service;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * Reserved for real encryption: {@code dek} (base64 AES-256 key), {@code keyId} (e.g. dek-v1).
+ * Encryption settings for reporter identity. Production requires {@code dek} and
+ * {@code subjectLookupPepper}. The test profile may fall back to the stub encryptor
+ * when no DEK bean is registered.
  */
 @ConfigurationProperties(prefix = "app.anonymity")
 public class AnonymityProperties {
@@ -11,12 +13,12 @@ public class AnonymityProperties {
 	private String keyId = StubReporterIdentityEncryptor.KEY_ID;
 
 	/**
-	 * Base64-encoded 256-bit DEK — unused by stub; required when AES-GCM is implemented.
+	 * Base64-encoded 256-bit AES-GCM data-encryption key.
 	 */
 	private String dek;
 
 	/**
-	 * Reserved for {@code HmacSubjectLookupKeyDeriver} — unused by stub.
+	 * Secret used by {@code HmacSubjectLookupKeyDeriver} for citizen case lookup keys.
 	 */
 	private String subjectLookupPepper;
 

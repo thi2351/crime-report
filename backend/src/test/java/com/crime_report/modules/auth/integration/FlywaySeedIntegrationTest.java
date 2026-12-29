@@ -52,6 +52,7 @@ class FlywaySeedIntegrationTest extends AbstractPostgresIntegrationTest {
         assertThat(userRepository.existsByUsername("commander.ward.demo")).isTrue();
         assertThat(userRepository.existsByUsername("commander.province.demo")).isTrue();
         assertThat(userRepository.existsByUsername("commander.national.demo")).isTrue();
+        assertThat(userRepository.existsByUsername("dispatcher.demo")).isTrue();
     }
 
     @Test
@@ -92,6 +93,18 @@ class FlywaySeedIntegrationTest extends AbstractPostgresIntegrationTest {
 
         assertThat(login.user().scopeLevel()).isEqualTo("PROVINCE");
         assertThat(login.user().permissions()).contains("report_case:read", "dashboard:read");
+    }
+
+    @Test
+    void dispatcherDemoJwtHasShiftReadAndNoAssign() {
+        var login = loginHandler.handle(new LoginCommand("dispatcher.demo", "Password123!"));
+        var jwt = jwtDecoder.decode(login.accessToken());
+
+        assertThat(jwt.getClaimAsStringList(JwtTokenService.CLAIM_ROLES)).containsExactly("DISPATCHER");
+        assertThat(jwt.getClaimAsStringList(JwtTokenService.CLAIM_PERMISSIONS)).doesNotContain("report_case:assign");
+        assertThat(jwt.getClaimAsStringList(JwtTokenService.CLAIM_PERMISSIONS)).contains("unit_shift:read");
+        assertThat(login.user().permissions()).doesNotContain("report_case:assign");
+        assertThat(login.user().permissions()).contains("unit_shift:read");
     }
 
     @Test

@@ -194,7 +194,7 @@ class ConfirmInternalEvidenceUploadIntegrationTest extends AbstractPostgresInteg
 	}
 
 	@Test
-	void confirm_rejectsWhenAlreadyUploaded() throws Exception {
+	void confirm_isIdempotentWhenAlreadyUploaded() throws Exception {
 		UUID caseId = insertAssignedCase("RC-INT-CONF-RECONF", InternalCaseStatus.VERIFYING);
 		var initiate = initiateHandler.handle(caseId, new InitiateInternalEvidenceUploadRequest(
 				false,
@@ -207,8 +207,19 @@ class ConfirmInternalEvidenceUploadIntegrationTest extends AbstractPostgresInteg
 				friendlyEvidenceId, new ByteArrayInputStream(TWELVE_BYTE_PDF), TWELVE_BYTE_PDF.length);
 		confirmHandler.handle(new ConfirmEvidenceUploadCommand(friendlyEvidenceId));
 
-		assertThatThrownBy(() -> confirmHandler.handle(new ConfirmEvidenceUploadCommand(friendlyEvidenceId)))
-				.isInstanceOf(ValidatorException.class);
+		Object firstConfirmedAt = jdbc.queryForObject(
+				"SELECT confirmed_at FROM evidence_files WHERE friendly_evidence_id = ?",
+				Object.class,
+				friendlyEvidenceId);
+
+		TestSecurityContext.setJwt(jwtDecoder.decode(officerToken), jwtAuthenticationConverter);
+		var second = confirmHandler.handle(new ConfirmEvidenceUploadCommand(friendlyEvidenceId));
+
+		assertThat(second.uploadStatus()).isEqualTo(EvidenceUploadStatus.Uploaded);
+		assertThat(jdbc.queryForObject(
+				"SELECT confirmed_at FROM evidence_files WHERE friendly_evidence_id = ?",
+				Object.class,
+				friendlyEvidenceId)).isEqualTo(firstConfirmedAt);
 	}
 
 	@Test

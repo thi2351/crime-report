@@ -217,7 +217,8 @@ class ConfirmEvidenceUploadIntegrationTest extends AbstractPostgresIntegrationTe
 
 		mockMvc.perform(post("/api/citizen/evidences/" + evidenceId + "/confirm-upload")
 						.header("Authorization", "Bearer " + registered.accessToken()))
-				.andExpect(status().isForbidden());
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.uploadStatus").value("Uploaded"));
 
 		Instant secondConfirmedAt = toInstant(jdbc.queryForObject(
 				"SELECT confirmed_at FROM evidence_files WHERE friendly_evidence_id = ?",
@@ -229,6 +230,50 @@ class ConfirmEvidenceUploadIntegrationTest extends AbstractPostgresIntegrationTe
 				"SELECT upload_status FROM evidence_files WHERE friendly_evidence_id = ?",
 				String.class,
 				evidenceId)).isEqualTo("Uploaded");
+	}
+
+	@Test
+	void confirm_rejectsMimeMismatch() throws Exception {
+		var registered = registerHandler.handle(CitizenTestFixtures.registerCommand(
+				"confirm.mime", "confirm.mime@test.local"));
+		TestSecurityContext.setJwt(jwtDecoder.decode(registered.accessToken()), jwtAuthenticationConverter);
+		UUID userId = UUID.fromString(jwtDecoder.decode(registered.accessToken()).getSubject());
+		String subjectLookupKey = new StubSubjectLookupKeyDeriver().compute(userId);
+
+		byte[] content = "mime-mismatch-bytes".getBytes(StandardCharsets.UTF_8);
+		var result = submitHandler.handle(new SubmitReportCaseCommand(
+				"SOCIAL_ORDER",
+				"Confirm MIME mismatch",
+				null,
+				10.77,
+				106.69,
+				"12",
+				"7948",
+				"123 Test Street",
+				UrgencyTestFixtures.noAnswers(),
+				List.of(new SubmitReportCaseCommand.EvidenceFileMetadata(
+						"photo.jpg", "image/jpeg", content.length)),
+				true,
+				subjectLookupKey));
+
+		String evidenceId = result.evidenceUploadUrls().get(0).friendlyEvidenceId();
+
+		mockMvc.perform(put("/api/citizen/evidences/" + evidenceId + "/content")
+						.header("Authorization", "Bearer " + registered.accessToken())
+						.contentType(MediaType.APPLICATION_PDF)
+						.content(content))
+				.andExpect(status().isNoContent());
+
+		mockMvc.perform(post("/api/citizen/evidences/" + evidenceId + "/confirm-upload")
+						.header("Authorization", "Bearer " + registered.accessToken()))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.errors[0].field").value("evidence"))
+				.andExpect(jsonPath("$.errors[0].code").value("mime_mismatch"));
+
+		assertThat(jdbc.queryForObject(
+				"SELECT upload_status FROM evidence_files WHERE friendly_evidence_id = ?",
+				String.class,
+				evidenceId)).isEqualTo("PendingUpload");
 	}
 
 	@Test

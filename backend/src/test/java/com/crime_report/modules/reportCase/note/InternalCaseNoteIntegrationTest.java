@@ -94,6 +94,12 @@ class InternalCaseNoteIntegrationTest extends AbstractPostgresIntegrationTest {
 
 		UUID noteId = parseNoteId(createJson);
 
+		Integer noteCreatedEvents = jdbc.queryForObject(
+				"SELECT COUNT(*) FROM case_events WHERE case_id = ? AND event_type = 'NOTE_CREATED'",
+				Integer.class,
+				caseId);
+		assertThat(noteCreatedEvents).isEqualTo(1);
+
 		mockMvc.perform(get("/api/internal/report-cases/" + caseId + "/notes")
 						.header("Authorization", "Bearer " + officerToken))
 				.andExpect(status().isOk())

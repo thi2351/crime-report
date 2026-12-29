@@ -72,7 +72,7 @@ class TransferToInvestigationIntegrationTest extends AbstractPostgresIntegration
 	@Autowired
 	private JdbcTemplate jdbc;
 
-	private static final Instant ACTIVE_SHIFT_END = Instant.parse("2027-01-01T00:00:00Z");
+	private static final Instant ACTIVE_SHIFT_END = Instant.parse("2028-01-01T00:00:00Z");
 
 	@BeforeEach
 	void cleanRoutingData() {

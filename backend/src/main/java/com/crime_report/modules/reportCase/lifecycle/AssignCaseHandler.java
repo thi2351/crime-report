@@ -75,6 +75,15 @@ public class AssignCaseHandler {
 			if (previousPrimary == null) {
 				activityRecorder.recordCommanderPrimaryAssigned(
 						command.caseId(), commander, command.assignedOfficerId(), occurredAt);
+				if (caseRow.internalStatus() == InternalCaseStatus.NEW) {
+					activityRecorder.recordStatusChangedByOfficer(
+							command.caseId(),
+							commander,
+							InternalCaseStatus.NEW,
+							InternalCaseStatus.VERIFYING,
+							null,
+							occurredAt);
+				}
 			}
 			else {
 				activityRecorder.recordPrimaryReassigned(

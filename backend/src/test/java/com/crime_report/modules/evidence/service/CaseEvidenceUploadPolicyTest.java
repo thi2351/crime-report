@@ -1,7 +1,6 @@
 package com.crime_report.modules.evidence.service;
 
 import com.crime_report.modules.auth.domain.CurrentUser;
-import com.crime_report.modules.auth.domain.RoleCode;
 import com.crime_report.modules.reportCase.lifecycle.CaseAccessPolicy;
 import com.crime_report.modules.reportCase.lifecycle.ReportCaseJdbcRepository;
 import com.crime_report.modules.reportCase.lifecycle.InternalCaseStatus;
@@ -73,7 +72,6 @@ class CaseEvidenceUploadPolicyTest {
 		UUID unitId = UUID.randomUUID();
 		var caseRow = EvidenceTestFixtures.assignedCase(
 				caseId, InternalCaseStatus.TRANSFERRED_TO_INVESTIGATION, unitId, UUID.randomUUID());
-		when(user.hasRole(RoleCode.DUTY_OFFICER)).thenReturn(true);
 		when(reportCaseRepository.requireById(caseId)).thenReturn(caseRow);
 		doNothing().when(caseAccessPolicy).requireCanViewByUnit(user, caseRow);
 		doNothing().when(caseAccessPolicy).requireCaseStaff(user, caseRow);
@@ -86,7 +84,6 @@ class CaseEvidenceUploadPolicyTest {
 		UUID caseId = UUID.randomUUID();
 		UUID unitId = UUID.randomUUID();
 		var caseRow = EvidenceTestFixtures.assignedCase(caseId, InternalCaseStatus.NEW, unitId, UUID.randomUUID());
-		when(user.hasRole(RoleCode.DUTY_OFFICER)).thenReturn(true);
 		when(reportCaseRepository.requireById(caseId)).thenReturn(caseRow);
 		doNothing().when(caseAccessPolicy).requireCanViewByUnit(user, caseRow);
 		doNothing().when(caseAccessPolicy).requireCaseStaff(user, caseRow);

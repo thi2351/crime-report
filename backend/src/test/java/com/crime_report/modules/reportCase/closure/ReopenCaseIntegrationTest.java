@@ -138,13 +138,13 @@ class ReopenCaseIntegrationTest extends AbstractPostgresIntegrationTest {
 						.header("Authorization", "Bearer " + officerToken)
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"toStatus\":\"RESOLVED\",\"version\":1,\"description\":\"Lần đóng đầu\"}"))
-				.andExpect(status().isOk());
+				.andExpect(status().isNoContent());
 
 		mockMvc.perform(post("/api/internal/report-cases/" + caseId + "/reopen")
 						.header("Authorization", "Bearer " + officerToken)
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"version\":2}"))
-				.andExpect(status().isOk());
+				.andExpect(status().isNoContent());
 
 		String statusAfterReopen = jdbc.queryForObject(
 				"SELECT status FROM report_cases WHERE id = ?",
@@ -174,7 +174,7 @@ class ReopenCaseIntegrationTest extends AbstractPostgresIntegrationTest {
 						.header("Authorization", "Bearer " + officerToken)
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"toStatus\":\"RESOLVED\",\"version\":3,\"description\":\"Lần đóng thứ hai\"}"))
-				.andExpect(status().isOk());
+				.andExpect(status().isNoContent());
 
 		mockMvc.perform(get("/api/citizen/report-cases/" + caseCode)
 						.header("Authorization", "Bearer " + citizenToken))

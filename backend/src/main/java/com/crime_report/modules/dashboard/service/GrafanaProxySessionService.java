@@ -65,7 +65,7 @@ public class GrafanaProxySessionService {
 	public ResponseCookie buildSessionCookie(String token) {
 		return ResponseCookie.from(properties.sessionCookieName(), token)
 				.httpOnly(true)
-				.secure(false)
+				.secure(Boolean.TRUE.equals(properties.cookieSecure()))
 				.path(properties.publicProxyBasePath())
 				.sameSite("Lax")
 				.maxAge(properties.sessionTtl())

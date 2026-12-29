@@ -45,6 +45,6 @@ public class InternalClosureAttachmentController {
 	@PostMapping("/{attachmentId}/confirm-upload")
 	public ResponseEntity<Void> confirmUpload(@PathVariable UUID attachmentId) {
 		confirmHandler.handle(attachmentId);
-		return ResponseEntity.ok().build();
+		return ResponseEntity.status(HttpStatus.NO_CONTENT).build();
 	}
 }

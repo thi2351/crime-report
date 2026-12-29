@@ -2,8 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, MapPin, Paperclip, ExternalLink, Upload, Loader2, AlertCircle } from 'lucide-react';
 import { getAccessTokenSubject as getUserIdFromJwt } from '@/features/auth/jwtUtils';
-import { hasAdminRole } from '@/features/auth/adminAccess';
-import { getStoredUser } from '@/features/auth/authStorage';
 import { getInternalCaseDetail, trueUrgencyAnswers, type InternalCaseDetail, type InternalEvidenceItem } from '@/features/internal/api/internalCaseApi';
 import {
   canUploadEvidence,
@@ -12,7 +10,9 @@ import {
   canSpamCloseCase,
   canReopenCase,
   canEditCaseNotes,
+  canDecryptReporterIdentity,
 } from '@/features/internal/internalCaseAccess';
+import { CaseChangedBanner } from '@/features/internal/components/CaseChangedBanner';
 import { CaseClaimBanner } from '@/features/internal/components/CaseClaimBanner';
 import { CaseLockBanner } from '@/features/internal/components/CaseLockBanner';
 import { CloseCaseDialog } from '@/features/internal/components/CloseCaseDialog';
@@ -25,6 +25,7 @@ import { ReporterIdentityDecryptPanel } from '@/features/internal/components/Rep
 import { CaseTeamPanel } from '@/features/internal/components/CaseTeamPanel';
 import { CaseTransferTab } from '@/features/internal/components/CaseTransferTab';
 import { NoteVersionHistoryDialog } from '@/features/internal/components/NoteVersionHistoryDialog';
+import { useLiveNotifications } from '@/features/internal/hooks/useLiveNotifications';
 import { useMyDutyShift } from '@/features/internal/hooks/useMyDutyShift';
 import { useCaseLock } from '@/features/internal/hooks/useCaseLock';
 import { initiateInternalEvidenceUpload, uploadInternalEvidenceContent } from '@/features/internal/api/internalEvidenceApi';
@@ -41,6 +42,7 @@ const COPY = {
   queueTitle: 'Hàng đợi vụ việc',
   forbidden: 'Bạn không có quyền xem vụ việc này.',
   loadError: 'Không thể tải chi tiết vụ việc.',
+  silentReloadError: 'Không thể làm mới vụ việc. Đang hiển thị dữ liệu hiện tại.',
   notFound: 'Không tìm thấy vụ việc.',
   category: 'Danh mục',
   urgency: 'Mức độ khẩn',
@@ -250,8 +252,7 @@ export function InternalCaseDetailPage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const currentUserId = getUserIdFromJwt();
-  // Role only: this decides who sees the reporter identity panel.
-  const isAdmin = hasAdminRole(getStoredUser());
+  const canDecryptIdentity = canDecryptReporterIdentity();
   const { duty, loading: dutyLoading } = useMyDutyShift();
   const [editMode, setEditMode] = useState(false);
   const caseLock = useCaseLock(caseId, currentUserId, editMode);
@@ -259,6 +260,7 @@ export function InternalCaseDetailPage() {
   const [locationLabel, setLocationLabel] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadNotice, setReloadNotice] = useState<string | null>(null);
   const [shareWithReporter, setShareWithReporter] = useState(false);
   const [versionHistoryOpen, setVersionHistoryOpen] = useState(false);
   const [versionHistoryNoteId, setVersionHistoryNoteId] = useState<string | null>(null);
@@ -266,9 +268,16 @@ export function InternalCaseDetailPage() {
   const [closeDialogOpen, setCloseDialogOpen] = useState(false);
   const [spamDialogOpen, setSpamDialogOpen] = useState(false);
   const [reopenDialogOpen, setReopenDialogOpen] = useState(false);
+  const [pendingLiveReload, setPendingLiveReload] = useState(false);
+  const [notesReloadToken, setNotesReloadToken] = useState(0);
+  const editModeRef = useRef(editMode);
+  editModeRef.current = editMode;
 
   useEffect(() => {
     setEditMode(false);
+    setPendingLiveReload(false);
+    setNotesReloadToken(0);
+    setReloadNotice(null);
   }, [caseId]);
 
   useEffect(() => {
@@ -290,25 +299,84 @@ export function InternalCaseDetailPage() {
     setSearchParams(tab === 'info' ? {} : { tab }, { replace: true });
   }
 
+  const applyDetailError = useCallback((err: unknown) => {
+    if (err instanceof ApiError && err.status === 403) {
+      setError(COPY.forbidden);
+    } else if (err instanceof ApiError && err.status === 404) {
+      setError(COPY.notFound);
+    } else {
+      setError(COPY.loadError);
+    }
+  }, []);
+
+  const silentReloadDetail = useCallback((id: string) => {
+    return getInternalCaseDetail(id)
+      .then((d) => {
+        setDetail(d);
+        setError(null);
+        setReloadNotice(null);
+      })
+      .catch(() => {
+        setReloadNotice(COPY.silentReloadError);
+      });
+  }, []);
+
   const loadDetail = useCallback((id: string) => {
     setLoading(true);
     setError(null);
+    setReloadNotice(null);
     return getInternalCaseDetail(id)
       .then((d) => {
         setDetail(d);
         setLoading(false);
       })
       .catch((err) => {
-        if (err instanceof ApiError && err.status === 403) {
-          setError(COPY.forbidden);
-        } else if (err instanceof ApiError && err.status === 404) {
-          setError(COPY.notFound);
-        } else {
-          setError(COPY.loadError);
-        }
+        applyDetailError(err);
         setLoading(false);
       });
-  }, []);
+  }, [applyDetailError]);
+
+  const flushPendingLiveReload = useCallback(async () => {
+    if (!caseId) return;
+    await silentReloadDetail(caseId);
+    setPendingLiveReload(false);
+    setNotesReloadToken((t) => t + 1);
+  }, [caseId, silentReloadDetail]);
+
+  const handleLiveRefresh = useCallback(() => {
+    if (!caseId) return;
+    if (editModeRef.current) {
+      setPendingLiveReload(true);
+      return;
+    }
+    void silentReloadDetail(caseId);
+    setNotesReloadToken((t) => t + 1);
+  }, [caseId, silentReloadDetail]);
+
+  const handleNotesUpdated = useCallback(() => {
+    if (!caseId) return;
+    if (pendingLiveReload) {
+      void flushPendingLiveReload();
+      return;
+    }
+    void loadDetail(caseId);
+  }, [caseId, pendingLiveReload, flushPendingLiveReload, loadDetail]);
+
+  useEffect(() => {
+    if (editMode || !pendingLiveReload || !caseId) return;
+    void flushPendingLiveReload();
+  }, [editMode, pendingLiveReload, caseId, flushPendingLiveReload]);
+
+  useLiveNotifications(
+    (event) => {
+      if (!caseId || event.caseId !== caseId) return;
+      handleLiveRefresh();
+    },
+    Boolean(caseId),
+    () => {
+      handleLiveRefresh();
+    },
+  );
 
   useEffect(() => {
     if (!caseId) return;
@@ -383,6 +451,15 @@ export function InternalCaseDetailPage() {
 
       {caseLock.readOnlyLock && (
         <CaseLockBanner lockedByOfficerName={caseLock.lockedByOfficerName} />
+      )}
+
+      {pendingLiveReload && <CaseChangedBanner />}
+
+      {reloadNotice && (
+        <p className="mb-4 flex items-center gap-1.5 text-sm text-amber-800" role="status">
+          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden />
+          {reloadNotice}
+        </p>
       )}
 
       {(showEditToggle || showResolveClose || showSpamClose || showReopen) && caseId && (
@@ -569,14 +646,15 @@ export function InternalCaseDetailPage() {
                   detail={detail}
                   currentUserId={currentUserId}
                   editMode={editMode}
-                  onUpdated={() => void loadDetail(caseId)}
+                  reloadToken={notesReloadToken}
+                  onUpdated={handleNotesUpdated}
                   onOpenVersionHistory={openVersionHistory}
                 />
               )}
             </div>
 
             <div className="flex flex-col gap-3">
-              {caseId && isAdmin && <ReporterIdentityDecryptPanel caseId={caseId} />}
+              {caseId && canDecryptIdentity && <ReporterIdentityDecryptPanel caseId={caseId} />}
               {caseId && (
                 <CaseTeamPanel
                   caseId={caseId}

@@ -6,7 +6,7 @@
 
 On the police side, the system manages the **full internal lifecycle** of each case: intake, verification, investigation handoff and resolution. It scores urgency from **admin-configurable rules** (category base score + criterion weights). It sends each case to the queue of a police unit: urgent cases that are still happening go to the provincial unit, other cases go to the ward where the incident happened. An officer of that unit then claims the case. The system also encrypts reporter identity and keeps a timeline of case events.
 
-The app is a modular monolith: a React web frontend and a Spring Boot API backed by PostgreSQL. Scoring happens while the report is saved. Routing to the unit queue runs in the API right after the save. There is no separate worker or job queue.
+The app is a modular monolith: a React web frontend and a Spring Boot API backed by PostgreSQL. Scoring happens while the report is saved. Routing to the unit queue runs after that save commits. There is no separate worker or job queue.
 
 ---
 
@@ -17,7 +17,7 @@ The app is a modular monolith: a React web frontend and a Spring Boot API backed
 | **Citizen** | `CITIZEN` | Register, submit reports, upload evidence, view **their own** cases and public status (Received → Under review → In progress → Completed / Rejected). |
 | **Duty officer** | `DUTY_OFFICER` | See the queue of new cases for their unit, **claim** a case while on duty, verify it, add notes and evidence, ask for a transfer, escalation or investigation handoff. |
 | **Investigator** | `INVESTIGATOR` | Accept handoffs for their unit, **claim** cases transferred to investigation while on duty, investigate and close them. |
-| **Dispatcher** | `DISPATCHER` | The role exists with read, assign and lock permissions, but there is no demo user for it. Assigning a case still requires the commander or admin role. |
+| **Dispatcher** | `DISPATCHER` | Read cases in scope, read the duty roster, and hold an edit lock. The role cannot assign staff. Demo login: `dispatcher.demo`. |
 | **Commander** | `COMMANDER` | Oversee cases in their scope, assign or change the officer on a case, manage duty shifts, view the Grafana dashboard. |
 | **Administrator** | `ADMIN` | Manage crime categories and urgency rules. Sees all areas. |
 
@@ -81,10 +81,10 @@ API surface:
 - Officer evidence upload with control over what the citizen sees
 - Edit lock, so two officers do not edit the same case at the same time
 - Login, roles, permissions and jurisdiction-based access
-- Encrypted reporter identity, with audited decryption for administrators
+- Encrypted reporter identity, with audited decryption for callers who have `reporter_identity:decrypt`
 - Urgency scoring and category management for administrators
 - Duty shifts for each unit
-- Live updates on the case list and duty roster pages
+- Live updates on the case list, duty roster, and open internal case detail pages
 - Commander dashboard, built in Grafana and limited to the user's scope
 
 Out of scope or later: automatic assignment to an officer, mobile apps, and integration with external police systems.

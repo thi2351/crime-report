@@ -38,6 +38,7 @@ SPRING_DATASOURCE_PASSWORD=$dbPassword
 JWT_SECRET=$jwtSecret
 ANONYMITY_DEK=$anonymityDek
 SUBJECT_LOOKUP_PEPPER=$subjectLookupPepper
+APP_EVIDENCE_STORAGE_MODE=local
 "@ | Set-Content -Path $envFile -Encoding utf8
 
 Write-Host "Created infra/.env with random secrets." -ForegroundColor Green

@@ -112,6 +112,10 @@ export function canAccessTransferTab(
   return canAdjustRouting(detail, currentUserId) || canTransferToInvestigation(detail, currentUserId);
 }
 
+export function canDecryptReporterIdentity(): boolean {
+  return getStoredUser()?.permissions?.includes('reporter_identity:decrypt') ?? false;
+}
+
 export function canUploadEvidence(detail: InternalCaseDetail, currentUserId: string | null): boolean {
   if (!currentUserId || !canMutateAsStaff(detail, currentUserId)) {
     return false;
@@ -129,7 +133,6 @@ const SPAM_CLOSE_ROLES = ['DUTY_OFFICER', 'INVESTIGATOR', 'COMMANDER', 'ADMIN'] 
 
 const RESOLVE_CLOSE_STATUSES = [
   'VERIFYING',
-  'WAITING_FOR_TRANSFER',
   'TRANSFERRED_TO_INVESTIGATION',
 ] as const;
 
@@ -138,6 +141,9 @@ export function canResolveCloseCase(
   currentUserId: string | null,
 ): boolean {
   if (!currentUserId || !canMutateAsStaff(detail, currentUserId)) {
+    return false;
+  }
+  if (detail.status === 'WAITING_FOR_TRANSFER') {
     return false;
   }
   if (!RESOLVE_CLOSE_STATUSES.includes(detail.status as (typeof RESOLVE_CLOSE_STATUSES)[number])) {

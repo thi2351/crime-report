@@ -24,14 +24,17 @@ public class SecurityConfig {
 	private final JwtAuthenticationConverter jwtAuthenticationConverter;
 	private final GrafanaProxyCookieAuthenticationFilter grafanaProxyCookieAuthenticationFilter;
 	private final SseTokenQueryParamFilter sseTokenQueryParamFilter;
+	private final SecurityAccessDeniedHandler securityAccessDeniedHandler;
 
 	public SecurityConfig(
 			JwtAuthenticationConverter jwtAuthenticationConverter,
 			GrafanaProxyCookieAuthenticationFilter grafanaProxyCookieAuthenticationFilter,
-			SseTokenQueryParamFilter sseTokenQueryParamFilter) {
+			SseTokenQueryParamFilter sseTokenQueryParamFilter,
+			SecurityAccessDeniedHandler securityAccessDeniedHandler) {
 		this.jwtAuthenticationConverter = jwtAuthenticationConverter;
 		this.grafanaProxyCookieAuthenticationFilter = grafanaProxyCookieAuthenticationFilter;
 		this.sseTokenQueryParamFilter = sseTokenQueryParamFilter;
+		this.securityAccessDeniedHandler = securityAccessDeniedHandler;
 	}
 
 	@Bean
@@ -55,11 +58,11 @@ public class SecurityConfig {
 				.addFilterBefore(grafanaProxyCookieAuthenticationFilter, BearerTokenAuthenticationFilter.class)
 				.addFilterBefore(sseTokenQueryParamFilter, BearerTokenAuthenticationFilter.class)
 				.oauth2ResourceServer(oauth2 -> oauth2
-						.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter)))
+						.jwt(jwt -> jwt.jwtAuthenticationConverter(jwtAuthenticationConverter))
+						.accessDeniedHandler(securityAccessDeniedHandler))
 				.exceptionHandling(ex -> ex
 						.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
-						.accessDeniedHandler((request, response, accessDeniedException) ->
-								response.sendError(HttpStatus.FORBIDDEN.value(), "Access denied")))
+						.accessDeniedHandler(securityAccessDeniedHandler))
 				.build();
 	}
 }

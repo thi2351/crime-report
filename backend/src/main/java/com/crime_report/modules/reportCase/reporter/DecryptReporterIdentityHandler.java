@@ -20,8 +20,8 @@ import com.crime_report.shared.exception.ValidatorException;
  * contact. Every attempt — success or jurisdiction denial — writes a {@code reporter_identity_access_log}
  * row via {@link ReporterIdentityAccessLogWriter} (REQUIRES_NEW, so DENIED rows survive the rethrow).
  *
- * <p>The coarse {@code reporter_identity:decrypt} authority is enforced at the HTTP boundary; a
- * caller lacking it is rejected before this body runs (not table-audited in MVP).
+ * <p>The coarse {@code reporter_identity:decrypt} authority is enforced at the HTTP boundary.
+ * A caller lacking it is rejected before this body runs and is audited by the access-denied handler.
  */
 @Service
 public class DecryptReporterIdentityHandler {

@@ -10,7 +10,7 @@
 
 The backend uses the `local` profile when started from Docker or `run-local.ps1`, `test` under Maven, and `prod` in the production image. There is no separate worker process.
 
-To add a migration, create `backend/src/main/resources/db/migration/V{n}__description.sql`. The next free number is V33. Flyway applies it when the backend starts. Do not edit a migration that has already been applied; add a new one.
+To add a migration, create `backend/src/main/resources/db/migration/V{n}__description.sql`. The next free number is V34. Flyway applies it when the backend starts. Do not edit a migration that has already been applied; add a new one.
 
 | Task | Command |
 |---|---|
@@ -149,17 +149,6 @@ Then start the frontend with `npm run dev` in `frontend/`.
 | `Postgres did not become ready in time` | Same cause, reported by `dev-local.ps1` |
 | Port 8080 is already in use | Another backend is running. Stop it, or run `docker compose stop backend-api frontend` in `infra/` |
 
-### Optional tools
-
-`infra/docker-compose.local.yml` adds pgAdmin (port 5050), MailHog (1025 and 8025) and LocalStack (4566):
-
-```bash
-cd infra
-docker compose -f docker-compose.yml -f docker-compose.local.yml up -d pgadmin
-```
-
-It does not publish PostgreSQL or Redis.
-
 ## Commander dashboard (Grafana)
 
 Commanders and administrators open **Bảng điều hành** at http://localhost/internal/dashboard. The page shows Grafana in an iframe. The browser reaches Grafana only through the backend:
@@ -192,7 +181,7 @@ Flyway creates the demo accounts with bcrypt password hashes.
 
 **Local password for all demo accounts:** `Password123!`
 
-**The demo duty shifts end on 2027-01-01 at 00:00 UTC.** Officers and investigators must be on duty to claim a case, and an investigation unit needs an investigator on duty to accept a handoff. After that date, log in as `commander.demo` or `admin.demo` and add new shifts at http://localhost/internal/roster.
+**The demo duty shifts end on 2028-01-01 at 00:00 UTC.** Officers and investigators must be on duty to claim a case, and an investigation unit needs an investigator on duty to accept a handoff. After that date, log in as `commander.demo` or `admin.demo` and add new shifts at http://localhost/internal/roster.
 
 ### Demo roster — TP.HCM (province `12`)
 
@@ -230,8 +219,9 @@ The five original police units:
 | `investigator.p12.cyber` | Investigator | `UNIT-P12` CATP TP.HCM | — | — |
 | `investigator.p12.economic` | Investigator | `UNIT-P12` CATP TP.HCM | — | — |
 | `commander.demo` | Commander | `UNIT-P12` CATP TP.HCM | — | — |
+| `dispatcher.demo` | Dispatcher | `UNIT-W7948` Bến Thành | 7948 | — |
 
-**Headcount:** 20 HCM police (6 duty officers, 13 investigators, 1 commander).
+**Headcount:** 21 HCM police (6 duty officers, 13 investigators, 1 commander, 1 dispatcher).
 
 **Other demo accounts**
 

@@ -1,5 +1,4 @@
-import { getAccessToken } from '@/features/auth/authStorage';
-import { apiClient } from '@/shared/api/apiClient';
+import { apiClient, authorizedFetch } from '@/shared/api/apiClient';
 
 export type GrafanaEmbedConfig = {
   iframeBasePath: string;
@@ -35,14 +34,10 @@ export function getGrafanaEmbedConfig(
 export async function establishGrafanaProxySession(
   body: GrafanaEmbedSessionRequest = {},
 ): Promise<void> {
-  const token = getAccessToken();
-  const response = await fetch('/api/internal/dashboard/grafana-session', {
+  const response = await authorizedFetch('/api/internal/dashboard/grafana-session', {
     method: 'POST',
     credentials: 'include',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
   if (!response.ok) {

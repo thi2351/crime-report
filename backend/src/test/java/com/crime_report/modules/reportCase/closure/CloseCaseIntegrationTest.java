@@ -135,7 +135,7 @@ class CloseCaseIntegrationTest extends AbstractPostgresIntegrationTest {
 						.header("Authorization", "Bearer " + officerToken)
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"toStatus\":\"RESOLVED\",\"version\":1,\"description\":\"Đã xử lý xong\"}"))
-				.andExpect(status().isOk());
+				.andExpect(status().isNoContent());
 
 		Integer closedEvents = jdbc.queryForObject(
 				"SELECT COUNT(*) FROM case_events WHERE case_id = ? AND event_type = 'CASE_CLOSED'",
@@ -159,7 +159,7 @@ class CloseCaseIntegrationTest extends AbstractPostgresIntegrationTest {
 						.header("Authorization", "Bearer " + officerToken)
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"toStatus\":\"SPAM\",\"version\":1,\"description\":\"ignored by client\"}"))
-				.andExpect(status().isOk());
+				.andExpect(status().isNoContent());
 
 		mockMvc.perform(get("/api/citizen/report-cases/" + caseCode)
 						.header("Authorization", "Bearer " + citizenToken))
@@ -176,6 +176,17 @@ class CloseCaseIntegrationTest extends AbstractPostgresIntegrationTest {
 						.header("Authorization", "Bearer " + officerToken)
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"toStatus\":\"SPAM\",\"version\":1}"))
+				.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void resolvedWhileWaitingForTransfer_returnsBadRequest() throws Exception {
+		UUID caseId = insertCase("RC-CLOSE-RES-PEND", InternalCaseStatus.WAITING_FOR_TRANSFER, "RC-CLOSE-RES-PEND");
+
+		mockMvc.perform(post("/api/internal/report-cases/" + caseId + "/close")
+						.header("Authorization", "Bearer " + officerToken)
+						.contentType(MediaType.APPLICATION_JSON)
+						.content("{\"toStatus\":\"RESOLVED\",\"version\":1,\"description\":\"Không được đóng khi đang chờ chuyển\"}"))
 				.andExpect(status().isBadRequest());
 	}
 
@@ -215,14 +226,14 @@ class CloseCaseIntegrationTest extends AbstractPostgresIntegrationTest {
 
 		mockMvc.perform(post("/api/internal/closure-attachments/" + attachmentId + "/confirm-upload")
 						.header("Authorization", "Bearer " + officerToken))
-				.andExpect(status().isOk());
+				.andExpect(status().isNoContent());
 
 		mockMvc.perform(post("/api/internal/report-cases/" + caseId + "/close")
 						.header("Authorization", "Bearer " + officerToken)
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"toStatus\":\"RESOLVED\",\"version\":1,\"attachmentId\":\""
 								+ attachmentId + "\"}"))
-				.andExpect(status().isOk());
+				.andExpect(status().isNoContent());
 
 		mockMvc.perform(get("/api/citizen/report-cases/" + caseCode)
 						.header("Authorization", "Bearer " + citizenToken))

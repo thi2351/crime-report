@@ -55,13 +55,15 @@ class StoredUploadServiceTest {
 	}
 
 	@Test
-	void verify_skipsMimeCheckWhenStoredContentTypeMissing() {
+	void verify_rejectsWhenStoredContentTypeMissing() {
 		var evidence = pendingEvidence(1024, "image/jpeg");
 		when(storageService.getObjectMetadata("storage/key"))
 				.thenReturn(Optional.of(new StoredObjectMetadata(1024, null)));
 
-		assertThatCode(() -> storedUploadService.verify("storage/key", evidence.getFileSize(), evidence.getMimeType()))
-				.doesNotThrowAnyException();
+		assertThatThrownBy(() -> storedUploadService.verify("storage/key", evidence.getFileSize(), evidence.getMimeType()))
+				.isInstanceOf(ValidatorException.class)
+				.satisfies(ex -> assertThat(((ValidatorException) ex).getErrors())
+						.contains(EvidenceErrors.EVIDENCE_MIME_MISMATCH));
 	}
 
 	@Test

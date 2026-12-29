@@ -424,10 +424,13 @@ public class ReportCaseJdbcRepository {
 		return jdbc.update(
 				"""
 				UPDATE report_cases
-				SET version = version + 1,
+				SET status = CASE WHEN status = ? THEN ? ELSE status END,
+				    version = version + 1,
 				    updated_at = ?
 				WHERE id = ? AND version = ? AND deleted_at IS NULL
 				""",
+				InternalCaseStatus.NEW.name(),
+				InternalCaseStatus.VERIFYING.name(),
 				Timestamp.from(updatedAt),
 				caseId,
 				expectedVersion);

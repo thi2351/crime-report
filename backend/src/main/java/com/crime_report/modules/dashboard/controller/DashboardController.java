@@ -9,6 +9,7 @@ import com.crime_report.modules.dashboard.webmodels.GrafanaEmbedConfigResponse;
 import com.crime_report.modules.dashboard.webmodels.GrafanaEmbedSessionRequest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -36,6 +37,7 @@ public class DashboardController {
 		this.sessionService = sessionService;
 	}
 
+	@PreAuthorize("hasAnyRole('COMMANDER','ADMIN')")
 	@GetMapping("/grafana-embed-config")
 	public GrafanaEmbedConfigResponse grafanaEmbedConfig(
 			@RequestParam(required = false) String provinceId,
@@ -45,6 +47,7 @@ public class DashboardController {
 		return toEmbedConfig(scope);
 	}
 
+	@PreAuthorize("hasAnyRole('COMMANDER','ADMIN')")
 	@PostMapping("/grafana-session")
 	public ResponseEntity<Void> grafanaSession(@RequestBody(required = false) GrafanaEmbedSessionRequest body) {
 		var user = currentUserService.requireCurrentUser();

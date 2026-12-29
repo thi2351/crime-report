@@ -71,7 +71,7 @@ class ClaimCaseIntegrationTest extends AbstractPostgresIntegrationTest {
 				WHERE user_id = ? AND unit_id = ? AND role_on_duty = 'INVESTIGATOR'
 				""",
 				Timestamp.from(Instant.parse("2026-01-01T00:00:00Z")),
-				Timestamp.from(Instant.parse("2027-01-01T00:00:00Z")),
+				Timestamp.from(Instant.parse("2028-01-01T00:00:00Z")),
 				INVESTIGATOR_CYBER,
 				UNIT_PA05);
 	}
