@@ -8,8 +8,6 @@ Citizens report crimes and public-order incidents online and follow their progre
 - Database migrations: [backend/src/main/resources/db/migration/README.md](backend/src/main/resources/db/migration/README.md)
 - CI/CD workflow: [CI/CD](#cicd)
 
-Design specs live in a local, untracked SpecKit baseline. Start at `docs/index.md`, which points at `specs/000-crime-report/`. A fresh clone does not contain those files.
-
 ## Stack
 
 | Layer | Tech |
