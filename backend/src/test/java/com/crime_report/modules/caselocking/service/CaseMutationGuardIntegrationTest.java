@@ -24,9 +24,13 @@ import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -93,18 +97,24 @@ class CaseMutationGuardIntegrationTest extends AbstractPostgresIntegrationTest {
 		UUID caseId = seedVerifyingCase("RC-MUT-ASSIGN");
 		CaseStaffTestFixtures.seedPrimaryStaff(jdbc, caseId, OFFICER_A);
 
-		var executor = Executors.newFixedThreadPool(2);
-		var start = new CountDownLatch(1);
-		var done = new CountDownLatch(2);
-		var successes = new AtomicInteger();
-		var conflicts = new AtomicInteger();
+		ExecutorService executor = Executors.newFixedThreadPool(2);
+		CountDownLatch ready = new CountDownLatch(2);
+		CountDownLatch start = new CountDownLatch(1);
+		AtomicInteger successes = new AtomicInteger();
+		AtomicInteger conflicts = new AtomicInteger();
+		List<Throwable> errors = new CopyOnWriteArrayList<>();
 
-		executor.submit(() -> runAssign(caseId, start, done, successes, conflicts, "commander.ward.demo"));
-		executor.submit(() -> runAssign(caseId, start, done, successes, conflicts, "commander.province.demo"));
+		for (String commanderUsername : List.of("commander.ward.demo", "commander.province.demo")) {
+			executor.submit(() -> runAssign(
+					caseId, ready, start, successes, conflicts, errors, commanderUsername));
+		}
+
+		assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
 		start.countDown();
-		done.await();
 		executor.shutdown();
+		assertThat(executor.awaitTermination(30, TimeUnit.SECONDS)).isTrue();
 
+		assertThat(errors).isEmpty();
 		assertThat(successes.get()).isEqualTo(1);
 		assertThat(conflicts.get()).isEqualTo(1);
 	}
@@ -127,26 +137,33 @@ class CaseMutationGuardIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	private void runAssign(
 			UUID caseId,
+			CountDownLatch ready,
 			CountDownLatch start,
-			CountDownLatch done,
 			AtomicInteger successes,
 			AtomicInteger conflicts,
+			List<Throwable> errors,
 			String commanderUsername) {
+		boolean readySignaled = false;
 		try {
-			start.await();
 			authenticate(commanderUsername);
+			ready.countDown();
+			readySignaled = true;
+			start.await();
 			assignCaseHandler.handle(new AssignCaseCommand(caseId, INVESTIGATOR, 1));
 			successes.incrementAndGet();
 		} catch (ValidatorException ex) {
 			if (ex.getHttpCode() == HttpStatus.CONFLICT) {
 				conflicts.incrementAndGet();
 			} else {
-				throw ex;
+				errors.add(ex);
 			}
 		} catch (Exception ex) {
-			throw new RuntimeException(ex);
+			errors.add(ex);
 		} finally {
-			done.countDown();
+			if (!readySignaled) {
+				ready.countDown();
+			}
+			TestSecurityContext.clear();
 		}
 	}
 

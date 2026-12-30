@@ -1,7 +1,7 @@
 # Example production stack — build prod image, wire S3 + secrets via env file.
 # Not for local dev. Copy and adapt for your deploy target (ECS, k8s, VM).
 #
-#   cp .env.prod.example .env.prod   # fill in values
+#   cp .env.example .env.prod   # fill in production values
 #   docker compose -f docker-compose.prod.example.yml up --build
 
 services:
