@@ -45,7 +45,7 @@ if ($evidenceMode -eq "s3") {
 Write-Host "Loaded secrets from infra/.env" -ForegroundColor Green
 Write-Host "Evidence storage: $evidenceHint" -ForegroundColor Green
 if ($evidenceMode -eq "s3") {
-    Write-Host "S3 browser upload needs bucket CORS for http://localhost:3000 + PUT — see infra/s3/bucket-cors-localhost.json" -ForegroundColor DarkGray
+    Write-Host "S3 browser upload needs bucket CORS for http://localhost:3000 PUT." -ForegroundColor DarkGray
 }
 
 $infraDir = Join-Path $repoRoot "infra"

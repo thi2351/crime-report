@@ -6,7 +6,7 @@
 |---|---|
 | Docker Desktop | Current |
 | Java | 17, the version in `backend/pom.xml`. A newer JDK can run the build |
-| Node.js | 20 or newer |
+| Node.js | 22, the version used by CI and `frontend/Dockerfile` |
 
 The backend uses the `local` profile when started from Docker or `run-local.ps1`, `test` under Maven, and `prod` in the production image. There is no separate worker process.
 
@@ -16,6 +16,8 @@ To add a migration, create `backend/src/main/resources/db/migration/V{n}__descri
 |---|---|
 | Backend tests | `cd backend` then `.\mvnw.cmd test` on Windows, or `./mvnw test` |
 | Frontend production build | `cd frontend` then `npm ci` then `npm run build` |
+
+GitHub Actions runs the same backend suite and frontend build. The workflow is documented in [README.md](README.md#cicd).
 
 PostgreSQL and Redis tests are skipped when Docker is not running.
 
@@ -38,7 +40,7 @@ Secrets are not in git. A script generates random values for local use.
 bash infra/scripts/generate-local-env.sh
 ```
 
-The script stops if `infra/.env` already exists. You can also copy `infra/.env.example` to `infra/.env` and fill it in yourself. `JWT_SECRET` needs at least 32 characters. `ANONYMITY_DEK` is a base64-encoded 32-byte key.
+The script stops if `infra/.env` already exists. You can also copy `infra/.env.example` to `infra/.env` and fill it in yourself. `JWT_SECRET` needs at least 32 characters. `ANONYMITY_DEK` is a base64-encoded 32-byte key. The same example file lists the production keys for `infra/.env.prod`.
 
 If you generate a new file while an old database volume exists, the database password no longer matches. Reset the database as described below.
 
@@ -70,9 +72,9 @@ docker compose up --build
 
 ## Hybrid: backend and frontend on your machine
 
-The scripts expect PostgreSQL on `localhost:5432` and Redis on `localhost:6379`. No compose file in the repository publishes these ports, so publish them yourself first.
+The backend and frontend on your machine need PostgreSQL on `localhost:5432` and Redis on `localhost:6379`. The default compose file does not publish those ports, so publish them with a personal override first.
 
-**1. Create `infra/docker-compose.override.yml`.** This is a personal file. Git does not ignore it, so do not commit it.
+**1. Create `infra/docker-compose.override.yml`.** Git does not ignore this file, so do not commit it.
 
 ```yaml
 services:
@@ -87,7 +89,7 @@ services:
       - "127.0.0.1:3001:3000"
 ```
 
-**2. Start the containers.** Do this before you run a script. Compose reads the override file only when it is called without `-f`, and the Windows scripts call it with `-f`.
+**2. Start the data stores.** Run compose from `infra/` without `-f`, so the override is applied.
 
 ```bash
 cd infra
@@ -102,17 +104,7 @@ cd frontend
 npm ci
 ```
 
-**4. Start the backend and the frontend.** From the repo root:
-
-```powershell
-# Windows, in pwsh. Opens one terminal for each.
-.\infra\scripts\dev-local.ps1
-```
-
-```bash
-# Unix
-bash infra/scripts/dev-local.sh
-```
+**4. Start the backend and the frontend** as described below.
 
 | URL | Service |
 |-----|---------|
@@ -146,7 +138,7 @@ Then start the frontend with `npm run dev` in `frontend/`.
 |-------|-------|
 | `Could not resolve placeholder 'ANONYMITY_DEK'` | The variables from `infra/.env` were not loaded |
 | `Connection to localhost:5432 refused` | PostgreSQL is not running, or its port is not published (steps 1 and 2) |
-| `Postgres did not become ready in time` | Same cause, reported by `dev-local.ps1` |
+| `Postgres did not become ready in time` | Same cause, reported by `backend/run-local.ps1` |
 | Port 8080 is already in use | Another backend is running. Stop it, or run `docker compose stop backend-api frontend` in `infra/` |
 
 ## Commander dashboard (Grafana)
