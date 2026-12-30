@@ -208,7 +208,6 @@ public class JwtTokenService {
 		Map<String, Object> claim = new HashMap<>();
 		claim.put("scope_level", jurisdiction.scopeLevel());
 		claim.put("province_code", jurisdiction.provinceCode());
-		claim.put("district_code", jurisdiction.districtCode());
 		claim.put("ward_code", jurisdiction.wardCode());
 		if (jurisdiction.unitId() != null) {
 			claim.put("unit_id", jurisdiction.unitId().toString());

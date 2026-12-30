@@ -56,7 +56,7 @@ class LocalEvidenceStorageServiceTest {
 	}
 
 	@Test
-	void getObjectMetadata_returnsFileSizeAndNullContentType() throws Exception {
+	void getObjectMetadata_returnsFileSizeAndProbedContentType() throws Exception {
 		String storageKey = storageService.buildStorageKey(caseId, evidenceId, "photo.jpg");
 		byte[] content = "image-bytes".getBytes(StandardCharsets.UTF_8);
 		storageService.writeObject(storageKey, new ByteArrayInputStream(content), content.length);
@@ -65,7 +65,22 @@ class LocalEvidenceStorageServiceTest {
 
 		assertThat(metadata).isPresent();
 		assertThat(metadata.get().contentLength()).isEqualTo(content.length);
-		assertThat(metadata.get().contentType()).isNull();
+		assertThat(metadata.get().contentType()).isEqualTo("image/jpeg");
+	}
+
+	@Test
+	void writeObject_replacesExistingFileOnRetry() throws Exception {
+		String storageKey = storageService.buildStorageKey(caseId, evidenceId, "photo.jpg");
+		byte[] first = "first-bytes".getBytes(StandardCharsets.UTF_8);
+		byte[] second = "retry-bytes".getBytes(StandardCharsets.UTF_8);
+
+		storageService.writeObject(storageKey, new ByteArrayInputStream(first), first.length);
+		storageService.writeObject(storageKey, new ByteArrayInputStream(second), second.length);
+
+		Path file = storageService.resolveObjectPath(storageKey);
+		assertThat(Files.readAllBytes(file)).isEqualTo(second);
+		assertThat(storageService.getObjectMetadata(storageKey).orElseThrow().contentLength())
+				.isEqualTo(second.length);
 	}
 
 	@Test

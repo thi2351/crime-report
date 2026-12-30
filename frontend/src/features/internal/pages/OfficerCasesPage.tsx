@@ -255,9 +255,15 @@ export function OfficerCasesPage() {
 
   // Primary update mechanism: live push (Story 21.4b). The window-focus refetch above
   // remains as a fallback in case the SSE connection was briefly down.
-  useLiveNotifications(() => {
-    setRetryKey((k) => k + 1);
-  });
+  useLiveNotifications(
+    () => {
+      setRetryKey((k) => k + 1);
+    },
+    true,
+    () => {
+      setRetryKey((k) => k + 1);
+    },
+  );
 
   useEffect(() => {
     if (queueTab === null) return;

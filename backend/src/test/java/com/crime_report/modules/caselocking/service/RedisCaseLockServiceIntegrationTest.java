@@ -98,4 +98,19 @@ class RedisCaseLockServiceIntegrationTest extends AbstractRedisIntegrationTest {
 				.isInstanceOf(CaseLockException.class)
 				.hasMessage("INVALID_TOKEN");
 	}
+
+	@Test
+	void validateOwnerLockRejectsBlankTokenWhenOfficerHoldsLock() {
+		UUID caseId = UUID.randomUUID();
+		AcquireCaseLockResult acquired = lockService.tryAcquire(caseId, OFFICER_A);
+		assertThat(acquired.acquired()).isTrue();
+
+		assertThatThrownBy(() -> lockService.validateOwnerLock(caseId, OFFICER_A, null))
+				.isInstanceOf(CaseLockException.class)
+				.hasMessage("INVALID_TOKEN");
+		assertThatThrownBy(() -> lockService.validateOwnerLock(caseId, OFFICER_A, " "))
+				.isInstanceOf(CaseLockException.class)
+				.hasMessage("INVALID_TOKEN");
+		lockService.validateOwnerLock(caseId, OFFICER_A, acquired.lockToken());
+	}
 }

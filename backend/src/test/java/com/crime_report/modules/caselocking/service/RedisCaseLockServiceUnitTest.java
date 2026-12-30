@@ -9,6 +9,8 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
@@ -60,5 +62,32 @@ class RedisCaseLockServiceUnitTest {
 		assertThat(status).isPresent();
 		assertThat(status.get().lockedByOfficerId()).isEqualTo(OTHER_OFFICER_ID);
 		assertThat(status.get().lockedAt()).isEqualTo(Instant.ofEpochMilli(lockedAtEpochMs));
+	}
+
+	@Test
+	void validateOwnerLockAllowsMutationWhenNoLockIsHeld() {
+		RedisAtomicLockOps ops = mock(RedisAtomicLockOps.class);
+		when(ops.get(anyString())).thenReturn(null);
+
+		assertThatCode(() -> new RedisCaseLockService(ops, 120_000L).validateOwnerLock(CASE_ID, OFFICER_ID, null))
+				.doesNotThrowAnyException();
+	}
+
+	@Test
+	void validateOwnerLockRejectsBlankTokenWhenOfficerHoldsLock() {
+		RedisAtomicLockOps ops = mock(RedisAtomicLockOps.class);
+		String storedRaw = "{\"officerId\":\"" + OFFICER_ID + "\",\"lockToken\":\"stored-token\",\"lockedAtEpochMs\":"
+				+ System.currentTimeMillis() + "}";
+		when(ops.get(anyString())).thenReturn(storedRaw);
+
+		RedisCaseLockService service = new RedisCaseLockService(ops, 120_000L);
+		assertThatThrownBy(() -> service.validateOwnerLock(CASE_ID, OFFICER_ID, null))
+				.isInstanceOf(CaseLockException.class)
+				.hasMessage("INVALID_TOKEN");
+		assertThatThrownBy(() -> service.validateOwnerLock(CASE_ID, OFFICER_ID, "  "))
+				.isInstanceOf(CaseLockException.class)
+				.hasMessage("INVALID_TOKEN");
+		assertThatCode(() -> service.validateOwnerLock(CASE_ID, OFFICER_ID, "stored-token"))
+				.doesNotThrowAnyException();
 	}
 }

@@ -253,9 +253,17 @@ export function DispatchRosterPage() {
 
   // Live push (Story 21.4b): reflects the same event stream as the officer queue so the
   // dashboard doesn't rely on a manual refetch after mutations to notice unrelated changes.
-  useLiveNotifications(() => {
-    void loadDispatchMatrix();
-  });
+  useLiveNotifications(
+    () => {
+      void loadDispatchMatrix();
+      void refetch();
+    },
+    true,
+    () => {
+      void loadDispatchMatrix();
+      void refetch();
+    },
+  );
 
   useEffect(() => {
     if (!unitId || !canManage) {

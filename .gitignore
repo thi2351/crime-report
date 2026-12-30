@@ -38,12 +38,5 @@ backend.zip
 
 #AI fake
 .agents
-.claude
-_bmad
-_bmad-output
-dvhc_2025.sql
-CASE_LIFECYCLE_IMPLEMENTATION_GUIDE.md
-MockUI_extracted/
-MockUI.zip
 
 lambda

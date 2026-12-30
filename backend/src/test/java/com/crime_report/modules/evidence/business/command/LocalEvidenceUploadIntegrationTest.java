@@ -120,6 +120,58 @@ class LocalEvidenceUploadIntegrationTest extends AbstractPostgresIntegrationTest
 	}
 
 	@Test
+	void putContent_retryReplacesExistingFile() throws Exception {
+		var registered = registerHandler.handle(CitizenTestFixtures.registerCommand(
+				"local.retry", "local.retry@test.local"));
+		TestSecurityContext.setJwt(jwtDecoder.decode(registered.accessToken()), jwtAuthenticationConverter);
+		UUID userId = UUID.fromString(jwtDecoder.decode(registered.accessToken()).getSubject());
+		String subjectLookupKey = new StubSubjectLookupKeyDeriver().compute(userId);
+
+		byte[] first = "first-upload-bytes".getBytes(StandardCharsets.UTF_8);
+		byte[] retry = "retry-upload-bytes".getBytes(StandardCharsets.UTF_8);
+		assertThat(retry.length).isEqualTo(first.length);
+
+		var result = submitHandler.handle(new SubmitReportCaseCommand(
+				"SOCIAL_ORDER",
+				"Local storage PUT retry replace",
+				null,
+				10.77,
+				106.69,
+				"12",
+				"7948",
+				"123 Test Street",
+				UrgencyTestFixtures.noAnswers(),
+				List.of(new SubmitReportCaseCommand.EvidenceFileMetadata(
+						"photo.jpg", "image/jpeg", first.length)),
+				true,
+				subjectLookupKey));
+
+		String friendlyEvidenceId = result.evidenceUploadUrls().get(0).friendlyEvidenceId();
+
+		mockMvc.perform(put("/api/citizen/evidences/" + friendlyEvidenceId + "/content")
+						.header("Authorization", "Bearer " + registered.accessToken())
+						.contentType(MediaType.IMAGE_JPEG)
+						.content(first))
+				.andExpect(status().isNoContent());
+
+		mockMvc.perform(put("/api/citizen/evidences/" + friendlyEvidenceId + "/content")
+						.header("Authorization", "Bearer " + registered.accessToken())
+						.contentType(MediaType.IMAGE_JPEG)
+						.content(retry))
+				.andExpect(status().isNoContent());
+
+		String storageKey = jdbc.queryForObject(
+				"SELECT storage_key FROM evidence_files WHERE friendly_evidence_id = ?",
+				String.class,
+				friendlyEvidenceId);
+		var opened = storageService.openObject(storageKey);
+		assertThat(opened).isPresent();
+		try (var in = opened.get().inputStream()) {
+			assertThat(in.readAllBytes()).isEqualTo(retry);
+		}
+	}
+
+	@Test
 	void uploadConfirmThenGetContent_returnsFileBytes() throws Exception {
 		var registered = registerHandler.handle(CitizenTestFixtures.registerCommand(
 				"local.view", "local.view@test.local"));

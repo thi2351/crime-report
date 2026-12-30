@@ -60,9 +60,11 @@ public class StoredUploadService {
 			throw Errors.badRequest(EvidenceErrors.EVIDENCE_SIZE_MISMATCH);
 		}
 
-		if (hasText(metadata.contentType()) && hasText(declaredMimeType)
-				&& !normalizeMimeType(declaredMimeType).equals(normalizeMimeType(metadata.contentType()))) {
-			throw Errors.badRequest(EvidenceErrors.EVIDENCE_MIME_MISMATCH);
+		if (hasText(declaredMimeType)) {
+			if (!hasText(metadata.contentType())
+					|| !normalizeMimeType(declaredMimeType).equals(normalizeMimeType(metadata.contentType()))) {
+				throw Errors.badRequest(EvidenceErrors.EVIDENCE_MIME_MISMATCH);
+			}
 		}
 	}
 

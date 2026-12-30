@@ -10,8 +10,8 @@ const COPY = {
   explanation:
     'Thông tin liên hệ được mã hóa. Mỗi lần xem phải ghi lý do và được ghi nhật ký kiểm toán.',
   reasonLabel: 'Lý do cần liên hệ',
-  reasonPlaceholder: 'Nhập lý do (tối thiểu 10 ký tự)',
-  reasonTooShort: 'Lý do phải có ít nhất 10 ký tự.',
+  reasonPlaceholder: 'Nhập lý do cần liên hệ',
+  reasonTooShort: 'Lý do không được để trống.',
   reveal: 'Hiển thị liên hệ',
   revealing: 'Đang tải...',
   success: 'Đã ghi nhật ký kiểm toán. Thông tin liên hệ được hiển thị bên dưới.',
@@ -23,8 +23,6 @@ const COPY = {
   address: 'Địa chỉ',
   masked: '••••••••',
 } as const;
-
-const MIN_REASON_LENGTH = 10;
 
 export function ReporterIdentityDecryptPanel({ caseId }: { caseId: string }) {
   const [reason, setReason] = useState('');
@@ -40,7 +38,7 @@ export function ReporterIdentityDecryptPanel({ caseId }: { caseId: string }) {
 
   async function handleReveal() {
     const trimmed = reason.trim();
-    if (trimmed.length < MIN_REASON_LENGTH) {
+    if (trimmed.length === 0) {
       setReasonError(COPY.reasonTooShort);
       return;
     }

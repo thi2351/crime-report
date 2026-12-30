@@ -26,7 +26,7 @@ jobs:
           cache: maven
 
       - name: Test
-        run: ./mvnw test -B
+        run: sh ./mvnw test -B
 
   frontend:
     runs-on: ubuntu-latest

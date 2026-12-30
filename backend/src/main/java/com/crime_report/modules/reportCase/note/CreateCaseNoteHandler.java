@@ -1,6 +1,7 @@
 package com.crime_report.modules.reportCase.note;
 
 import com.crime_report.modules.auth.service.CurrentUserService;
+import com.crime_report.modules.reportCase.activity.CaseActivityRecorder;
 import com.crime_report.modules.reportCase.note.CaseNoteJdbcRepository;
 import com.crime_report.modules.reportCase.note.CaseNoteVersionJdbcRepository;
 import com.crime_report.modules.reportCase.note.CaseNotePolicy;
@@ -22,6 +23,7 @@ public class CreateCaseNoteHandler {
 	private final CaseNoteJdbcRepository noteRepository;
 	private final CaseNoteVersionJdbcRepository versionRepository;
 	private final NoteHtmlSanitizer htmlSanitizer;
+	private final CaseActivityRecorder activityRecorder;
 	private final CaseNoteResponseMapper responseMapper;
 
 	public CreateCaseNoteHandler(
@@ -30,12 +32,14 @@ public class CreateCaseNoteHandler {
 			CaseNoteJdbcRepository noteRepository,
 			CaseNoteVersionJdbcRepository versionRepository,
 			NoteHtmlSanitizer htmlSanitizer,
+			CaseActivityRecorder activityRecorder,
 			CaseNoteResponseMapper responseMapper) {
 		this.currentUserService = currentUserService;
 		this.caseNotePolicy = caseNotePolicy;
 		this.noteRepository = noteRepository;
 		this.versionRepository = versionRepository;
 		this.htmlSanitizer = htmlSanitizer;
+		this.activityRecorder = activityRecorder;
 		this.responseMapper = responseMapper;
 	}
 
@@ -49,6 +53,7 @@ public class CreateCaseNoteHandler {
 		UUID noteId = UUID.randomUUID();
 		noteRepository.insert(noteId, command.caseId(), user.id(), occurredAt);
 		versionRepository.insert(UUID.randomUUID(), noteId, 1, bodyHtml, user.id(), occurredAt);
+		activityRecorder.recordNoteCreated(command.caseId(), user, noteId, occurredAt);
 
 		var rows = versionRepository.listCurrentByCaseId(command.caseId());
 		return rows.stream()

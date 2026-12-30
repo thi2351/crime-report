@@ -12,7 +12,9 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import com.crime_report.modules.auth.domain.CitizenContactProfile;
 import com.crime_report.modules.reportCase.lifecycle.AddCaseStaffCommand;
@@ -162,6 +164,7 @@ public class InternalReportCaseController {
 
 	@PreAuthorize("hasAuthority('report_case:assign')")
 	@PatchMapping("/{caseId}/assignment")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void assign(@PathVariable UUID caseId, @Valid @RequestBody AssignCaseRequest request) {
 		assignHandler.handle(new AssignCaseCommand(
 				caseId, request.assignedOfficerId(), request.version()));
@@ -184,12 +187,14 @@ public class InternalReportCaseController {
 
 	@PreAuthorize("hasAuthority('report_case:assign')")
 	@DeleteMapping("/{caseId}/staff/{userId}")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void removeStaff(@PathVariable UUID caseId, @PathVariable UUID userId) {
 		removeCaseStaffHandler.handle(new RemoveCaseStaffCommand(caseId, userId));
 	}
 
 	@PreAuthorize("hasAuthority('report_case:change_status')")
 	@PostMapping("/{caseId}/close")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void close(@PathVariable UUID caseId, @Valid @RequestBody CloseCaseRequest request) {
 		closeCaseHandler.handle(new CloseCaseCommand(
 				caseId,
@@ -202,6 +207,7 @@ public class InternalReportCaseController {
 
 	@PreAuthorize("hasAuthority('report_case:change_status')")
 	@PostMapping("/{caseId}/reopen")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void reopen(@PathVariable UUID caseId, @Valid @RequestBody ReopenCaseRequest request) {
 		reopenCaseHandler.handle(new ReopenCaseCommand(caseId, request.version(), request.lockToken()));
 	}
@@ -217,6 +223,7 @@ public class InternalReportCaseController {
 
 	@PreAuthorize("hasAuthority('report_case:change_status')")
 	@PatchMapping("/{caseId}/status")
+	@ResponseStatus(HttpStatus.NO_CONTENT)
 	public void changeStatus(@PathVariable UUID caseId, @RequestBody ChangeCaseStatusRequest request) {
 		changeStatusHandler.handle(new ChangeCaseStatusCommand(
 				caseId, request.toStatus(), request.reason(), request.version(), request.lockToken(),
@@ -224,7 +231,7 @@ public class InternalReportCaseController {
 	}
 
 	/**
-	 * Audited reporter-identity decrypt (FR-19; UI hidden in MVP). Every attempt is logged.
+	 * Audited reporter-identity decrypt. Callers need {@code reporter_identity:decrypt}.
 	 */
 	@PreAuthorize("hasAuthority('reporter_identity:decrypt')")
 	@PostMapping("/{caseId}/reporter-identity/decrypt")

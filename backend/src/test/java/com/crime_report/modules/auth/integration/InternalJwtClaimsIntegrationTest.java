@@ -45,6 +45,8 @@ class InternalJwtClaimsIntegrationTest extends AbstractPostgresIntegrationTest {
 		assertThat(jwt.getClaimAsStringList(JwtTokenService.CLAIM_PERMISSIONS)).contains("report_case:read", "unit_shift:read");
 		assertThat(jwt.getClaimAsStringList(JwtTokenService.CLAIM_PERMISSIONS)).doesNotContain("unit_shift:modify");
 		assertThat((Object) jwt.getClaim(JwtTokenService.CLAIM_JURISDICTIONS)).isNotNull();
+		java.util.List<java.util.Map<String, Object>> jurisdictions = jwt.getClaim(JwtTokenService.CLAIM_JURISDICTIONS);
+		assertThat(jurisdictions.get(0)).doesNotContainKey("district_code");
 		assertThat((Object) jwt.getClaim("scopeLevel")).isNull();
 
 		var currentUser = jwtTokenService.fromJwt(jwt);

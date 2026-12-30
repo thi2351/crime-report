@@ -63,6 +63,7 @@ function eventKind(eventType: string): ActivityLogKind {
       return 'assignment';
     case 'EVIDENCE_ADDED':
       return 'evidence';
+    case 'NOTE_CREATED':
     case 'NOTE_UPDATED':
       return 'note';
     case 'STAFF_ADDED':
@@ -87,6 +88,7 @@ const ACTIVITY_VERB_MARKERS = [
   ' đổi cán bộ',
   ' mở hồ sơ',
   ' cập nhật',
+  ' thêm ghi chú',
   ' nhận xử lý',
 ] as const;
 
@@ -283,10 +285,14 @@ function formatRouting(entry: CaseEventView): string {
 }
 
 function noteVersionLinkFromEntry(entry: CaseEventView): ActivityLogLine['noteVersionLink'] {
-  if (entry.eventType !== 'NOTE_UPDATED') return undefined;
   const noteId = detailValue(entry, 'noteId');
+  if (!noteId) return undefined;
+  if (entry.eventType === 'NOTE_CREATED') {
+    return { noteId, version: 1 };
+  }
+  if (entry.eventType !== 'NOTE_UPDATED') return undefined;
   const fromVersion = detailValue(entry, 'fromVersion');
-  if (!noteId || !fromVersion) return undefined;
+  if (!fromVersion) return undefined;
   const version = Number(fromVersion);
   if (Number.isNaN(version)) return undefined;
   return { noteId, version };
@@ -311,6 +317,8 @@ function formatActivitySentence(entry: CaseEventView): string {
       return formatOfficerAssigned(entry);
     case 'EVIDENCE_ADDED':
       return formatEvidenceUploaded(entry);
+    case 'NOTE_CREATED':
+      return `${entry.actorName} thêm ghi chú nội bộ`;
     case 'NOTE_UPDATED':
       return formatNoteUpdated(entry);
     case 'CASE_SUBMITTED':

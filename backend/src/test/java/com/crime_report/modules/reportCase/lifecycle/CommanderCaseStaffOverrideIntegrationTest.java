@@ -88,9 +88,10 @@ class CommanderCaseStaffOverrideIntegrationTest extends AbstractPostgresIntegrat
 		assignCaseHandler.handle(new AssignCaseCommand(caseId, INVESTIGATOR_DEMO, 1));
 
 		assertThat(primaryOfficerId(caseId)).isEqualTo(INVESTIGATOR_DEMO);
-		assertThat(caseStatus(caseId)).isEqualTo(InternalCaseStatus.NEW.name());
+		assertThat(caseStatus(caseId)).isEqualTo(InternalCaseStatus.VERIFYING.name());
 		assertThat(activePrimaryCount(caseId, INVESTIGATOR_DEMO)).isEqualTo(1L);
 		assertThat(eventCount(caseId, "STAFF_ADDED")).isEqualTo(1L);
+		assertThat(eventCount(caseId, "STATUS_CHANGED")).isEqualTo(1L);
 	}
 
 	@Test

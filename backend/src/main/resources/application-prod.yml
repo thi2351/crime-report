@@ -34,4 +34,5 @@ app:
     internal-url: ${GRAFANA_INTERNAL_URL:http://localhost:3001}                                                                                                              
     public-proxy-base-path: /api/internal/dashboard/grafana                                                                                                                  
     dashboard-uid: ${GRAFANA_DASHBOARD_UID:ffqt9q8wsc1s0c}                                                                                                                   
-    dashboard-slug: crime-report-number  
+    dashboard-slug: crime-report-number
+    cookie-secure: true  

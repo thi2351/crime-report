@@ -2,18 +2,40 @@ package com.crime_report.modules.evidence.service;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import com.crime_report.modules.evidence.config.LocalEvidenceStorageProperties;
 
 public class LocalEvidenceStorageService implements EvidenceStorageService {
 
 	private static final Logger log = LoggerFactory.getLogger(LocalEvidenceStorageService.class);
+
+	private static final String CONTENT_TYPE_SIDECAR_SUFFIX = ".content-type";
+
+	private static final Map<String, String> EXTENSION_CONTENT_TYPES = Map.ofEntries(
+			Map.entry("jpg", "image/jpeg"),
+			Map.entry("jpeg", "image/jpeg"),
+			Map.entry("png", "image/png"),
+			Map.entry("gif", "image/gif"),
+			Map.entry("webp", "image/webp"),
+			Map.entry("pdf", "application/pdf"),
+			Map.entry("mp4", "video/mp4"),
+			Map.entry("webm", "video/webm"),
+			Map.entry("mp3", "audio/mpeg"),
+			Map.entry("wav", "audio/wav"),
+			Map.entry("ogg", "audio/ogg"));
 
 	private final Path basePath;
 	private final String publicBaseUrl;
@@ -43,7 +65,7 @@ public class LocalEvidenceStorageService implements EvidenceStorageService {
 			return Optional.empty();
 		}
 		try {
-			return Optional.of(new StoredObjectMetadata(Files.size(target), null));
+			return Optional.of(new StoredObjectMetadata(Files.size(target), resolveContentType(target)));
 		} catch (IOException ex) {
 			throw new IllegalStateException("Failed to read local evidence file metadata", ex);
 		}
@@ -56,11 +78,10 @@ public class LocalEvidenceStorageService implements EvidenceStorageService {
 			return Optional.empty();
 		}
 		try {
-			String contentType = Files.probeContentType(target);
 			return Optional.of(new StoredObjectContent(
 					Files.newInputStream(target),
 					Files.size(target),
-					contentType));
+					resolveContentType(target)));
 		} catch (IOException ex) {
 			throw new IllegalStateException("Failed to open local evidence file", ex);
 		}
@@ -71,7 +92,8 @@ public class LocalEvidenceStorageService implements EvidenceStorageService {
 		Path target = resolveObjectPath(storageKey);
 		try {
 			Files.createDirectories(target.getParent());
-			Files.copy(inputStream, target);
+			Files.copy(inputStream, target, StandardCopyOption.REPLACE_EXISTING);
+			persistContentType(target);
 			log.debug("Wrote evidence object to {}", target);
 		} catch (IOException ex) {
 			throw new IllegalStateException("Failed to write evidence file to local storage", ex);
@@ -81,7 +103,9 @@ public class LocalEvidenceStorageService implements EvidenceStorageService {
 	@Override
 	public void deleteObject(String storageKey) {
 		try {
-			Files.deleteIfExists(resolveObjectPath(storageKey));
+			Path target = resolveObjectPath(storageKey);
+			Files.deleteIfExists(target);
+			Files.deleteIfExists(contentTypeSidecar(target));
 		} catch (IOException ex) {
 			throw new IllegalStateException("Failed to delete evidence file from local storage", ex);
 		}
@@ -93,6 +117,80 @@ public class LocalEvidenceStorageService implements EvidenceStorageService {
 			throw new IllegalArgumentException("Storage key escapes evidence base path: " + storageKey);
 		}
 		return target;
+	}
+
+	private void persistContentType(Path target) throws IOException {
+		String contentType = firstNonBlank(
+				currentRequestContentType(),
+				probeContentType(target),
+				contentTypeFromExtension(target));
+		Path sidecar = contentTypeSidecar(target);
+		if (hasText(contentType)) {
+			Files.writeString(sidecar, normalizeContentType(contentType), StandardCharsets.UTF_8);
+		} else {
+			Files.deleteIfExists(sidecar);
+		}
+	}
+
+	private String resolveContentType(Path target) throws IOException {
+		String sidecar = readContentTypeSidecar(target);
+		if (hasText(sidecar)) {
+			return sidecar;
+		}
+		return firstNonBlank(probeContentType(target), contentTypeFromExtension(target));
+	}
+
+	private static String readContentTypeSidecar(Path target) throws IOException {
+		Path sidecar = contentTypeSidecar(target);
+		if (!Files.exists(sidecar)) {
+			return null;
+		}
+		String value = Files.readString(sidecar, StandardCharsets.UTF_8);
+		return hasText(value) ? normalizeContentType(value) : null;
+	}
+
+	private static Path contentTypeSidecar(Path target) {
+		return target.resolveSibling(target.getFileName() + CONTENT_TYPE_SIDECAR_SUFFIX);
+	}
+
+	private static String currentRequestContentType() {
+		RequestAttributes attributes = RequestContextHolder.getRequestAttributes();
+		if (attributes instanceof ServletRequestAttributes servletAttributes) {
+			return servletAttributes.getRequest().getContentType();
+		}
+		return null;
+	}
+
+	private static String probeContentType(Path target) throws IOException {
+		return Files.probeContentType(target);
+	}
+
+	private static String contentTypeFromExtension(Path target) {
+		String fileName = target.getFileName().toString();
+		int dot = fileName.lastIndexOf('.');
+		if (dot < 0 || dot == fileName.length() - 1) {
+			return null;
+		}
+		return EXTENSION_CONTENT_TYPES.get(fileName.substring(dot + 1).toLowerCase(Locale.ROOT));
+	}
+
+	private static String normalizeContentType(String contentType) {
+		int semicolon = contentType.indexOf(';');
+		String type = semicolon >= 0 ? contentType.substring(0, semicolon) : contentType;
+		return type.trim().toLowerCase(Locale.ROOT);
+	}
+
+	private static String firstNonBlank(String... values) {
+		for (String value : values) {
+			if (hasText(value)) {
+				return value;
+			}
+		}
+		return null;
+	}
+
+	private static boolean hasText(String value) {
+		return value != null && !value.isBlank();
 	}
 
 	private void ensureBaseDirectory() {

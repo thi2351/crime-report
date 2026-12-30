@@ -1,5 +1,6 @@
 package com.crime_report.shared.exception;
 
+import com.crime_report.modules.reportCase.reporter.DecryptPermissionDenialAuditor;
 import com.crime_report.shared.exception.AuthErrors;
 
 import java.util.ArrayList;
@@ -25,6 +26,7 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 
 @RestControllerAdvice(basePackages = "com.crime_report")
@@ -32,6 +34,12 @@ import jakarta.validation.ConstraintViolationException;
 public class GlobalExceptionHandler {
 
 	private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+	private final DecryptPermissionDenialAuditor decryptPermissionDenialAuditor;
+
+	public GlobalExceptionHandler(DecryptPermissionDenialAuditor decryptPermissionDenialAuditor) {
+		this.decryptPermissionDenialAuditor = decryptPermissionDenialAuditor;
+	}
 
 	@ExceptionHandler(ValidatorException.class)
 	public ResponseEntity<ProblemDetail> onValidate(ValidatorException ex) {
@@ -117,7 +125,8 @@ public class GlobalExceptionHandler {
 	}
 
 	@ExceptionHandler(AccessDeniedException.class)
-	public ResponseEntity<ProblemDetail> onAccessDenied(AccessDeniedException ex) {
+	public ResponseEntity<ProblemDetail> onAccessDenied(AccessDeniedException ex, HttpServletRequest request) {
+		decryptPermissionDenialAuditor.auditIfDecryptDenied(request);
 		ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.FORBIDDEN);
 		problem.setTitle("Forbidden");
 		String message = ex.getMessage() != null ? ex.getMessage() : "Access denied";

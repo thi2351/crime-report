@@ -90,7 +90,7 @@ class CaseEventOutboxRelayTest {
 	}
 
 	@Test
-	void envelopeContainsExpectedFieldsWithNestedPayload() {
+	void envelopeContainsNoticeFieldsWithoutStoredPayload() {
 		var event = event("{\"weapon\":true}");
 		when(caseEventRepository.findUnpublished(anyInt())).thenReturn(List.of(event));
 
@@ -102,8 +102,7 @@ class CaseEventOutboxRelayTest {
 		assertThat(envelope.path("createdAt").asString()).isEqualTo(event.createdAt().toString());
 		assertThat(envelope.path("visibility").asString()).isEqualTo("INTERNAL");
 		assertThat(envelope.path("visibleToCaseTeam").asBoolean()).isTrue();
-		assertThat(envelope.path("payload").isObject()).isTrue();
-		assertThat(envelope.path("payload").path("weapon").asBoolean()).isTrue();
+		assertThat(envelope.path("payload").isMissingNode()).isTrue();
 	}
 
 	@Test

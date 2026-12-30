@@ -199,7 +199,9 @@ class GrafanaDashboardProxyIntegrationTest extends AbstractPostgresIntegrationTe
 						.content("{\"provinceId\":\"12\"}"))
 				.andExpect(status().isNoContent())
 				.andExpect(header().string("Set-Cookie", containsString("GRAFANA_PROXY=")))
-				.andExpect(header().string("Set-Cookie", containsString("Path=/api/internal/dashboard/grafana")));
+				.andExpect(header().string("Set-Cookie", containsString("Path=/api/internal/dashboard/grafana")))
+				.andExpect(header().string("Set-Cookie", containsString("HttpOnly")))
+				.andExpect(header().string("Set-Cookie", org.hamcrest.Matchers.not(containsString("Secure"))));
 	}
 
 	private String loginToken(String username) {

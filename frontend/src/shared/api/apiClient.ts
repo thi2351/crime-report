@@ -24,7 +24,7 @@ function redirectToLogin(): void {
   }
 }
 
-async function refreshAccessToken(): Promise<string | null> {
+async function performRefreshAccessToken(): Promise<string | null> {
   const rt = getRefreshToken();
   if (!rt) {
     redirectToLogin();
@@ -51,11 +51,16 @@ async function refreshAccessToken(): Promise<string | null> {
 
 function getOrRefreshToken(): Promise<string | null> {
   if (!_refreshPromise) {
-    _refreshPromise = refreshAccessToken().finally(() => {
+    _refreshPromise = performRefreshAccessToken().finally(() => {
       _refreshPromise = null;
     });
   }
   return _refreshPromise;
+}
+
+/** Single-flight refresh. Returns the new access token, or null if refresh failed. */
+export function refreshAccessToken(): Promise<string | null> {
+  return getOrRefreshToken();
 }
 
 // ── Core client ───────────────────────────────────────────────────────────────
@@ -137,9 +142,10 @@ export async function apiClient<T>(
     throw new ApiError(response.status, problem);
   }
 
-  if (response.status === 204) {
+  const text = await response.text();
+  if (response.status === 204 || text.trim() === '') {
     return undefined as T;
   }
 
-  return (await response.json()) as T;
+  return JSON.parse(text) as T;
 }

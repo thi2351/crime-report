@@ -128,7 +128,7 @@ public class RedisCaseLockService implements CaseLockService {
 		if (!stored.officerId().equals(officerId)) {
 			throw new CaseLockException(CaseLockException.Reason.NOT_OWNED);
 		}
-		if (lockToken != null && !lockToken.isBlank() && !stored.lockToken().equals(lockToken)) {
+		if (lockToken == null || lockToken.isBlank() || !stored.lockToken().equals(lockToken)) {
 			throw new CaseLockException(CaseLockException.Reason.INVALID_TOKEN);
 		}
 	}

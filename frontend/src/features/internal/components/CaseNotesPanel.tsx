@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import ReactQuill from 'react-quill-new';
 import { History, Loader2, Plus } from 'lucide-react';
 import { toast } from 'sonner';
@@ -71,6 +71,8 @@ type CaseNotesPanelProps = {
   editMode: boolean;
   onUpdated: () => void;
   onOpenVersionHistory: (noteId: string, highlightVersion?: number) => void;
+  /** Bumped by the parent after a deferred live reload is flushed; not tied to detail refetches. */
+  reloadToken?: number;
 };
 
 export function CaseNotesPanel({
@@ -80,6 +82,7 @@ export function CaseNotesPanel({
   editMode,
   onUpdated,
   onOpenVersionHistory,
+  reloadToken = 0,
 }: CaseNotesPanelProps) {
   const [notes, setNotes] = useState<CaseNoteSummary[]>([]);
   const [loading, setLoading] = useState(true);
@@ -89,11 +92,14 @@ export function CaseNotesPanel({
   const [creating, setCreating] = useState(false);
   const [newDraft, setNewDraft] = useState('');
   const [activeTab, setActiveTab] = useState<string | null>(null);
+  const hasLoadedNotesRef = useRef(false);
 
   const canEdit = canEditCaseNotes(detail, currentUserId) && !isCaseClosed(detail) && editMode;
 
   const loadNotes = useCallback(() => {
-    setLoading(true);
+    if (!hasLoadedNotesRef.current) {
+      setLoading(true);
+    }
     setLoadError(null);
     return listCaseNotes(caseId)
       .then((items) => {
@@ -101,14 +107,20 @@ export function CaseNotesPanel({
         setDrafts(
           Object.fromEntries(items.map((n) => [n.id, n.bodyHtml])),
         );
+        hasLoadedNotesRef.current = true;
       })
       .catch(() => setLoadError(COPY.loadError))
       .finally(() => setLoading(false));
   }, [caseId]);
 
   useEffect(() => {
+    hasLoadedNotesRef.current = false;
+    setLoading(true);
+  }, [caseId]);
+
+  useEffect(() => {
     loadNotes();
-  }, [loadNotes]);
+  }, [loadNotes, reloadToken]);
 
   useEffect(() => {
     if (activeTab && (notes.some((n) => n.id === activeTab) || (activeTab === NEW_NOTE_TAB && canEdit))) {

@@ -68,12 +68,11 @@ public class CaseEventOutboxRelay {
 	}
 
 	private String buildEnvelope(CaseEvent event, String provinceCode, String wardCode) {
-		var payloadNode = jsonMapper.readTree(event.payloadJson());
+		jsonMapper.readTree(event.payloadJson());
 		ObjectNode envelope = jsonMapper.createObjectNode();
 		envelope.put("id", event.id().toString());
 		envelope.put("caseId", event.caseId().toString());
 		envelope.put("eventType", event.eventType().name());
-		envelope.set("payload", payloadNode);
 		envelope.put("createdAt", event.createdAt().toString());
 		envelope.put("visibility", event.visibility().name());
 		envelope.put("visibleToCaseTeam", event.visibleToCaseTeam());

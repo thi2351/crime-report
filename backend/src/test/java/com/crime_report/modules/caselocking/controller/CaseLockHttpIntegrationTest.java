@@ -4,10 +4,14 @@ import com.crime_report.testsupport.AbstractPostgresIntegrationTest;
 
 import com.crime_report.modules.auth.business.command.LoginCommand;
 import com.crime_report.modules.auth.business.command.LoginHandler;
+import com.crime_report.testsupport.QueuedCaseTestFixtures;
+import com.crime_report.testsupport.TestCaseCleanup;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
@@ -26,12 +30,16 @@ class CaseLockHttpIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	private static final UUID OFFICER_A = UUID.fromString("b0000001-0000-4000-8000-000000000012");
 	private static final UUID OFFICER_B = UUID.fromString("b0000001-0000-4000-8000-000000000013");
+	private static final UUID UNIT_W7948 = UUID.fromString("f0000001-0000-4000-8000-000000000001");
 
 	@Autowired
 	private WebApplicationContext webApplicationContext;
 
 	@Autowired
 	private LoginHandler loginHandler;
+
+	@Autowired
+	private JdbcTemplate jdbc;
 
 	private MockMvc mockMvc;
 
@@ -40,11 +48,17 @@ class CaseLockHttpIntegrationTest extends AbstractPostgresIntegrationTest {
 		mockMvc = MockMvcBuilders.webAppContextSetup(webApplicationContext)
 				.apply(springSecurity())
 				.build();
+		TestCaseCleanup.deleteCasesWhere(jdbc, "case_code LIKE 'RC-LOCK-%'");
+	}
+
+	@AfterEach
+	void cleanInsertedCases() {
+		TestCaseCleanup.deleteCasesWhere(jdbc, "case_code LIKE 'RC-LOCK-%'");
 	}
 
 	@Test
 	void acquireReturnsTokenAndSecondAcquireReturns423() throws Exception {
-		UUID caseId = UUID.randomUUID();
+		UUID caseId = insertViewableCase("ACQUIRE");
 		String tokenA = loginToken("investigator.demo3");
 
 		mockMvc.perform(post("/api/internal/report-cases/{caseId}/lock", caseId)
@@ -63,8 +77,19 @@ class CaseLockHttpIntegrationTest extends AbstractPostgresIntegrationTest {
 	}
 
 	@Test
+	void acquireUnknownCaseReturns404() throws Exception {
+		UUID unknownCaseId = UUID.randomUUID();
+		String token = loginToken("investigator.demo3");
+
+		mockMvc.perform(post("/api/internal/report-cases/{caseId}/lock", unknownCaseId)
+						.header("Authorization", "Bearer " + token))
+				.andExpect(status().isNotFound())
+				.andExpect(jsonPath("$.errors[0].code").value("not_found"));
+	}
+
+	@Test
 	void getStatusReturnsLockWithoutToken() throws Exception {
-		UUID caseId = UUID.randomUUID();
+		UUID caseId = insertViewableCase("STATUS");
 		String token = loginToken("investigator.demo3");
 
 		mockMvc.perform(post("/api/internal/report-cases/{caseId}/lock", caseId)
@@ -81,7 +106,7 @@ class CaseLockHttpIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	@Test
 	void citizenWithoutPermissionGets403() throws Exception {
-		UUID caseId = UUID.randomUUID();
+		UUID caseId = insertViewableCase("CITIZEN");
 		String token = loginToken("citizen.demo");
 
 		mockMvc.perform(post("/api/internal/report-cases/{caseId}/lock", caseId)
@@ -91,7 +116,7 @@ class CaseLockHttpIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	@Test
 	void heartbeatAndReleaseLifecycle() throws Exception {
-		UUID caseId = UUID.randomUUID();
+		UUID caseId = insertViewableCase("LIFECYCLE");
 		String auth = loginToken("investigator.demo3");
 
 		String body = mockMvc.perform(post("/api/internal/report-cases/{caseId}/lock", caseId)
@@ -124,7 +149,7 @@ class CaseLockHttpIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	@Test
 	void wrongTokenReleaseLeavesLock() throws Exception {
-		UUID caseId = UUID.randomUUID();
+		UUID caseId = insertViewableCase("WRONG-TOKEN");
 		String auth = loginToken("investigator.demo3");
 
 		mockMvc.perform(post("/api/internal/report-cases/{caseId}/lock", caseId)
@@ -145,7 +170,7 @@ class CaseLockHttpIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	@Test
 	void officerIdInBodyCannotTakeOverAnotherOfficersLock() throws Exception {
-		UUID caseId = UUID.randomUUID();
+		UUID caseId = insertViewableCase("TAKEOVER");
 		mockMvc.perform(post("/api/internal/report-cases/{caseId}/lock", caseId)
 						.header("Authorization", "Bearer " + loginToken("investigator.demo3")))
 				.andExpect(status().isOk());
@@ -160,7 +185,7 @@ class CaseLockHttpIntegrationTest extends AbstractPostgresIntegrationTest {
 
 	@Test
 	void beaconReleasesOnlyWithTheRightToken() throws Exception {
-		UUID caseId = UUID.randomUUID();
+		UUID caseId = insertViewableCase("BEACON");
 		String body = mockMvc.perform(post("/api/internal/report-cases/{caseId}/lock", caseId)
 						.header("Authorization", "Bearer " + loginToken("investigator.demo3")))
 				.andExpect(status().isOk())
@@ -178,6 +203,11 @@ class CaseLockHttpIntegrationTest extends AbstractPostgresIntegrationTest {
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"officerId\":\"" + OFFICER_A + "\",\"lockToken\":\"" + lockToken + "\"}"))
 				.andExpect(status().isOk());
+	}
+
+	private UUID insertViewableCase(String suffix) {
+		return QueuedCaseTestFixtures.insertQueuedCase(
+				jdbc, "RC-LOCK-" + suffix, UNIT_W7948, UNIT_W7948, "7948");
 	}
 
 	private String loginToken(String username) {

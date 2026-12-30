@@ -481,6 +481,27 @@ public class CaseActivityRecorder {
 				occurredAt);
 	}
 
+	public void recordNoteCreated(
+			UUID caseId,
+			CurrentUser actor,
+			UUID noteId,
+			Instant occurredAt) {
+		Map<String, Object> payload = new LinkedHashMap<>();
+		payload.put("noteId", noteId.toString());
+		record(
+				caseId,
+				CaseActivityEventType.NOTE_CREATED,
+				CaseActivityActorKind.OFFICER,
+				actor.id(),
+				null,
+				actor.username(),
+				payload,
+				null,
+				null,
+				CaseActivityVisibility.INTERNAL,
+				occurredAt);
+	}
+
 	public void recordNoteUpdated(
 			UUID caseId,
 			CurrentUser actor,

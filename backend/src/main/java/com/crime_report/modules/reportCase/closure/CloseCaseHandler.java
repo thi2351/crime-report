@@ -70,11 +70,12 @@ public class CloseCaseHandler {
 
 		InternalCaseStatus fromStatus = caseRow.internalStatus();
 
+		if (fromStatus == InternalCaseStatus.WAITING_FOR_TRANSFER
+				|| routingRequestRepository.existsPendingByCaseId(command.caseId())) {
+			throw Errors.badRequest(ReportCaseErrors.CLOSE_WHILE_ROUTING_PENDING);
+		}
+
 		if (command.toStatus() == InternalCaseStatus.SPAM) {
-			if (fromStatus == InternalCaseStatus.WAITING_FOR_TRANSFER
-					|| routingRequestRepository.existsPendingByCaseId(command.caseId())) {
-				throw Errors.badRequest(ReportCaseErrors.MARK_SPAM_WHILE_ROUTING_PENDING);
-			}
 			if (!user.hasRole(RoleCode.DUTY_OFFICER)
 					&& !user.hasRole(RoleCode.INVESTIGATOR)
 					&& !user.hasRole(RoleCode.COMMANDER)

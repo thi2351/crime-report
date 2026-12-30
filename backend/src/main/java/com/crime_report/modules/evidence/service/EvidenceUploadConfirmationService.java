@@ -27,6 +27,17 @@ public class EvidenceUploadConfirmationService {
 
 	/** @return the confirmation time */
 	public Instant confirm(EvidenceFileEntity evidence) {
+		if (evidence.getUploadStatus() == EvidenceUploadStatus.Uploaded) {
+			storedUploadService.verify(evidence.getStorageKey(), evidence.getFileSize(), evidence.getMimeType());
+			Instant confirmedAt = evidence.getConfirmedAt();
+			if (confirmedAt != null) {
+				return confirmedAt;
+			}
+			if (evidence.getUploadedAt() != null) {
+				return evidence.getUploadedAt();
+			}
+			return Instant.now();
+		}
 		if (evidence.getUploadStatus() != EvidenceUploadStatus.PendingUpload) {
 			throw Errors.forbidden(INVALID_STATE);
 		}

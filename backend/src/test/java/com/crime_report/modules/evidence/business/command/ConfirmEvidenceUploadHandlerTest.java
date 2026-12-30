@@ -165,22 +165,25 @@ class ConfirmEvidenceUploadHandlerTest {
 	}
 
 	@Test
-	void confirm_rejectsWhenAlreadyUploaded() {
+	void confirm_isIdempotentWhenAlreadyUploaded() {
 		UUID evidenceId = UUID.randomUUID();
 		Instant uploadedAt = Instant.parse("2026-06-22T10:05:00Z");
 		EvidenceFileEntity evidence = pendingEvidence(evidenceId, userId);
 		evidence.setUploadStatus(EvidenceUploadStatus.Uploaded);
 		evidence.setUploadedAt(uploadedAt);
+		evidence.setConfirmedAt(uploadedAt);
 		String friendlyEvidenceId = evidence.getFriendlyEvidenceId();
 		when(evidenceRepository.findByFriendlyEvidenceId(friendlyEvidenceId)).thenReturn(Optional.of(evidence));
 		doNothing().when(caseAccessPolicy).requireCaseOwner(user, evidence.getCaseId());
 		doNothing().when(uploadPolicy).requireInitiator(user, userId);
+		doNothing().when(storedUploadService)
+				.verify(evidence.getStorageKey(), evidence.getFileSize(), evidence.getMimeType());
 
-		assertThatThrownBy(() -> handler.handle(new ConfirmEvidenceUploadCommand(friendlyEvidenceId)))
-				.isInstanceOf(ValidatorException.class)
-				.satisfies(ex -> assertThat(((ValidatorException) ex).getHttpCode().value()).isEqualTo(403));
+		var result = handler.handle(new ConfirmEvidenceUploadCommand(friendlyEvidenceId));
 
-		verify(storedUploadService, never()).verify(any(), anyLong(), any());
+		assertThat(result.uploadStatus()).isEqualTo(EvidenceUploadStatus.Uploaded);
+		assertThat(result.uploadedAt()).isEqualTo(uploadedAt);
+		verify(storedUploadService).verify(evidence.getStorageKey(), evidence.getFileSize(), evidence.getMimeType());
 		verify(evidenceRepository, never()).save(any());
 	}
 

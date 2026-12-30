@@ -11,7 +11,8 @@ public record GrafanaProperties(
 		String dashboardUid,
 		String dashboardSlug,
 		String sessionCookieName,
-		Duration sessionTtl) {
+		Duration sessionTtl,
+		Boolean cookieSecure) {
 
 	public GrafanaProperties {
 		if (internalUrl == null || internalUrl.isBlank()) {
@@ -31,6 +32,9 @@ public record GrafanaProperties(
 		}
 		if (sessionTtl == null) {
 			sessionTtl = Duration.ofHours(1);
+		}
+		if (cookieSecure == null) {
+			cookieSecure = false;
 		}
 	}
 }

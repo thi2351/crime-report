@@ -149,6 +149,11 @@ class DecryptReporterIdentityIntegrationTest extends AbstractPostgresIntegration
 						.contentType(MediaType.APPLICATION_JSON)
 						.content("{\"reason\":\"" + REASON + "\"}"))
 				.andExpect(status().isForbidden());
+
+		var logs = accessLogRepository.findByCaseId(caseId);
+		assertThat(logs).hasSize(1);
+		assertThat(logs.get(0).getOutcome()).isEqualTo(ReporterIdentityAccessLogWriter.OUTCOME_DENIED);
+		assertThat(logs.get(0).getReason()).isEqualTo("missing permission");
 	}
 
 	private UUID registerCitizen(String username, String email) {

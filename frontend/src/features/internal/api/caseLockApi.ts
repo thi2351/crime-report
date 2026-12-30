@@ -1,6 +1,6 @@
 import { authorizedFetch, parseProblem } from '@/shared/api/apiClient';
 import { getAccessToken } from '@/features/auth/authStorage';
-import { ApiError } from '@/shared/api/types';
+import { ApiError, type ProblemDetail } from '@/shared/api/types';
 
 export type CaseLockAcquireSuccess = {
   acquired: true;
@@ -24,22 +24,35 @@ export async function acquireCaseLock(caseId: string): Promise<CaseLockAcquireRe
     method: 'POST',
   });
 
-  const data = (await response.json()) as CaseLockAcquireSuccess | CaseLockConflict;
+  let parsed: unknown;
+  const text = await response.text();
+  if (text.trim() !== '') {
+    try {
+      parsed = JSON.parse(text) as unknown;
+    } catch {
+      parsed = undefined;
+    }
+  }
 
   if (response.status === 423) {
+    const data = (parsed ?? {}) as Partial<CaseLockConflict>;
     return {
       kind: 'conflict',
-      lockedByOfficerId: data.lockedByOfficerId,
-      lockedByOfficerName: 'lockedByOfficerName' in data ? data.lockedByOfficerName : null,
-      expiresAt: 'expiresAt' in data ? data.expiresAt : null,
+      lockedByOfficerId: data.lockedByOfficerId ?? null,
+      lockedByOfficerName: data.lockedByOfficerName ?? null,
+      expiresAt: data.expiresAt ?? null,
     };
   }
 
   if (!response.ok) {
-    throw new ApiError(response.status, await parseProblem(response));
+    const problem: ProblemDetail =
+      parsed && typeof parsed === 'object'
+        ? (parsed as ProblemDetail)
+        : { status: response.status, detail: response.statusText };
+    throw new ApiError(response.status, problem);
   }
 
-  const success = data as CaseLockAcquireSuccess;
+  const success = parsed as CaseLockAcquireSuccess;
   return {
     kind: 'acquired',
     lockToken: success.lockToken,
